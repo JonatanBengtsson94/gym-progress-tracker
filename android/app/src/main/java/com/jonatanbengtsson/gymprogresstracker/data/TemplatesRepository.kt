@@ -23,7 +23,7 @@ interface TemplatesRepository {
 
     /**
      * Names the template [templateId] [name], trimmed, on the device until [sendRenames] sends it. Does
-     * nothing if the name is blank or another template has it, ignoring case.
+     * nothing if the name is blank, too long, or another template has it, ignoring case.
      */
     suspend fun rename(templateId: Uuid, name: String)
 
@@ -53,7 +53,7 @@ class RoomTemplatesRepository(
 
     override suspend fun rename(templateId: Uuid, name: String) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || !fitsTemplateName(trimmed)) return
         if (templates.first().any { it.id != templateId && it.name.equals(trimmed, ignoreCase = true) }) return
         dao.upsertRename(TemplateRenameEntity(templateId, trimmed))
         pendingWorkoutsRepository.renameTemplate(templateId, trimmed)

@@ -28,5 +28,8 @@ func (s *TemplateServiceImpl) PutTemplate(ctx context.Context, template Template
 	if strings.TrimSpace(template.TemplateName) == "" {
 		return false, ErrTemplateNameRequired
 	}
+	if err := ValidateTemplateNameLength(template.TemplateName); err != nil {
+		return false, err
+	}
 	return s.repo.PutTemplate(ctx, template)
 }

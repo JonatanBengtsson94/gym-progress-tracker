@@ -559,6 +559,7 @@ func TestWorkoutHandler_PutWorkout_ServiceErrors(t *testing.T) {
 		{"missing completed at", workout.ErrCompletedAtRequired, http.StatusBadRequest},
 		{"started after completed", workout.ErrStartedAfterCompleted, http.StatusBadRequest},
 		{"missing template", template.ErrTemplateNameRequired, http.StatusBadRequest},
+		{"template name too long", template.ErrTemplateNameTooLong, http.StatusBadRequest},
 		{"unknown exercise", workout.ErrExerciseNotFound, http.StatusBadRequest},
 		{"unknown template", workout.ErrTemplateNotFound, http.StatusNotFound},
 		{"duplicate template name", template.ErrTemplateAlreadyExists, http.StatusConflict},

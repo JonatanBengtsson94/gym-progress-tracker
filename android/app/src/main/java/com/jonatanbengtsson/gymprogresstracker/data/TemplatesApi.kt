@@ -16,6 +16,12 @@ data class LatestWorkout(
     val exercises: List<WorkoutExercise>
 )
 
+/** The most characters a template name can have, as the backend stores it in a VARCHAR(100). */
+const val MAX_TEMPLATE_NAME_LENGTH = 100
+
+/** Whether [name] is short enough to be a template name, counting characters as the backend does. */
+fun fitsTemplateName(name: String) = name.codePointCount(0, name.length) <= MAX_TEMPLATE_NAME_LENGTH
+
 /** [latestWorkout] is null when no workout has been logged under the template yet. */
 data class WorkoutTemplate(val id: Uuid, val name: String, val latestWorkout: LatestWorkout?)
 

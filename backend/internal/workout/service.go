@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
 )
 
 type WorkoutRepository interface {
@@ -53,6 +54,11 @@ func (s *WorkoutServiceImpl) PutWorkout(ctx context.Context, userId uint32, work
 		return Workout{}, false, ErrStartedAfterCompleted
 	}
 	workout.Template.TemplateName = strings.TrimSpace(workout.Template.TemplateName)
+	if workout.Template.TemplateId == uuid.Nil() {
+		if err := template.ValidateTemplateNameLength(workout.Template.TemplateName); err != nil {
+			return Workout{}, false, err
+		}
+	}
 
 	return s.repo.PutWorkout(ctx, userId, workout)
 }

@@ -3,6 +3,7 @@ package workout
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 	"uuid"
@@ -181,6 +182,8 @@ func writeWorkoutError(w http.ResponseWriter, err error) {
 		http.Error(w, "started_at must not be after completed_at", http.StatusBadRequest)
 	case errors.Is(err, template.ErrTemplateNameRequired):
 		http.Error(w, "template_name is required when template_id is omitted", http.StatusBadRequest)
+	case errors.Is(err, template.ErrTemplateNameTooLong):
+		http.Error(w, fmt.Sprintf("template_name must be at most %d characters", template.MaxTemplateNameLength), http.StatusBadRequest)
 	case errors.Is(err, ErrExerciseNotFound):
 		http.Error(w, "Unknown exercise_id in sets", http.StatusBadRequest)
 	case errors.Is(err, ErrTemplateNotFound):

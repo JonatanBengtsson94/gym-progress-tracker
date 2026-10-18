@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.LatestWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.MAX_TEMPLATE_NAME_LENGTH
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutTemplate
@@ -410,5 +411,17 @@ class StartWorkoutContentTest {
         restorationTester.emulateSavedInstanceStateRestore()
 
         composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Legs")
+    }
+
+    @Test
+    fun typingPastTheLongestATemplateNameCanBeIsIgnored() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay)))
+        val longest = "a".repeat(MAX_TEMPLATE_NAME_LENGTH)
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement(longest)
+        composeRule.onNode(renameField).performTextInput("b")
+
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), longest)
     }
 }

@@ -717,6 +717,22 @@ func TestIntegration_PutNewWorkout_WithoutTemplate(t *testing.T) {
 	}
 }
 
+func TestIntegration_PutNewWorkout_TemplateNameTooLong(t *testing.T) {
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "alice", "secret")
+
+	rec := putWorkout(router, token, uuid.NewV7(), fmt.Sprintf(`{
+		"template_name": %q,
+		"started_at": "2024-03-02T17:00:00Z",
+		"completed_at": "2024-03-02T18:00:00Z",
+		"exercises": [{"exercise_id": %q, "sets": [{"reps": 6, "weight_grams": 70000}]}]
+	}`, strings.Repeat("a", template.MaxTemplateNameLength+1), benchPressId))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected status 400, got %d", rec.Code)
+	}
+}
+
 func TestIntegration_PutNewWorkout_DuplicateTemplateName(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
@@ -1268,6 +1284,8 @@ func TestIntegration_PutTemplate_Errors(t *testing.T) {
 		{"no token", "", templateId, "Anything", http.StatusUnauthorized},
 		{"invalid template id", aliceToken, 1, "Anything", http.StatusBadRequest},
 		{"name required", aliceToken, templateId, "   ", http.StatusBadRequest},
+		{"name too long", aliceToken, templateId, strings.Repeat("a", template.MaxTemplateNameLength+1), http.StatusBadRequest},
+		{"name at the length limit", aliceToken, uuid.NewV7(), strings.Repeat("ö", template.MaxTemplateNameLength), http.StatusCreated},
 		// Template 1, "Push Day", is seeded for alice.
 		{"rename to a taken name", aliceToken, templateId, "push day", http.StatusConflict},
 		{"create with a taken name", aliceToken, uuid.NewV7(), "push day", http.StatusConflict},

@@ -3,6 +3,7 @@ package workout_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -168,6 +169,24 @@ func TestWorkoutService_PutWorkout_TrimsTemplateName(t *testing.T) {
 	}
 }
 
+func TestWorkoutService_PutWorkout_IgnoresTemplateNameWithTemplateId(t *testing.T) {
+	ctx := t.Context()
+
+	repo := &mockWorkoutRepository{
+		putWorkoutFunc: func(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error) {
+			return w, true, nil
+		},
+	}
+
+	toPut := validWorkout()
+	toPut.WorkoutId = testutil.Id(42)
+	toPut.Template.TemplateName = strings.Repeat("a", template.MaxTemplateNameLength+1)
+
+	if _, _, err := workout.NewWorkoutService(repo).PutWorkout(ctx, 1, toPut); err != nil {
+		t.Fatalf("PutWorkout returned error: %v", err)
+	}
+}
+
 func TestWorkoutService_PutWorkout_ValidationErrors(t *testing.T) {
 	ctx := t.Context()
 
@@ -181,6 +200,9 @@ func TestWorkoutService_PutWorkout_ValidationErrors(t *testing.T) {
 		{"no started at", func(w *workout.Workout) { w.StartedAt = time.Time{} }, workout.ErrStartedAtRequired},
 		{"no completed at", func(w *workout.Workout) { w.CompletedAt = time.Time{} }, workout.ErrCompletedAtRequired},
 		{"started after completed", func(w *workout.Workout) { w.StartedAt = w.CompletedAt.Add(time.Second) }, workout.ErrStartedAfterCompleted},
+		{"new template name too long", func(w *workout.Workout) {
+			w.Template = template.Template{TemplateName: strings.Repeat("a", template.MaxTemplateNameLength+1)}
+		}, template.ErrTemplateNameTooLong},
 	}
 
 	for _, tt := range tests {

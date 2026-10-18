@@ -20,6 +20,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
+import com.jonatanbengtsson.gymprogresstracker.data.fitsTemplateName
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -83,7 +84,7 @@ class WorkoutViewModel(
 
     /** Ignores names longer than a template name can be. */
     fun updateName(name: String) {
-        if (name.length > MAX_NAME_LENGTH) return
+        if (!fitsTemplateName(name)) return
         activeWorkoutRepository.update { it.copy(name = name) }
     }
 
@@ -190,8 +191,6 @@ class WorkoutViewModel(
         }
 
         private val WEIGHT_INPUT = Regex("""\d{0,4}([.,]\d{0,2})?""")
-        // The backend stores template names as a VARCHAR(100).
-        private const val MAX_NAME_LENGTH = 100
         // The backend stores reps as a uint8, so three digits is the most it can take.
         private val REPS_INPUT = Regex("""\d{0,3}""")
     }

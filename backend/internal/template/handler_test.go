@@ -130,6 +130,7 @@ func TestTemplateHandler_PutTemplate_ServiceErrors(t *testing.T) {
 		wantStatus int
 	}{
 		{"name required", template.ErrTemplateNameRequired, http.StatusBadRequest},
+		{"name too long", template.ErrTemplateNameTooLong, http.StatusBadRequest},
 		{"name taken", template.ErrTemplateNameTaken, http.StatusConflict},
 		{"id taken", template.ErrTemplateIdTaken, http.StatusConflict},
 		{"other error", errors.New("db exploded"), http.StatusInternalServerError},

@@ -22,10 +22,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.fitsTemplateName
 
 /**
  * Asks for a new name for the template named [name], with the name selected so typing replaces it.
- * A blank name, or one [isTaken] says another template has, can't be saved. [onConfirm] gets it trimmed.
+ * Typing past the longest a template name can be is ignored. A blank name, or one [isTaken] says another
+ * template has, can't be saved. [onConfirm] gets it trimmed.
  */
 @Composable
 fun RenameTemplateDialog(
@@ -50,7 +52,7 @@ fun RenameTemplateDialog(
         text = {
             OutlinedTextField(
                 value = value,
-                onValueChange = { value = it },
+                onValueChange = { if (fitsTemplateName(it.text)) value = it },
                 modifier = Modifier.focusRequester(focusRequester),
                 label = { Text(stringResource(R.string.rename_template_name)) },
                 supportingText = if (taken) {

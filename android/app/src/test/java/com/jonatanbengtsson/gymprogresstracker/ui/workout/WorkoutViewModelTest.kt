@@ -145,6 +145,14 @@ class WorkoutViewModelTest {
     }
 
     @Test
+    fun `a name's length counts characters, not UTF-16 units`() {
+        // Each emoji is two UTF-16 units but one character to the backend.
+        viewModel.updateName("💪".repeat(100))
+
+        assertEquals("💪".repeat(100), viewModel.uiState.name)
+    }
+
+    @Test
     fun `the workout is loading until the saved one has been read`() {
         activeWorkoutRepository.workout.value = null
 

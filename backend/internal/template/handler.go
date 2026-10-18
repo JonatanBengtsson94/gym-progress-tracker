@@ -3,6 +3,7 @@ package template
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 	"uuid"
@@ -93,6 +94,7 @@ func (h *TemplateHandler) GetTemplates(w http.ResponseWriter, r *http.Request) {
 // template if there is none with that id. A created template gets 201 Created and a renamed one 200
 // OK, each with the template, so retrying a put is safe. Another of the user's templates having the
 // name, ignoring case, is 409 Conflict, and so is a template_id belonging to another user's template.
+// A blank template_name, or one longer than MaxTemplateNameLength characters, is 400 Bad Request.
 func (h *TemplateHandler) PutTemplate(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -116,6 +118,9 @@ func (h *TemplateHandler) PutTemplate(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrTemplateNameRequired):
 		http.Error(w, "template_name is required", http.StatusBadRequest)
+		return
+	case errors.Is(err, ErrTemplateNameTooLong):
+		http.Error(w, fmt.Sprintf("template_name must be at most %d characters", MaxTemplateNameLength), http.StatusBadRequest)
 		return
 	case errors.Is(err, ErrTemplateNameTaken):
 		http.Error(w, "template_name is already in use", http.StatusConflict)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
@@ -121,5 +122,22 @@ func TestTemplateService_GetTemplates_RepoError(t *testing.T) {
 	_, err := service.GetTemplates(ctx, 42)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("Expected error to wrap %v, got %v", wantErr, err)
+	}
+}
+
+func TestTemplateService_PutTemplate_NameTooLong(t *testing.T) {
+	ctx := t.Context()
+
+	repo := &mockTemplateRepository{
+		putTemplateFunc: func(ctx context.Context, tmpl template.Template) (bool, error) {
+			t.Fatal("PutTemplate should not be called for a template_name that is too long")
+			return false, nil
+		},
+	}
+
+	name := strings.Repeat("a", template.MaxTemplateNameLength+1)
+	_, err := template.NewTemplateService(repo).PutTemplate(ctx, template.Template{TemplateId: testutil.Id(1), TemplateName: name, UserId: 42})
+	if !errors.Is(err, template.ErrTemplateNameTooLong) {
+		t.Fatalf("Expected ErrTemplateNameTooLong, got %v", err)
 	}
 }

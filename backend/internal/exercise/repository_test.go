@@ -49,8 +49,8 @@ func TestExerciseRepository_GetGlobalExercises(t *testing.T) {
 		t.Fatalf("GetGlobalExercises returned error: %v", err)
 	}
 
-	if len(exercises) != 48 {
-		t.Errorf("Expected 48 exercises got: %d", len(exercises))
+	if len(exercises) != 56 {
+		t.Errorf("Expected 56 exercises got: %d", len(exercises))
 	}
 	for _, expected := range []string{"Bench Press (Barbell)", "Squat (Barbell)"} {
 		if !containsExerciseName(exercises, expected) {
@@ -503,7 +503,7 @@ func TestExerciseRepository_ModifyExercise_DuplicateName_CaseInsensitive(t *test
 		t.Fatalf("NewExerciseRepository returned error: %v", err)
 	}
 
-	created, _, err := repo.CreateExercise(ctx, exercise.Exercise{ExerciseId: uuid.NewV7(), ExerciseName: "Leg Press", UserId: 1})
+	created, _, err := repo.CreateExercise(ctx, exercise.Exercise{ExerciseId: uuid.NewV7(), ExerciseName: "Custom Leg Exercise", UserId: 1})
 	if err != nil {
 		t.Fatalf("CreateExercise returned error: %v", err)
 	}

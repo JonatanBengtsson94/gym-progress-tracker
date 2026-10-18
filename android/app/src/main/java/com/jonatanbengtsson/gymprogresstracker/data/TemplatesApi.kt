@@ -24,11 +24,10 @@ interface TemplatesApi {
     suspend fun getTemplates(): ApiResult<List<WorkoutTemplate>>
 
     /**
-     * Creates the template [templateId] named [name], unless the user already has it or one with the
-     * same name, ignoring case. Returns the id of the template the user has afterwards, which is the
-     * existing one's when there was one.
+     * Names the user's template [templateId] [name], creating it if there's none with that id. Another of
+     * the user's templates already having the name, ignoring case, is [ApiResult.Rejected] with 409.
      */
-    suspend fun createTemplate(templateId: Uuid, name: String): ApiResult<Uuid>
+    suspend fun putTemplate(templateId: Uuid, name: String): ApiResult<Unit>
 }
 
 class HttpTemplatesApi(private val client: ApiClient) : TemplatesApi {
@@ -43,9 +42,9 @@ class HttpTemplatesApi(private val client: ApiClient) : TemplatesApi {
         }
     }
 
-    override suspend fun createTemplate(templateId: Uuid, name: String): ApiResult<Uuid> {
-        val body = JSONObject().put("template_id", templateId.toString()).put("template_name", name)
-        return client.send("POST", "/templates", body) { json -> Uuid.parse(json.getString("template_id")) }
+    override suspend fun putTemplate(templateId: Uuid, name: String): ApiResult<Unit> {
+        val body = JSONObject().put("template_name", name)
+        return client.send("PUT", "/templates/$templateId", body) {}
     }
 
     private fun parseLatestWorkout(json: JSONObject) = LatestWorkout(

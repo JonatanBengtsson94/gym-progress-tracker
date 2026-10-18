@@ -57,9 +57,9 @@ class HttpWorkoutsApiTest {
     }
 
     @Test
-    fun `a rejected workout is a server error`() = runTest {
+    fun `a rejected workout is a rejection`() = runTest {
         server.enqueue(MockResponse().setResponseCode(400).setBody("Invalid request body"))
 
-        assertEquals(ApiResult.ServerError, api.putWorkout(workoutId, templateId, workout))
+        assertEquals(ApiResult.Rejected(400), api.putWorkout(workoutId, templateId, workout))
     }
 }

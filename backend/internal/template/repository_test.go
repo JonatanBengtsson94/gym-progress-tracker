@@ -12,6 +12,7 @@ import (
 
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/testutil"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -46,127 +47,123 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func TestTemplateRepository_CreateTemplate(t *testing.T) {
+// storedName is the name of template templateId, or "" when there is none.
+func storedName(t *testing.T, templateId uuid.UUID) string {
+	t.Helper()
+	var name string
+	err := testPool.QueryRow(t.Context(), `SELECT template_name FROM templates WHERE template_id = $1`, templateId).Scan(&name)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("failed to query template %v: %v", templateId, err)
+	}
+	return name
+}
+
+func TestTemplateRepository_PutTemplate_Creates(t *testing.T) {
 	ctx := t.Context()
 	repo := template.NewPostgresTemplateRepository(testPool)
 
 	toCreate := template.Template{TemplateId: uuid.NewV7(), TemplateName: "Pull Day", UserId: 1}
-	created, isNew, err := repo.CreateTemplate(ctx, toCreate)
+	created, err := repo.PutTemplate(ctx, toCreate)
 	if err != nil {
-		t.Fatalf("CreateTemplate returned error: %v", err)
+		t.Fatalf("PutTemplate returned error: %v", err)
 	}
-
-	if created != toCreate || !isNew {
-		t.Errorf("CreateTemplate() = %+v, %v, want %+v, true", created, isNew, toCreate)
+	if !created {
+		t.Error("expected PutTemplate to report the template as created")
+	}
+	if got := storedName(t, toCreate.TemplateId); got != "Pull Day" {
+		t.Errorf("expected Pull Day to be stored, got %q", got)
 	}
 }
 
-func TestTemplateRepository_CreateTemplate_Retried(t *testing.T) {
+func TestTemplateRepository_PutTemplate_Renames(t *testing.T) {
 	ctx := t.Context()
 	repo := template.NewPostgresTemplateRepository(testPool)
 
-	original := template.Template{TemplateId: uuid.NewV7(), TemplateName: "Retried Day", UserId: 1}
-	if _, _, err := repo.CreateTemplate(ctx, original); err != nil {
-		t.Fatalf("CreateTemplate returned error: %v", err)
+	templateId := uuid.NewV7()
+	if _, err := repo.PutTemplate(ctx, template.Template{TemplateId: templateId, TemplateName: "rename me", UserId: 1}); err != nil {
+		t.Fatalf("PutTemplate returned error: %v", err)
 	}
 
-	// A retry gets back what the first attempt stored, even if its name has changed since.
-	for _, name := range []string{"Retried Day", "Renamed Day"} {
-		retried, isNew, err := repo.CreateTemplate(ctx, template.Template{TemplateId: original.TemplateId, TemplateName: name, UserId: 1})
+	// Changing only the case of its own name, or putting the same name again, is a rename too.
+	for _, name := range []string{"Rename Me", "Rename Me", "Renamed"} {
+		created, err := repo.PutTemplate(ctx, template.Template{TemplateId: templateId, TemplateName: name, UserId: 1})
 		if err != nil {
-			t.Fatalf("CreateTemplate returned error: %v", err)
+			t.Fatalf("put %q: PutTemplate returned error: %v", name, err)
 		}
-		if retried != original || isNew {
-			t.Errorf("retry as %q: CreateTemplate() = %+v, %v, want %+v, false", name, retried, isNew, original)
+		if created {
+			t.Errorf("put %q: expected PutTemplate to report a rename", name)
+		}
+		if got := storedName(t, templateId); got != name {
+			t.Errorf("put %q: expected the template to be named %q, got %q", name, name, got)
 		}
 	}
 }
 
-func TestTemplateRepository_CreateTemplate_ReturnsExistingTemplateWithSameName(t *testing.T) {
+func TestTemplateRepository_PutTemplate_NameTaken(t *testing.T) {
 	ctx := t.Context()
 	repo := template.NewPostgresTemplateRepository(testPool)
+
+	existingId := uuid.NewV7()
+	if _, err := repo.PutTemplate(ctx, template.Template{TemplateId: existingId, TemplateName: "Not Yet Taken", UserId: 1}); err != nil {
+		t.Fatalf("PutTemplate returned error: %v", err)
+	}
 
 	// "Custom Test Template" is seeded for user 1.
-	want := template.Template{TemplateId: testutil.Id(1), TemplateName: "Custom Test Template", UserId: 1}
-	for _, name := range []string{"Custom Test Template", "custom test template"} {
-		t.Run(name, func(t *testing.T) {
-			requestedId := uuid.NewV7()
-			got, isNew, err := repo.CreateTemplate(ctx, template.Template{TemplateId: requestedId, TemplateName: name, UserId: 1})
-			if err != nil {
-				t.Fatalf("CreateTemplate returned error: %v", err)
-			}
-			if got != want || isNew {
-				t.Errorf("CreateTemplate() = %+v, %v, want %+v, false", got, isNew, want)
-			}
-
-			var stored int
-			if err := testPool.QueryRow(ctx, `SELECT count(*) FROM templates WHERE template_id = $1`, requestedId).Scan(&stored); err != nil {
-				t.Fatalf("failed to count templates: %v", err)
-			}
-			if stored != 0 {
-				t.Errorf("expected nothing to be stored under the requested id %v", requestedId)
+	tests := []struct {
+		name       string
+		templateId uuid.UUID
+	}{
+		{"new template", uuid.NewV7()},
+		{"existing template", existingId},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := repo.PutTemplate(ctx, template.Template{TemplateId: tt.templateId, TemplateName: "custom test template", UserId: 1})
+			if !errors.Is(err, template.ErrTemplateNameTaken) {
+				t.Fatalf("Expected ErrTemplateNameTaken, got %v", err)
 			}
 		})
 	}
-}
-
-// A retry must get back the template it created, even when its name now belongs
-// to another template, or the client would swap its id to the wrong one.
-func TestTemplateRepository_CreateTemplate_RetryWinsOverSameName(t *testing.T) {
-	ctx := t.Context()
-	repo := template.NewPostgresTemplateRepository(testPool)
-
-	// Stored after the template holding the name, so only the lookup's order can pick it.
-	first := template.Template{TemplateId: uuid.NewV7(), TemplateName: "Upper A", UserId: 1}
-	second := template.Template{TemplateId: uuid.NewV7(), TemplateName: "Upper B", UserId: 1}
-	for _, tmpl := range []template.Template{second, first} {
-		if _, _, err := repo.CreateTemplate(ctx, tmpl); err != nil {
-			t.Fatalf("CreateTemplate returned error: %v", err)
-		}
-	}
-
-	got, isNew, err := repo.CreateTemplate(ctx, template.Template{TemplateId: first.TemplateId, TemplateName: "upper b", UserId: 1})
-	if err != nil {
-		t.Fatalf("CreateTemplate returned error: %v", err)
-	}
-	if got != first || isNew {
-		t.Errorf("CreateTemplate() = %+v, %v, want the retried template %+v, false", got, isNew, first)
+	if got := storedName(t, existingId); got != "Not Yet Taken" {
+		t.Errorf("expected the existing template to keep its name, got %q", got)
 	}
 }
 
-func TestTemplateRepository_CreateTemplate_IdOfAnotherUsersTemplate(t *testing.T) {
+func TestTemplateRepository_PutTemplate_IdOfAnotherUsersTemplate(t *testing.T) {
 	ctx := t.Context()
 	repo := template.NewPostgresTemplateRepository(testPool)
 
-	// Template 101 is seeded for user 3.
-	_, _, err := repo.CreateTemplate(ctx, template.Template{TemplateId: testutil.Id(101), TemplateName: "Taken Id Template", UserId: 1})
+	// Template 101 is seeded for user 3 as "push Day".
+	_, err := repo.PutTemplate(ctx, template.Template{TemplateId: testutil.Id(101), TemplateName: "Hijacked", UserId: 1})
 	if !errors.Is(err, template.ErrTemplateIdTaken) {
 		t.Fatalf("Expected ErrTemplateIdTaken, got %v", err)
 	}
+	if got := storedName(t, testutil.Id(101)); got != "push Day" {
+		t.Errorf("expected the other user's template to keep its name, got %q", got)
+	}
 }
 
-func TestTemplateRepository_CreateTemplate_UserNotFound(t *testing.T) {
+func TestTemplateRepository_PutTemplate_UserNotFound(t *testing.T) {
 	ctx := t.Context()
 	repo := template.NewPostgresTemplateRepository(testPool)
 
-	_, _, err := repo.CreateTemplate(ctx, template.Template{TemplateId: uuid.NewV7(), TemplateName: "Ghost Template", UserId: 999999})
+	_, err := repo.PutTemplate(ctx, template.Template{TemplateId: uuid.NewV7(), TemplateName: "Ghost Template", UserId: 999999})
 	if err == nil {
 		t.Fatal("expected an error for a nonexistent user_id, got nil")
 	}
 }
 
-func TestTemplateRepository_CreateTemplate_DifferentUsersCanShareName(t *testing.T) {
+func TestTemplateRepository_PutTemplate_DifferentUsersCanShareName(t *testing.T) {
 	ctx := t.Context()
 	repo := template.NewPostgresTemplateRepository(testPool)
 
 	// "Custom Test Template" is seeded for user 1; user 2 should be free to use the same name.
-	toCreate := template.Template{TemplateId: uuid.NewV7(), TemplateName: "Custom Test Template", UserId: 2}
-	created, isNew, err := repo.CreateTemplate(ctx, toCreate)
+	created, err := repo.PutTemplate(ctx, template.Template{TemplateId: uuid.NewV7(), TemplateName: "Custom Test Template", UserId: 2})
 	if err != nil {
-		t.Fatalf("CreateTemplate returned error: %v", err)
+		t.Fatalf("PutTemplate returned error: %v", err)
 	}
-	if created != toCreate || !isNew {
-		t.Errorf("CreateTemplate() = %+v, %v, want %+v, true", created, isNew, toCreate)
+	if !created {
+		t.Error("expected PutTemplate to report the template as created")
 	}
 }
 

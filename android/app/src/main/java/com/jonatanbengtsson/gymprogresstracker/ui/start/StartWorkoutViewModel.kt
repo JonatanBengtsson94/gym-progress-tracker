@@ -86,6 +86,19 @@ class StartWorkoutViewModel(
         )
     }
 
+    /**
+     * Renames [template] to [name], along with the workout in progress if it has the template's name and
+     * would be saved under it.
+     */
+    fun renameTemplate(template: WorkoutTemplate, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch { templatesRepository.rename(template.id, trimmed) }
+        activeWorkoutRepository.update { workout ->
+            if (workout.name.equals(template.name, ignoreCase = true)) workout.copy(name = trimmed) else workout
+        }
+    }
+
     /** Throws away the workout in progress. */
     fun discardWorkout() = activeWorkoutRepository.update { ActiveWorkout() }
 

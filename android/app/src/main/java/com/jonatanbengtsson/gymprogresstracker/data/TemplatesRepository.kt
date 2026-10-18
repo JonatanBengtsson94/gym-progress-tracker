@@ -3,19 +3,36 @@ package com.jonatanbengtsson.gymprogresstracker.data
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateDao
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateLatestWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateRenameEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateSetEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateWithSets
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import java.time.Instant
+import kotlin.uuid.Uuid
 
 /** The user's templates, each with its latest workout, kept on the device so they're there offline too. */
 interface TemplatesRepository {
     /**
      * Most recently performed first, including the workouts saved but not yet synced and the templates
-     * they create. Holds only those until the templates have been fetched once.
+     * they create, under the names they were renamed to on the device. Holds only those until the
+     * templates have been fetched once.
      */
     val templates: Flow<List<WorkoutTemplate>>
+
+    /**
+     * Names the template [templateId] [name], trimmed, on the device until [sendRenames] sends it. Does
+     * nothing if the name is blank or another template has it, ignoring case.
+     */
+    suspend fun rename(templateId: Uuid, name: String)
+
+    /**
+     * Sends the renames made on the device, creating each template that's only on the device so far.
+     * Stops at the first network error, leaving the rest for next time. A rename the server refuses is
+     * dropped, and one it fails is kept; either is reported as [SyncResult.ServerError].
+     */
+    suspend fun sendRenames(): SyncResult
 
     /** Replaces the stored templates with the server's. They're kept as they are if that fails. */
     suspend fun refresh(): RefreshResult
@@ -24,13 +41,40 @@ interface TemplatesRepository {
 class RoomTemplatesRepository(
     private val api: TemplatesApi,
     private val dao: TemplateDao,
-    pendingWorkoutsRepository: PendingWorkoutsRepository
+    private val pendingWorkoutsRepository: PendingWorkoutsRepository
 ) : TemplatesRepository {
 
     override val templates: Flow<List<WorkoutTemplate>> =
-        combine(dao.observeTemplates(), pendingWorkoutsRepository.workouts) { templates, pending ->
+        combine(dao.observeTemplates(), pendingWorkoutsRepository.workouts, dao.observeRenames()) { templates, pending, renames ->
+            val names = renames.associate { it.templateId to it.name }
             withPendingWorkouts(templates.map { it.toTemplate() }, pending)
+                .map { template -> names[template.id]?.let { template.copy(name = it) } ?: template }
         }
+
+    override suspend fun rename(templateId: Uuid, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        if (templates.first().any { it.id != templateId && it.name.equals(trimmed, ignoreCase = true) }) return
+        dao.upsertRename(TemplateRenameEntity(templateId, trimmed))
+        pendingWorkoutsRepository.renameTemplate(templateId, trimmed)
+    }
+
+    override suspend fun sendRenames(): SyncResult {
+        var rejected = false
+        for (rename in dao.observeRenames().first()) {
+            when (api.putTemplate(rename.templateId, rename.name)) {
+                is ApiResult.Success -> dao.applyRename(rename)
+                is ApiResult.Rejected -> {
+                    dao.deleteRename(rename.templateId, rename.name)
+                    rejected = true
+                }
+                ApiResult.ServerError -> rejected = true
+                ApiResult.NetworkError -> return SyncResult.NetworkError
+                ApiResult.Unauthorized -> return SyncResult.NotLoggedIn
+            }
+        }
+        return if (rejected) SyncResult.ServerError else SyncResult.Success
+    }
 
     override suspend fun refresh(): RefreshResult = when (val result = api.getTemplates()) {
         is ApiResult.Success -> {
@@ -42,7 +86,7 @@ class RoomTemplatesRepository(
         }
         ApiResult.Unauthorized -> RefreshResult.NotLoggedIn
         ApiResult.NetworkError -> RefreshResult.NetworkError
-        ApiResult.ServerError -> RefreshResult.ServerError
+        ApiResult.ServerError, is ApiResult.Rejected -> RefreshResult.ServerError
     }
 
     /**

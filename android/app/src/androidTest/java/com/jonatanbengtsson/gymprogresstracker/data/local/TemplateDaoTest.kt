@@ -73,4 +73,44 @@ class TemplateDaoTest {
 
         assertEquals(listOf(TemplateWithSets(legDay.copy(position = 0), emptyList())), dao.observeTemplates().first())
     }
+
+    @Test
+    fun aRenameReplacesTheOneBeforeIt() = runTest {
+        dao.upsertRename(TemplateRenameEntity(testId(11), "Legs"))
+
+        dao.upsertRename(TemplateRenameEntity(testId(11), "Lower Body"))
+
+        assertEquals(listOf(TemplateRenameEntity(testId(11), "Lower Body")), dao.observeRenames().first())
+    }
+
+    @Test
+    fun applyingARenameStoresTheNameAndRemovesTheRename() = runTest {
+        dao.replaceTemplates(listOf(pushDay, legDay), pushDaySets)
+        dao.upsertRename(TemplateRenameEntity(testId(11), "Legs"))
+
+        dao.applyRename(TemplateRenameEntity(testId(11), "Legs"))
+
+        assertEquals(listOf(pushDay, legDay.copy(name = "Legs")), dao.observeTemplates().first().map { it.template })
+        assertEquals(emptyList<TemplateRenameEntity>(), dao.observeRenames().first())
+    }
+
+    @Test
+    fun applyingARenameKeepsALaterOne() = runTest {
+        dao.replaceTemplates(listOf(legDay), emptyList())
+        dao.upsertRename(TemplateRenameEntity(testId(11), "Lower Body"))
+
+        dao.applyRename(TemplateRenameEntity(testId(11), "Legs"))
+
+        assertEquals("Legs", dao.observeTemplates().first().single().template.name)
+        assertEquals(listOf(TemplateRenameEntity(testId(11), "Lower Body")), dao.observeRenames().first())
+    }
+
+    @Test
+    fun renamesOutliveReplacingTheTemplates() = runTest {
+        dao.upsertRename(TemplateRenameEntity(testId(11), "Legs"))
+
+        dao.replaceTemplates(listOf(legDay), emptyList())
+
+        assertEquals(listOf(TemplateRenameEntity(testId(11), "Legs")), dao.observeRenames().first())
+    }
 }

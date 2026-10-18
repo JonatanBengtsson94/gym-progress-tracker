@@ -32,7 +32,7 @@ func NewRouter(
 	mux.Handle("GET /workouts/{workoutId}", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.GetWorkout)))
 	mux.Handle("PUT /workouts/{workoutId}", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.PutWorkout)))
 	mux.Handle("GET /templates", authMiddleware.RequireAuth(http.HandlerFunc(templateHandler.GetTemplates)))
-	mux.Handle("POST /templates", authMiddleware.RequireAuth(http.HandlerFunc(templateHandler.CreateTemplate)))
+	mux.Handle("PUT /templates/{templateId}", authMiddleware.RequireAuth(http.HandlerFunc(templateHandler.PutTemplate)))
 	mux.HandleFunc("POST /login", authHandler.Login)
 	return httpx.LoggingMiddleware(mux)
 }

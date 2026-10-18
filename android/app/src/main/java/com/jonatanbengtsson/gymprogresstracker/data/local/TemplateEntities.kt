@@ -48,6 +48,13 @@ data class TemplateSetEntity(
     @ColumnInfo(name = "weight_grams") val weightGrams: Int
 )
 
+/** A name the user gave the template [templateId] on the device that hasn't been sent to the server yet. */
+@Entity(tableName = "template_rename")
+data class TemplateRenameEntity(
+    @PrimaryKey @ColumnInfo(name = "template_id") val templateId: Uuid,
+    val name: String
+)
+
 /** [sets] are in no particular order; sort them by [TemplateSetEntity.position]. */
 data class TemplateWithSets(
     @Embedded val template: TemplateEntity,

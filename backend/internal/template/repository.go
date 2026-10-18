@@ -2,12 +2,15 @@ package template
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"uuid"
 
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/database"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -101,66 +104,30 @@ func (r *PostgresTemplateRepository) GetTemplatesByUserId(ctx context.Context, u
 	return templates, nil
 }
 
-// CreateTemplate stores template under its own id, unless the user already has a template with
-// that id or with the same name, ignoring case. Then nothing is stored and that template is
-// returned instead, with created false: a retried create gets back what the first one stored, and
-// a client that created the template offline learns the one it should use. An id taken by another
-// user's template is ErrTemplateIdTaken.
-func (r *PostgresTemplateRepository) CreateTemplate(ctx context.Context, template Template) (Template, bool, error) {
+// PutTemplate gives the user's template template.TemplateId the name template.TemplateName, or
+// creates it if there is no template with that id. created reports which happened. It is
+// ErrTemplateNameTaken when another of the user's templates has the name, ignoring case, and
+// ErrTemplateIdTaken when the id belongs to another user's template.
+func (r *PostgresTemplateRepository) PutTemplate(ctx context.Context, template Template) (bool, error) {
+	// xmax is 0 only for a row this statement inserted rather than updated.
 	query := `
 		INSERT INTO templates (template_id, user_id, template_name)
 		VALUES ($1, $2, $3)
-		ON CONFLICT DO NOTHING
+		ON CONFLICT (template_id) DO UPDATE
+			SET template_name = EXCLUDED.template_name, updated_at = CURRENT_TIMESTAMP
+			WHERE templates.user_id = EXCLUDED.user_id
+		RETURNING xmax = 0
 	`
-	tag, err := r.db.Exec(ctx, query, template.TemplateId, template.UserId, template.TemplateName)
+	var created bool
+	err := r.db.QueryRow(ctx, query, template.TemplateId, template.UserId, template.TemplateName).Scan(&created)
 	if err != nil {
-		return Template{}, false, fmt.Errorf("Create template failed: %w", err)
-	}
-	if tag.RowsAffected() == 1 {
-		return template, true, nil
-	}
-
-	existing, err := r.findMatchingTemplate(ctx, template)
-	if err != nil {
-		return Template{}, false, err
-	}
-	return existing, false, nil
-}
-
-// findMatchingTemplate returns the template that kept template from being created: the user's
-// own with its id, or else the user's own with its name.
-func (r *PostgresTemplateRepository) findMatchingTemplate(ctx context.Context, template Template) (Template, error) {
-	query := `
-		SELECT template_id, user_id, template_name
-		FROM templates
-		WHERE template_id = $1 OR (user_id = $2 AND lower(template_name) = lower($3))
-		ORDER BY template_id = $1 DESC
-	`
-	rows, err := r.db.Query(ctx, query, template.TemplateId, template.UserId, template.TemplateName)
-	if err != nil {
-		return Template{}, fmt.Errorf("Find matching template failed: %w", err)
-	}
-	defer rows.Close()
-
-	idTaken := false
-	for rows.Next() {
-		var match Template
-		if err := rows.Scan(&match.TemplateId, &match.UserId, &match.TemplateName); err != nil {
-			return Template{}, fmt.Errorf("Scan template failed: %w", err)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, ErrTemplateIdTaken
 		}
-		// Only the row matching by id can belong to another user.
-		if match.UserId != template.UserId {
-			idTaken = true
-			continue
+		if database.IsUniqueViolation(err) {
+			return false, ErrTemplateNameTaken
 		}
-		return match, nil
+		return false, fmt.Errorf("Put template failed: %w", err)
 	}
-	if err := rows.Err(); err != nil {
-		return Template{}, fmt.Errorf("Rows iteration failed: %w", err)
-	}
-
-	if idTaken {
-		return Template{}, ErrTemplateIdTaken
-	}
-	return Template{}, fmt.Errorf("Create template failed: no template matches %s", template.TemplateId)
+	return created, nil
 }

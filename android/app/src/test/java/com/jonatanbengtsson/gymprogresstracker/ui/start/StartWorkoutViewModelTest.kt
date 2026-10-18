@@ -200,4 +200,45 @@ class StartWorkoutViewModelTest {
 
         assertEquals(2, viewModel.uiState.pendingWorkouts)
     }
+
+    @Test
+    fun `renaming a template renames it, trimmed`() {
+        templatesRepository.templates.value = templates
+
+        viewModel.renameTemplate(templates[1], "  Legs ")
+
+        assertEquals(listOf("Push Day", "Legs"), viewModel.uiState.templates.map { it.name })
+    }
+
+    @Test
+    fun `renaming the template the workout in progress is named after renames the workout too`() {
+        templatesRepository.templates.value = templates
+        activeWorkoutRepository.workout.value = workout.copy(name = "leg day")
+
+        viewModel.renameTemplate(templates[1], "Legs")
+
+        assertEquals(workout.copy(name = "Legs"), activeWorkoutRepository.workout.value)
+        assertEquals("Legs", viewModel.uiState.workoutName)
+    }
+
+    @Test
+    fun `renaming another template keeps the workout's name`() {
+        templatesRepository.templates.value = templates
+        activeWorkoutRepository.workout.value = workout.copy(name = "Push Day")
+
+        viewModel.renameTemplate(templates[1], "Legs")
+
+        assertEquals(workout.copy(name = "Push Day"), activeWorkoutRepository.workout.value)
+    }
+
+    @Test
+    fun `renaming to a blank name does nothing`() {
+        templatesRepository.templates.value = templates
+        activeWorkoutRepository.workout.value = workout.copy(name = "Leg Day")
+
+        viewModel.renameTemplate(templates[1], "   ")
+
+        assertEquals(templates, viewModel.uiState.templates)
+        assertEquals(workout.copy(name = "Leg Day"), activeWorkoutRepository.workout.value)
+    }
 }

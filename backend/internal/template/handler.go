@@ -14,7 +14,7 @@ import (
 
 type TemplateService interface {
 	GetTemplates(context.Context, uint32) ([]TemplateWithLatestWorkout, error)
-	CreateTemplate(context.Context, Template) (stored Template, created bool, err error)
+	PutTemplate(context.Context, Template) (created bool, err error)
 }
 
 type TemplateHandler struct {
@@ -25,9 +25,8 @@ func NewTemplateHandler(service TemplateService) *TemplateHandler {
 	return &TemplateHandler{service: service}
 }
 
-type createTemplateRequest struct {
-	TemplateId   uuid.UUID `json:"template_id"`
-	TemplateName string    `json:"template_name"`
+type putTemplateRequest struct {
+	TemplateName string `json:"template_name"`
 }
 
 type TemplateResponse struct {
@@ -90,30 +89,36 @@ func (h *TemplateHandler) GetTemplates(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, TemplatesResponse{Templates: templatesResponse})
 }
 
-// CreateTemplate creates a template for the user, under the template_id the client sends or a new
-// one if it sends none, and responds 201 Created. It never makes a second template with the same
-// id or name: if the user already has the template_id, or a template with the name, ignoring case,
-// nothing is created and that template is returned with 200 OK. So retrying a create is safe, and
-// a client that created the template offline gets back the existing one, whose template_id it
-// should use in place of its own. A template_id belonging to another user's template is
-// 409 Conflict.
-func (h *TemplateHandler) CreateTemplate(w http.ResponseWriter, r *http.Request) {
+// PutTemplate gives the user's template template_id the template_name it is sent, creating the
+// template if there is none with that id. A created template gets 201 Created and a renamed one 200
+// OK, each with the template, so retrying a put is safe. Another of the user's templates having the
+// name, ignoring case, is 409 Conflict, and so is a template_id belonging to another user's template.
+func (h *TemplateHandler) PutTemplate(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
 		return
 	}
 
-	var req createTemplateRequest
+	templateId, err := uuid.Parse(r.PathValue("templateId"))
+	if err != nil {
+		http.Error(w, "Invalid template_id", http.StatusBadRequest)
+		return
+	}
+
+	var req putTemplateRequest
 	if !httpx.DecodeJSONBody(w, r, &req) {
 		return
 	}
 
-	template := Template{TemplateId: req.TemplateId, TemplateName: req.TemplateName, UserId: userId}
+	template := Template{TemplateId: templateId, TemplateName: req.TemplateName, UserId: userId}
 
-	stored, created, err := h.service.CreateTemplate(r.Context(), template)
+	created, err := h.service.PutTemplate(r.Context(), template)
 	switch {
 	case errors.Is(err, ErrTemplateNameRequired):
 		http.Error(w, "template_name is required", http.StatusBadRequest)
+		return
+	case errors.Is(err, ErrTemplateNameTaken):
+		http.Error(w, "template_name is already in use", http.StatusConflict)
 		return
 	case errors.Is(err, ErrTemplateIdTaken):
 		http.Error(w, "template_id is already in use", http.StatusConflict)
@@ -127,5 +132,5 @@ func (h *TemplateHandler) CreateTemplate(w http.ResponseWriter, r *http.Request)
 	if created {
 		status = http.StatusCreated
 	}
-	httpx.WriteJSON(w, status, TemplateResponse{TemplateId: stored.TemplateId, TemplateName: stored.TemplateName})
+	httpx.WriteJSON(w, status, TemplateResponse{TemplateId: template.TemplateId, TemplateName: template.TemplateName})
 }

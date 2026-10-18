@@ -1,4 +1,4 @@
 - [ ] Show time on templates
 - [ ] Workout and Exercise history
 - [ ] Improved User profile tab
-- [ ] Edit Template name
+- [x] Edit Template name

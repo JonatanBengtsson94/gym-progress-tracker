@@ -20,6 +20,9 @@ sealed interface ApiResult<out T> {
      */
     data object Unauthorized : ApiResult<Nothing>
     data object NetworkError : ApiResult<Nothing>
+
+    /** The server refused the request with a 4xx [status] other than 401, so sending it again unchanged won't help. */
+    data class Rejected(val status: Int) : ApiResult<Nothing>
     data object ServerError : ApiResult<Nothing>
 }
 
@@ -67,6 +70,7 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
                     ApiResult.Success(parse(JSONObject(response)))
                 }
                 HttpURLConnection.HTTP_UNAUTHORIZED -> ApiResult.Unauthorized
+                in 400..499 -> ApiResult.Rejected(connection.responseCode)
                 else -> ApiResult.ServerError
             }
         } catch (e: IOException) {

@@ -3,11 +3,13 @@ package com.jonatanbengtsson.gymprogresstracker.data
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateDao
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateLatestWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateRenameEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateSetEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateWithSets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -35,17 +37,41 @@ class RoomTemplatesRepositoryTest {
         override suspend fun deleteTemplates() = error("Replaced as a whole by replaceTemplates")
         override suspend fun insertTemplates(templates: List<TemplateEntity>) = error("Replaced as a whole by replaceTemplates")
         override suspend fun insertSets(sets: List<TemplateSetEntity>) = error("Replaced as a whole by replaceTemplates")
+
+        val renames = MutableStateFlow(emptyList<TemplateRenameEntity>())
+
+        override fun observeRenames() = renames
+
+        override suspend fun upsertRename(rename: TemplateRenameEntity) {
+            renames.update { all -> all.filter { it.templateId != rename.templateId } + rename }
+        }
+
+        override suspend fun updateName(templateId: Uuid, name: String) {
+            templates.update { all -> all.map { if (it.templateId == templateId) it.copy(name = name) else it } }
+        }
+
+        override suspend fun deleteRename(templateId: Uuid, name: String) {
+            renames.update { all -> all.filterNot { it.templateId == templateId && it.name == name } }
+        }
     }
 
+    /** Answers each put with the first of [putResults], or success when there are none left, after running [onPut]. */
     private class FakeTemplatesApi(var result: ApiResult<List<WorkoutTemplate>>) : TemplatesApi {
         var calls = 0
+        val puts = mutableListOf<Pair<Uuid, String>>()
+        val putResults = ArrayDeque<ApiResult<Unit>>()
+        var onPut: suspend () -> Unit = {}
 
         override suspend fun getTemplates(): ApiResult<List<WorkoutTemplate>> {
             calls++
             return result
         }
 
-        override suspend fun createTemplate(templateId: Uuid, name: String) = error("Not used by the templates repository")
+        override suspend fun putTemplate(templateId: Uuid, name: String): ApiResult<Unit> {
+            puts += templateId to name
+            onPut()
+            return putResults.removeFirstOrNull() ?: ApiResult.Success(Unit)
+        }
     }
 
     private val pushDay = WorkoutTemplate(
@@ -211,11 +237,10 @@ class RoomTemplatesRepositoryTest {
     @Test
     fun `a workout saved with a new name shows in the templates until and after it's synced`() = runTest {
         // The real repositories over one queue, as in the app.
-        val chestDayId = testId(12)
         val templatesApi = object : TemplatesApi {
             var templates = listOf(pushDay, legDay)
             override suspend fun getTemplates() = ApiResult.Success(templates)
-            override suspend fun createTemplate(templateId: Uuid, name: String) = ApiResult.Success(chestDayId)
+            override suspend fun putTemplate(templateId: Uuid, name: String) = ApiResult.Success(Unit)
         }
         val workoutsApi = object : WorkoutsApi {
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
@@ -240,7 +265,118 @@ class RoomTemplatesRepositoryTest {
         syncRepository.sync()
 
         val afterSync = templatesRepository.templates.first()
-        assertEquals(listOf(chestDayId, pushDay.id, legDay.id), afterSync.map { it.id })
+        assertEquals(listOf(beforeSync[0].id, pushDay.id, legDay.id), afterSync.map { it.id })
         assertEquals(beforeSync[0].latestWorkout, afterSync[0].latestWorkout)
+    }
+
+    @Test
+    fun `a renamed template shows its new name at once, trimmed`() = runTest {
+        repository.refresh()
+
+        repository.rename(legDay.id, "  Legs  ")
+
+        assertEquals(listOf(pushDay, legDay.copy(name = "Legs")), repository.templates.first())
+        assertEquals(listOf(TemplateRenameEntity(legDay.id, "Legs")), dao.renames.value)
+    }
+
+    @Test
+    fun `renaming again replaces the rename not yet sent`() = runTest {
+        repository.refresh()
+
+        repository.rename(legDay.id, "Legs")
+        repository.rename(legDay.id, "Lower Body")
+
+        assertEquals(listOf(TemplateRenameEntity(legDay.id, "Lower Body")), dao.renames.value)
+    }
+
+    @Test
+    fun `a blank name or one another template has is ignored`() = runTest {
+        repository.refresh()
+
+        for (name in listOf("   ", "push day")) repository.rename(legDay.id, name)
+
+        assertEquals(listOf(pushDay, legDay), repository.templates.first())
+    }
+
+    @Test
+    fun `a template can be renamed to its own name in another case`() = runTest {
+        repository.refresh()
+
+        repository.rename(legDay.id, "LEG DAY")
+
+        assertEquals("LEG DAY", repository.templates.first()[1].name)
+    }
+
+    @Test
+    fun `renaming a template renames the workouts waiting to sync under it`() = runTest {
+        val chestDay = pendingWorkout(testId(30), testId(12), "Chest Day", Instant.parse("2026-10-04T18:00:00Z"), templateIsNew = true)
+        pendingWorkoutsRepository.add(chestDay)
+
+        repository.rename(testId(12), "Chest")
+
+        assertEquals("Chest", pendingWorkoutsRepository.workouts.value.single().workout.name)
+        assertEquals(listOf(WorkoutTemplate(testId(12), "Chest", chestDay.asLatest())), repository.templates.first())
+    }
+
+    @Test
+    fun `a rename keeps showing through a refresh that doesn't have it yet`() = runTest {
+        repository.rename(legDay.id, "Legs")
+
+        repository.refresh()
+
+        assertEquals(listOf(pushDay, legDay.copy(name = "Legs")), repository.templates.first())
+    }
+
+    @Test
+    fun `sending the renames puts them and stores the names as the server's`() = runTest {
+        repository.refresh()
+        repository.rename(legDay.id, "Legs")
+
+        assertEquals(SyncResult.Success, repository.sendRenames())
+
+        assertEquals(listOf(legDay.id to "Legs"), api.puts)
+        assertEquals(emptyList<TemplateRenameEntity>(), dao.renames.value)
+        assertEquals(listOf(pushDay, legDay.copy(name = "Legs")), repository.templates.first())
+    }
+
+    @Test
+    fun `a rename made while it's being sent is kept for next time`() = runTest {
+        repository.refresh()
+        repository.rename(legDay.id, "Legs")
+        api.onPut = { repository.rename(legDay.id, "Lower Body") }
+
+        repository.sendRenames()
+
+        assertEquals(listOf(TemplateRenameEntity(legDay.id, "Lower Body")), dao.renames.value)
+        assertEquals("Lower Body", repository.templates.first()[1].name)
+    }
+
+    @Test
+    fun `a rename the server refuses is dropped and one it fails is kept`() = runTest {
+        repository.refresh()
+        repository.rename(pushDay.id, "Push")
+        repository.rename(legDay.id, "Legs")
+        api.putResults += listOf(ApiResult.Rejected(409), ApiResult.ServerError)
+
+        assertEquals(SyncResult.ServerError, repository.sendRenames())
+
+        assertEquals(listOf(TemplateRenameEntity(legDay.id, "Legs")), dao.renames.value)
+        assertEquals(listOf(pushDay, legDay.copy(name = "Legs")), repository.templates.first())
+    }
+
+    @Test
+    fun `a network error or no session stops sending the renames and keeps them`() = runTest {
+        for ((result, expected) in listOf(ApiResult.NetworkError to SyncResult.NetworkError, ApiResult.Unauthorized to SyncResult.NotLoggedIn)) {
+            dao.renames.value = emptyList()
+            api.puts.clear()
+            repository.rename(pushDay.id, "Push")
+            repository.rename(legDay.id, "Legs")
+            api.putResults += result
+
+            assertEquals(expected, repository.sendRenames())
+
+            assertEquals(1, api.puts.size)
+            assertEquals(2, dao.renames.value.size)
+        }
     }
 }

@@ -53,23 +53,24 @@ func TestTemplateContract_GetTemplates(t *testing.T) {
 	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "get_templates.response.json"))
 }
 
-func TestTemplateContract_CreateTemplate(t *testing.T) {
+func TestTemplateContract_PutTemplate(t *testing.T) {
 	var got template.Template
 	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
+		putTemplateFunc: func(ctx context.Context, tmpl template.Template) (bool, error) {
 			got = tmpl
-			return tmpl, true, nil
+			return true, nil
 		},
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/templates", bytes.NewReader(testutil.ContractFile(t, "post_templates.request.json")))
+	req := httptest.NewRequest(http.MethodPut, "/templates/"+contractPushDay.TemplateId.String(), bytes.NewReader(testutil.ContractFile(t, "put_template.request.json")))
+	req.SetPathValue("templateId", contractPushDay.TemplateId.String())
 	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
 	rec := httptest.NewRecorder()
 
-	template.NewTemplateHandler(service).CreateTemplate(rec, req)
+	template.NewTemplateHandler(service).PutTemplate(rec, req)
 
 	if got != contractPushDay {
 		t.Errorf("expected the request to reach the service as %+v, got %+v", contractPushDay, got)
 	}
-	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "post_templates.response.json"))
+	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "put_template.response.json"))
 }

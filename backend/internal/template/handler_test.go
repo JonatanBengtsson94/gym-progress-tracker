@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
@@ -20,275 +19,136 @@ import (
 )
 
 type mockTemplateService struct {
-	getTemplatesFunc   func(ctx context.Context, userId uint32) ([]template.TemplateWithLatestWorkout, error)
-	createTemplateFunc func(ctx context.Context, tmpl template.Template) (template.Template, bool, error)
+	getTemplatesFunc func(ctx context.Context, userId uint32) ([]template.TemplateWithLatestWorkout, error)
+	putTemplateFunc  func(ctx context.Context, tmpl template.Template) (bool, error)
 }
 
 func (m *mockTemplateService) GetTemplates(ctx context.Context, userId uint32) ([]template.TemplateWithLatestWorkout, error) {
 	return m.getTemplatesFunc(ctx, userId)
 }
 
-func (m *mockTemplateService) CreateTemplate(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-	return m.createTemplateFunc(ctx, tmpl)
+func (m *mockTemplateService) PutTemplate(ctx context.Context, tmpl template.Template) (bool, error) {
+	return m.putTemplateFunc(ctx, tmpl)
 }
 
-func TestTemplateHandler_CreateTemplate_Success(t *testing.T) {
-	created := template.Template{TemplateId: testutil.Id(1), TemplateName: "Pull Day", UserId: 1}
-
-	var got template.Template
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			got = tmpl
-			return created, true, nil
-		},
+func newPutTemplateRequest(templateId, body string, authenticated bool) *http.Request {
+	req := httptest.NewRequest(http.MethodPut, "/templates/"+templateId, strings.NewReader(body))
+	req.SetPathValue("templateId", templateId)
+	if authenticated {
+		req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
 	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_id":"00000000-0000-0000-0000-000000000001","template_name":"Pull Day"}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusCreated {
-		t.Fatalf("Expected status 201, got %d", res.StatusCode)
-	}
-	if ct := res.Header.Get("Content-Type"); ct != "application/json" {
-		t.Errorf("Expected Content-Type application/json, got %q", ct)
-	}
-	if got != created {
-		t.Errorf("expected service called with %+v, got %+v", created, got)
-	}
-
-	var body template.TemplateResponse
-	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-	want := template.TemplateResponse{TemplateId: testutil.Id(1), TemplateName: "Pull Day"}
-	if body != want {
-		t.Errorf("CreateTemplate() response = %+v, want %+v", body, want)
-	}
+	return req
 }
 
-func TestTemplateHandler_CreateTemplate_WithoutTemplateId(t *testing.T) {
-	var got template.Template
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			got = tmpl
-			return template.Template{TemplateId: testutil.Id(1), TemplateName: tmpl.TemplateName, UserId: tmpl.UserId}, true, nil
-		},
+func TestTemplateHandler_PutTemplate_Success(t *testing.T) {
+	tests := []struct {
+		name       string
+		created    bool
+		wantStatus int
+	}{
+		{"created", true, http.StatusCreated},
+		{"renamed", false, http.StatusOK},
 	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	if rec.Result().StatusCode != http.StatusCreated {
-		t.Fatalf("Expected status 201, got %d", rec.Result().StatusCode)
-	}
-	if got.TemplateId != uuid.Nil() {
-		t.Errorf("expected the service to receive no id, leaving it to pick one, got %v", got.TemplateId)
-	}
-}
-
-func TestTemplateHandler_CreateTemplate_ExistingTemplate(t *testing.T) {
-	existing := template.Template{TemplateId: testutil.Id(2), TemplateName: "Pull Day", UserId: 1}
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			return existing, false, nil
-		},
-	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_id":"00000000-0000-0000-0000-000000000001","template_name":"pull day"}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("Expected status 200, got %d", res.StatusCode)
-	}
-
-	var body template.TemplateResponse
-	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-	want := template.TemplateResponse{TemplateId: testutil.Id(2), TemplateName: "Pull Day"}
-	if body != want {
-		t.Errorf("CreateTemplate() response = %+v, want the existing template %+v", body, want)
-	}
-}
-
-func TestTemplateHandler_CreateTemplate_InvalidTemplateId(t *testing.T) {
-	for _, templateId := range []string{`"abc"`, `""`, `1`} {
-		t.Run(templateId, func(t *testing.T) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got template.Template
 			service := &mockTemplateService{
-				createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-					t.Fatal("CreateTemplate should not be called for an invalid template_id")
-					return template.Template{}, false, nil
+				putTemplateFunc: func(ctx context.Context, tmpl template.Template) (bool, error) {
+					got = tmpl
+					return tt.created, nil
 				},
 			}
 
-			handler := template.NewTemplateHandler(service)
-
-			body := `{"template_id":` + templateId + `,"template_name":"Pull Day"}`
-			req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(body))
-			req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
 			rec := httptest.NewRecorder()
+			template.NewTemplateHandler(service).PutTemplate(rec, newPutTemplateRequest(testutil.Id(1).String(), `{"template_name":"Pull Day"}`, true))
 
-			handler.CreateTemplate(rec, req)
+			res := rec.Result()
+			defer res.Body.Close()
 
-			if rec.Result().StatusCode != http.StatusBadRequest {
-				t.Fatalf("Expected status 400, got %d", rec.Result().StatusCode)
+			if res.StatusCode != tt.wantStatus {
+				t.Fatalf("Expected status %d, got %d", tt.wantStatus, res.StatusCode)
+			}
+			if ct := res.Header.Get("Content-Type"); ct != "application/json" {
+				t.Errorf("Expected Content-Type application/json, got %q", ct)
+			}
+			want := template.Template{TemplateId: testutil.Id(1), TemplateName: "Pull Day", UserId: 1}
+			if got != want {
+				t.Errorf("expected service called with %+v, got %+v", want, got)
+			}
+
+			var body map[string]any
+			if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+				t.Fatalf("Failed to decode response body: %v", err)
+			}
+			wantBody := map[string]any{
+				"template_id":   "00000000-0000-0000-0000-000000000001",
+				"template_name": "Pull Day",
+			}
+			if !reflect.DeepEqual(body, wantBody) {
+				t.Errorf("PutTemplate() response = %v, want exactly %v", body, wantBody)
 			}
 		})
 	}
 }
 
-func TestTemplateHandler_CreateTemplate_ResponseContainsOnlyExpectedFields(t *testing.T) {
-	created := template.Template{TemplateId: testutil.Id(1), TemplateName: "Pull Day", UserId: 1}
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			return created, true, nil
-		},
+func TestTemplateHandler_PutTemplate_RejectedBeforeService(t *testing.T) {
+	tests := []struct {
+		name          string
+		templateId    string
+		body          string
+		authenticated bool
+		wantStatus    int
+	}{
+		{"unauthenticated", testutil.Id(1).String(), `{"template_name":"Pull Day"}`, false, http.StatusUnauthorized},
+		{"numeric template id", "1", `{"template_name":"Pull Day"}`, true, http.StatusBadRequest},
+		{"malformed template id", "abc", `{"template_name":"Pull Day"}`, true, http.StatusBadRequest},
+		{"malformed body", testutil.Id(1).String(), `not-json`, true, http.StatusBadRequest},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &mockTemplateService{
+				putTemplateFunc: func(ctx context.Context, tmpl template.Template) (bool, error) {
+					t.Fatal("PutTemplate should not be called")
+					return false, nil
+				},
+			}
 
-	handler := template.NewTemplateHandler(service)
+			rec := httptest.NewRecorder()
+			template.NewTemplateHandler(service).PutTemplate(rec, newPutTemplateRequest(tt.templateId, tt.body, tt.authenticated))
 
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	var got map[string]any
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-
-	want := map[string]any{
-		"template_id":   "00000000-0000-0000-0000-000000000001",
-		"template_name": "Pull Day",
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("CreateTemplate() response fields = %v, want exactly %v", got, want)
-	}
-}
-
-func TestTemplateHandler_CreateTemplate_Unauthorized(t *testing.T) {
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			t.Fatal("CreateTemplate should not be called without an authenticated user")
-			return template.Template{}, false, nil
-		},
-	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	if rec.Result().StatusCode != http.StatusUnauthorized {
-		t.Fatalf("Expected status 401, got %d", rec.Result().StatusCode)
+			if rec.Result().StatusCode != tt.wantStatus {
+				t.Fatalf("Expected status %d, got %d", tt.wantStatus, rec.Result().StatusCode)
+			}
+		})
 	}
 }
 
-func TestTemplateHandler_CreateTemplate_MalformedBody(t *testing.T) {
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			t.Fatal("CreateTemplate should not be called for a malformed request body")
-			return template.Template{}, false, nil
-		},
+func TestTemplateHandler_PutTemplate_ServiceErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+	}{
+		{"name required", template.ErrTemplateNameRequired, http.StatusBadRequest},
+		{"name taken", template.ErrTemplateNameTaken, http.StatusConflict},
+		{"id taken", template.ErrTemplateIdTaken, http.StatusConflict},
+		{"other error", errors.New("db exploded"), http.StatusInternalServerError},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &mockTemplateService{
+				putTemplateFunc: func(ctx context.Context, tmpl template.Template) (bool, error) {
+					return false, tt.err
+				},
+			}
 
-	handler := template.NewTemplateHandler(service)
+			rec := httptest.NewRecorder()
+			template.NewTemplateHandler(service).PutTemplate(rec, newPutTemplateRequest(testutil.Id(1).String(), `{"template_name":"Pull Day"}`, true))
 
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`not-json`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	if rec.Result().StatusCode != http.StatusBadRequest {
-		t.Fatalf("Expected status 400, got %d", rec.Result().StatusCode)
-	}
-}
-
-func TestTemplateHandler_CreateTemplate_NameRequired(t *testing.T) {
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			return template.Template{}, false, template.ErrTemplateNameRequired
-		},
-	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"   "}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	if rec.Result().StatusCode != http.StatusBadRequest {
-		t.Fatalf("Expected status 400, got %d", rec.Result().StatusCode)
-	}
-}
-
-func TestTemplateHandler_CreateTemplate_IdTaken(t *testing.T) {
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			return template.Template{}, false, template.ErrTemplateIdTaken
-		},
-	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	if rec.Result().StatusCode != http.StatusConflict {
-		t.Fatalf("Expected status 409, got %d", rec.Result().StatusCode)
-	}
-}
-
-func TestTemplateHandler_CreateTemplate_ServiceError(t *testing.T) {
-	service := &mockTemplateService{
-		createTemplateFunc: func(ctx context.Context, tmpl template.Template) (template.Template, bool, error) {
-			return template.Template{}, false, errors.New("db exploded")
-		},
-	}
-
-	handler := template.NewTemplateHandler(service)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
-	req = req.WithContext(identity.ContextWithUserId(req.Context(), 1))
-	rec := httptest.NewRecorder()
-
-	handler.CreateTemplate(rec, req)
-
-	if rec.Result().StatusCode != http.StatusInternalServerError {
-		t.Fatalf("Expected status 500, got %d", rec.Result().StatusCode)
+			if rec.Result().StatusCode != tt.wantStatus {
+				t.Fatalf("Expected status %d, got %d", tt.wantStatus, rec.Result().StatusCode)
+			}
+		})
 	}
 }
 

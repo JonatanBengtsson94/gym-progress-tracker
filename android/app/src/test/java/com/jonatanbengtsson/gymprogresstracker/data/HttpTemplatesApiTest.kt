@@ -87,25 +87,23 @@ class HttpTemplatesApiTest {
     }
 
     @Test
-    fun `createTemplate posts the template and returns the id the server keeps`() = runTest {
-        server.enqueue(MockResponse().setResponseCode(201).setBody(contract("post_templates.response.json")))
+    fun `putTemplate puts the name under the template's id`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(201).setBody(contract("put_template.response.json")))
 
-        val result = api.createTemplate(Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10"), "Push Day")
+        val result = api.putTemplate(Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10"), "Push Day")
 
-        assertEquals(ApiResult.Success(Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10")), result)
+        assertEquals(ApiResult.Success(Unit), result)
         val request = server.takeRequest()
-        assertEquals("POST", request.method)
-        assertEquals("/templates", request.path)
-        assertEquals(JSONObject(contract("post_templates.request.json")).toKotlin(), JSONObject(request.body.readUtf8()).toKotlin())
+        assertEquals("PUT", request.method)
+        assertEquals("/templates/0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10", request.path)
+        assertEquals(JSONObject(contract("put_template.request.json")).toKotlin(), JSONObject(request.body.readUtf8()).toKotlin())
     }
 
     @Test
-    fun `createTemplate returns the existing template's id when the user already has the name`() = runTest {
-        server.enqueue(MockResponse().setBody("""{"template_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d11", "template_name": "push day"}"""))
+    fun `putTemplate with a name the user already has is rejected with 409`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(409))
 
-        val result = api.createTemplate(Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10"), "Push Day")
-
-        assertEquals(ApiResult.Success(Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d11")), result)
+        assertEquals(ApiResult.Rejected(409), api.putTemplate(Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10"), "Push Day"))
     }
 
     @Test

@@ -24,7 +24,7 @@ class HttpAuthApi(private val client: ApiClient) : AuthApi {
             is ApiResult.Success -> LoginResult.Success(result.value)
             ApiResult.Unauthorized -> LoginResult.InvalidCredentials
             ApiResult.NetworkError -> LoginResult.NetworkError
-            ApiResult.ServerError -> LoginResult.ServerError
+            ApiResult.ServerError, is ApiResult.Rejected -> LoginResult.ServerError
         }
     }
 }

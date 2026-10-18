@@ -5,14 +5,21 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
@@ -76,6 +83,7 @@ class StartWorkoutContentTest {
     private var continueClicks = 0
     private var discardClicks = 0
     private val startedTemplates = mutableListOf<WorkoutTemplate>()
+    private val renames = mutableListOf<Pair<WorkoutTemplate, String>>()
 
     private fun setContent(uiState: StartWorkoutUiState) {
         composeRule.setContent { Content(uiState) }
@@ -89,7 +97,8 @@ class StartWorkoutContentTest {
                 onStartNewWorkout = { newWorkoutClicks++ },
                 onContinueWorkout = { continueClicks++ },
                 onDiscardWorkout = { discardClicks++ },
-                onStartFromTemplate = { startedTemplates += it }
+                onStartFromTemplate = { startedTemplates += it },
+                onRenameTemplate = { template, name -> renames += template to name }
             )
         }
     }
@@ -294,5 +303,112 @@ class StartWorkoutContentTest {
         setContent(StartWorkoutUiState())
 
         composeRule.onNodeWithText(str(R.string.start_workout_no_templates)).assertIsDisplayed()
+    }
+
+    private val renameField = hasSetTextAction() and hasAnyAncestor(isDialog())
+
+    private fun saveButton() = composeRule.onNode(hasText(str(R.string.rename_template_confirm)) and hasAnyAncestor(isDialog()))
+
+    private fun openRename(template: WorkoutTemplate) {
+        composeRule.onNodeWithContentDescription(str(R.string.start_workout_rename_template, template.name)).performClick()
+    }
+
+    @Test
+    fun renamingATemplateAsksForTheNewNameWithoutStartingIt() {
+        setContent(StartWorkoutUiState(templates = listOf(pushDay, legDay)))
+
+        openRename(legDay)
+
+        composeRule.onNodeWithText(str(R.string.rename_template_title)).assertIsDisplayed()
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Leg Day")
+        assertEquals(emptyList<WorkoutTemplate>(), startedTemplates)
+    }
+
+    @Test
+    fun typingReplacesTheWholeOldName() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextInput("Legs")
+
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Legs")
+    }
+
+    @Test
+    fun savingRenamesTheTemplateTrimmedAndCloses() {
+        setContent(StartWorkoutUiState(templates = listOf(pushDay, legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("  Legs ")
+        saveButton().performClick()
+
+        assertEquals(listOf(legDay to "Legs"), renames)
+        composeRule.onNodeWithText(str(R.string.rename_template_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNameAnotherTemplateHasCanNotBeSaved() {
+        setContent(StartWorkoutUiState(templates = listOf(pushDay, legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("push day")
+
+        composeRule.onNodeWithText(str(R.string.rename_template_name_taken)).assertIsDisplayed()
+        saveButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun aBlankNameCanNotBeSaved() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("   ")
+
+        saveButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun aTemplateCanTakeItsOwnNameInAnotherCase() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("LEG DAY")
+
+        saveButton().assertIsEnabled()
+    }
+
+    @Test
+    fun cancellingTheRenameKeepsTheName() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("Legs")
+        composeRule.onNodeWithText(str(R.string.rename_template_cancel)).performClick()
+
+        assertEquals(emptyList<Pair<WorkoutTemplate, String>>(), renames)
+        composeRule.onNodeWithText(str(R.string.rename_template_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun templatesCanBeRenamedWhileAWorkoutIsInProgress() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay), workoutInProgress = true))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("Legs")
+        saveButton().performClick()
+
+        assertEquals(listOf(legDay to "Legs"), renames)
+    }
+
+    @Test
+    fun theRenameDialogAndWhatWasTypedSurviveRecreation() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent { Content(StartWorkoutUiState(templates = listOf(legDay))) }
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement("Legs")
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Legs")
     }
 }

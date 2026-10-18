@@ -42,6 +42,10 @@ class RoomPendingWorkoutsRepositoryTest {
             workouts.value = emptyList()
         }
 
+        override suspend fun renameTemplate(templateId: Uuid, name: String) {
+            workouts.value = workouts.value.map { if (it.templateId == templateId) it.copy(name = name) else it }
+        }
+
         override suspend fun insertWorkout(workout: PendingWorkoutEntity) = error("Stored as a whole by replaceWorkout")
         override suspend fun insertSets(sets: List<PendingWorkoutSetEntity>) = error("Stored as a whole by replaceWorkout")
     }
@@ -127,5 +131,19 @@ class RoomPendingWorkoutsRepositoryTest {
         repository.clear()
 
         assertEquals(emptyList<PendingWorkout>(), repository.workouts.first())
+    }
+
+    @Test
+    fun `renaming a template renames only the workouts under it`() = runTest {
+        val other = workout.copy(workoutId = testId(21), templateId = testId(11))
+        repository.add(workout)
+        repository.add(other)
+
+        repository.renameTemplate(testId(10), "Push")
+
+        assertEquals(
+            listOf(workout.copy(workout = workout.workout.copy(name = "Push")), other),
+            repository.workouts.first()
+        )
     }
 }

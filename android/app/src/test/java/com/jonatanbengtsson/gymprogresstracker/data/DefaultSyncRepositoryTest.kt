@@ -11,18 +11,25 @@ class DefaultSyncRepositoryTest {
     private val exercisesRepository = FakeExercisesRepository()
     private val repository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
 
-    private fun given(sent: SyncResult, templates: RefreshResult = RefreshResult.Success, exercises: RefreshResult = RefreshResult.Success) {
+    private fun given(
+        sent: SyncResult,
+        templates: RefreshResult = RefreshResult.Success,
+        exercises: RefreshResult = RefreshResult.Success,
+        renames: SyncResult = SyncResult.Success
+    ) {
+        templatesRepository.sendRenamesResult.complete(renames)
         workoutsRepository.sendResult.complete(sent)
         templatesRepository.refreshResult.complete(templates)
         exercisesRepository.refreshResult.complete(exercises)
     }
 
     @Test
-    fun `sends the workouts, then downloads the templates and exercises`() = runTest {
+    fun `sends the renames and workouts, then downloads the templates and exercises`() = runTest {
         given(sent = SyncResult.Success)
 
         assertEquals(SyncResult.Success, repository.sync())
 
+        assertEquals(1, templatesRepository.renameSends)
         assertEquals(1, workoutsRepository.sends)
         assertEquals(1, templatesRepository.refreshes)
         assertEquals(1, exercisesRepository.refreshes)
@@ -36,6 +43,27 @@ class DefaultSyncRepositoryTest {
 
         assertEquals(1, templatesRepository.refreshes)
         assertEquals(1, exercisesRepository.refreshes)
+    }
+
+    @Test
+    fun `a rejected rename still sends the workouts and downloads the rest, and reports a server error`() = runTest {
+        given(sent = SyncResult.Success, renames = SyncResult.ServerError)
+
+        assertEquals(SyncResult.ServerError, repository.sync())
+
+        assertEquals(1, workoutsRepository.sends)
+        assertEquals(1, templatesRepository.refreshes)
+        assertEquals(1, exercisesRepository.refreshes)
+    }
+
+    @Test
+    fun `a network error sending the renames stops before the workouts`() = runTest {
+        assertStopsAfterRenames(SyncResult.NetworkError)
+    }
+
+    @Test
+    fun `no session sending the renames stops before the workouts`() = runTest {
+        assertStopsAfterRenames(SyncResult.NotLoggedIn)
     }
 
     @Test
@@ -94,6 +122,15 @@ class DefaultSyncRepositoryTest {
         given(sent = SyncResult.Success, exercises = RefreshResult.NotLoggedIn)
 
         assertEquals(SyncResult.NotLoggedIn, repository.sync())
+    }
+
+    private suspend fun assertStopsAfterRenames(result: SyncResult) {
+        given(sent = SyncResult.Success, renames = result)
+
+        assertEquals(result, repository.sync())
+
+        assertEquals(0, workoutsRepository.sends)
+        assertEquals(0, templatesRepository.refreshes)
     }
 
     private suspend fun assertStopsAfterSending(result: SyncResult) {

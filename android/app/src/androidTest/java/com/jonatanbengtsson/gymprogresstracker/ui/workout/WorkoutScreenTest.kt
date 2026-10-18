@@ -78,7 +78,7 @@ class WorkoutScreenTest {
         // Offline, so whatever is saved stays waiting to sync.
         val templatesApi = object : TemplatesApi {
             override suspend fun getTemplates() = ApiResult.NetworkError
-            override suspend fun createTemplate(templateId: Uuid, name: String) = ApiResult.NetworkError
+            override suspend fun putTemplate(templateId: Uuid, name: String) = ApiResult.NetworkError
         }
         val workoutsApi = object : WorkoutsApi {
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout) = ApiResult.NetworkError

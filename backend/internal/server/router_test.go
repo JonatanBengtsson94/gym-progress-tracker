@@ -1209,118 +1209,85 @@ func TestIntegration_ModifyExercise_InvalidExerciseId(t *testing.T) {
 	}
 }
 
-func TestIntegration_CreateTemplate(t *testing.T) {
-	router := newTestRouter(t)
-	token := mustLogin(t, router, "alice", "secret")
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
+func putTemplate(router http.Handler, token string, templateId any, name string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/templates/%v", templateId), strings.NewReader(fmt.Sprintf(`{"template_name":%q}`, name)))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusCreated {
-		t.Fatalf("expected status 201, got %d", res.StatusCode)
-	}
-
-	var created template.TemplateResponse
-	if err := json.NewDecoder(res.Body).Decode(&created); err != nil {
-		t.Fatalf("failed to decode create response: %v", err)
-	}
-	if created.TemplateName != "Pull Day" || created.TemplateId == uuid.Nil() {
-		t.Errorf("unexpected create response: %+v", created)
-	}
+	return rec
 }
 
-func TestIntegration_CreateTemplate_NoToken(t *testing.T) {
-	router := newTestRouter(t)
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Pull Day"}`))
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	if rec.Result().StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected status 401, got %d", rec.Result().StatusCode)
-	}
-}
-
-func TestIntegration_CreateTemplate_NameRequired(t *testing.T) {
-	router := newTestRouter(t)
-	token := mustLogin(t, router, "alice", "secret")
-
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"   "}`))
-	req.Header.Set("Authorization", "Bearer "+token)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	if rec.Result().StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected status 400, got %d", rec.Result().StatusCode)
-	}
-}
-
-func TestIntegration_CreateTemplate_ExistingName(t *testing.T) {
-	router := newTestRouter(t)
-	token := mustLogin(t, router, "alice", "secret")
-
-	// Template 1, "Push Day", is seeded for alice.
-	rec := postTemplate(router, token, uuid.NewV7(), "push day")
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", rec.Code)
-	}
-	want := template.TemplateResponse{TemplateId: testutil.Id(1), TemplateName: "Push Day"}
-	if got := decodeBody[template.TemplateResponse](t, rec); got != want {
-		t.Errorf("expected the existing template %+v, got %+v", want, got)
-	}
-}
-
-func TestIntegration_CreateTemplate_SafeToRetry(t *testing.T) {
+func TestIntegration_PutTemplate_CreatesThenRenames(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 	templateId := uuid.NewV7()
 
-	first := postTemplate(router, token, templateId, "Retry Day")
-	retry := postTemplate(router, token, templateId, "Retry Day")
+	steps := []struct {
+		name       string
+		wantStatus int
+	}{
+		{"Rename Day", http.StatusCreated},
+		{"Rename Day", http.StatusOK},
+		{"Renamed Day", http.StatusOK},
+	}
+	for _, step := range steps {
+		rec := putTemplate(router, token, templateId, step.name)
+		if rec.Code != step.wantStatus {
+			t.Fatalf("put %q: expected status %d, got %d", step.name, step.wantStatus, rec.Code)
+		}
+		want := template.TemplateResponse{TemplateId: templateId, TemplateName: step.name}
+		if got := decodeBody[template.TemplateResponse](t, rec); got != want {
+			t.Errorf("put %q: expected %+v, got %+v", step.name, want, got)
+		}
+	}
 
-	if first.Code != http.StatusCreated || retry.Code != http.StatusOK {
-		t.Fatalf("expected status 201 and then 200, got %d and %d", first.Code, retry.Code)
-	}
-	if first.Body.String() != retry.Body.String() {
-		t.Errorf("expected the retry to return the same template, got %q and %q", first.Body.String(), retry.Body.String())
-	}
-	want := template.TemplateResponse{TemplateId: templateId, TemplateName: "Retry Day"}
-	if got := decodeBody[template.TemplateResponse](t, first); got != want {
-		t.Errorf("expected %+v, got %+v", want, got)
+	for _, tmpl := range mustGetTemplates(t, router, token).Templates {
+		if tmpl.TemplateId == templateId && tmpl.TemplateName != "Renamed Day" {
+			t.Errorf("expected GET /templates to list the new name, got %q", tmpl.TemplateName)
+		}
 	}
 }
 
-func TestIntegration_CreateTemplate_IdOfAnotherUsersTemplate(t *testing.T) {
+func TestIntegration_PutTemplate_Errors(t *testing.T) {
 	router := newTestRouter(t)
-	// Template 1 belongs to alice.
-	token := mustLogin(t, router, "bob", "secret")
+	aliceToken := mustLogin(t, router, "alice", "secret")
+	bobToken := mustLogin(t, router, "bob", "secret")
 
-	if rec := postTemplate(router, token, testutil.Id(1), "Bob's Day"); rec.Code != http.StatusConflict {
-		t.Fatalf("expected status 409, got %d", rec.Code)
+	templateId := uuid.NewV7()
+	if rec := putTemplate(router, aliceToken, templateId, "Put Errors"); rec.Code != http.StatusCreated {
+		t.Fatalf("create template failed: expected status 201, got %d", rec.Code)
 	}
-}
 
-func postTemplate(router http.Handler, token string, templateId uuid.UUID, name string) *httptest.ResponseRecorder {
-	return post(router, token, "/templates", fmt.Sprintf(`{"template_id":%q,"template_name":%q}`, templateId, name))
+	tests := []struct {
+		name       string
+		token      string
+		templateId any
+		newName    string
+		wantStatus int
+	}{
+		{"no token", "", templateId, "Anything", http.StatusUnauthorized},
+		{"invalid template id", aliceToken, 1, "Anything", http.StatusBadRequest},
+		{"name required", aliceToken, templateId, "   ", http.StatusBadRequest},
+		// Template 1, "Push Day", is seeded for alice.
+		{"rename to a taken name", aliceToken, templateId, "push day", http.StatusConflict},
+		{"create with a taken name", aliceToken, uuid.NewV7(), "push day", http.StatusConflict},
+		{"other user's template", bobToken, templateId, "Bob's Day", http.StatusConflict},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if rec := putTemplate(router, tt.token, tt.templateId, tt.newName); rec.Code != tt.wantStatus {
+				t.Fatalf("expected status %d, got %d", tt.wantStatus, rec.Code)
+			}
+		})
+	}
 }
 
 func TestIntegration_CreateTemplateAndSeeItInList(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 
-	createReq := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name":"Arm Day"}`))
-	createReq.Header.Set("Authorization", "Bearer "+token)
-	createRec := httptest.NewRecorder()
-	router.ServeHTTP(createRec, createReq)
-
-	if createRec.Result().StatusCode != http.StatusCreated {
-		t.Fatalf("expected create status 201, got %d", createRec.Result().StatusCode)
+	if rec := putTemplate(router, token, uuid.NewV7(), "Arm Day"); rec.Code != http.StatusCreated {
+		t.Fatalf("expected create status 201, got %d", rec.Code)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/templates", nil)
@@ -1579,19 +1546,12 @@ func TestIntegration_GetWorkoutsByTemplate_EmptyTemplate(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 
-	req := httptest.NewRequest(http.MethodPost, "/templates", strings.NewReader(`{"template_name": "Never Used"}`))
-	req.Header.Set("Authorization", "Bearer "+token)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-	if rec.Result().StatusCode != http.StatusCreated {
-		t.Fatalf("create template failed: expected status 201, got %d", rec.Result().StatusCode)
-	}
-	var created template.TemplateResponse
-	if err := json.NewDecoder(rec.Result().Body).Decode(&created); err != nil {
-		t.Fatalf("failed to decode template response: %v", err)
+	templateId := uuid.NewV7()
+	if rec := putTemplate(router, token, templateId, "Never Used"); rec.Code != http.StatusCreated {
+		t.Fatalf("create template failed: expected status 201, got %d", rec.Code)
 	}
 
-	list := mustListWorkoutsByTemplate(t, router, token, created.TemplateId)
+	list := mustListWorkoutsByTemplate(t, router, token, templateId)
 	if list.Workouts == nil || len(list.Workouts) != 0 {
 		t.Errorf("expected an empty array, got %#v", list.Workouts)
 	}

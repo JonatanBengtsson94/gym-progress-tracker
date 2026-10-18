@@ -17,6 +17,12 @@ class FakePendingWorkoutsRepository(workouts: List<PendingWorkout> = emptyList()
         workouts.update { it.filter { pending -> pending.workoutId != workoutId } }
     }
 
+    override suspend fun renameTemplate(templateId: Uuid, name: String) {
+        workouts.update { pending ->
+            pending.map { if (it.templateId == templateId) it.copy(workout = it.workout.copy(name = name)) else it }
+        }
+    }
+
     override suspend fun clear() {
         workouts.value = emptyList()
     }

@@ -21,17 +21,19 @@ class ApiWorkoutsRepositoryTest {
         }
     }
 
-    /** Creates each template under the id in [existing] for its name, or under its own id when there's none. */
+    /** Rejects a template named like one in [existing], ignoring case, as the server does, and lists those. */
     private class FakeTemplatesApi : TemplatesApi {
-        val existing = mutableMapOf<String, Uuid>()
-        var result: ApiResult<Uuid>? = null
+        val existing = mutableListOf<WorkoutTemplate>()
+        var result: ApiResult<Unit>? = null
         val creates = mutableListOf<Pair<Uuid, String>>()
 
-        override suspend fun getTemplates() = error("Not used when syncing")
+        override suspend fun getTemplates() = ApiResult.Success(existing.toList())
 
-        override suspend fun createTemplate(templateId: Uuid, name: String): ApiResult<Uuid> {
+        override suspend fun putTemplate(templateId: Uuid, name: String): ApiResult<Unit> {
             creates += templateId to name
-            return result ?: ApiResult.Success(existing.getOrPut(name.lowercase()) { templateId })
+            result?.let { return it }
+            if (existing.any { it.id != templateId && it.name.equals(name, ignoreCase = true) }) return ApiResult.Rejected(409)
+            return ApiResult.Success(Unit)
         }
     }
 
@@ -123,12 +125,23 @@ class ApiWorkoutsRepositoryTest {
 
     @Test
     fun `a workout goes under the template the server already has with its name`() = runTest {
-        templatesApi.existing["leg day"] = testId(12)
+        templatesApi.existing += WorkoutTemplate(testId(12), "LEG DAY", latestWorkout = null)
         repository.save(testId(20), legDay)
 
-        repository.send()
+        assertEquals(SyncResult.Success, repository.send())
 
         assertEquals(listOf(testId(20) to testId(12)), workoutsApi.puts)
+    }
+
+    @Test
+    fun `a template rejected for another reason keeps its workout`() = runTest {
+        repository.save(testId(20), legDay)
+        templatesApi.result = ApiResult.Rejected(409)
+
+        assertEquals(SyncResult.ServerError, repository.send())
+
+        assertEquals(emptyList<Pair<Uuid, Uuid>>(), workoutsApi.puts)
+        assertEquals(listOf(testId(20)), pending().map { it.workoutId })
     }
 
     @Test

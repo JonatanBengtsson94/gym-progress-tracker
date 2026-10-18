@@ -16,11 +16,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +75,7 @@ fun StartWorkoutScreen(
             viewModel.startFromTemplate(template)
             onStartFromTemplate(template)
         },
+        onRenameTemplate = viewModel::renameTemplate,
         modifier = modifier
     )
 }
@@ -84,9 +87,11 @@ fun StartWorkoutContent(
     onContinueWorkout: () -> Unit,
     onDiscardWorkout: () -> Unit,
     onStartFromTemplate: (WorkoutTemplate) -> Unit,
+    onRenameTemplate: (WorkoutTemplate, name: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -171,7 +176,8 @@ fun StartWorkoutContent(
                     TemplateRow(
                         template = template,
                         canStart = !uiState.workoutInProgress,
-                        onClick = { onStartFromTemplate(template) }
+                        onClick = { onStartFromTemplate(template) },
+                        onRename = { renamingId = template.id.toString() }
                     )
                 }
             }
@@ -194,10 +200,22 @@ fun StartWorkoutContent(
             onDismiss = { confirmDiscard = false }
         )
     }
+
+    uiState.templates.find { it.id.toString() == renamingId }?.let { template ->
+        RenameTemplateDialog(
+            name = template.name,
+            isTaken = { name -> uiState.templates.any { it.id != template.id && it.name.equals(name, ignoreCase = true) } },
+            onConfirm = { name ->
+                renamingId = null
+                onRenameTemplate(template, name)
+            },
+            onDismiss = { renamingId = null }
+        )
+    }
 }
 
 @Composable
-private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: () -> Unit) {
+private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: () -> Unit, onRename: () -> Unit) {
     val dateFormatter = remember {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
     }
@@ -211,19 +229,30 @@ private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: (
             .clickable(enabled = canStart, onClick = onClick)
             .padding(vertical = 8.dp)
     ) {
-        Text(text = template.name, style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = if (latestWorkout == null) {
-                stringResource(R.string.start_workout_never_performed)
-            } else {
-                stringResource(
-                    R.string.start_workout_last_performed,
-                    dateFormatter.format(latestWorkout.completedAt)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = template.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (latestWorkout == null) {
+                        stringResource(R.string.start_workout_never_performed)
+                    } else {
+                        stringResource(
+                            R.string.start_workout_last_performed,
+                            dateFormatter.format(latestWorkout.completedAt)
+                        )
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+            }
+            IconButton(onClick = onRename) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = stringResource(R.string.start_workout_rename_template, template.name),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (exercises.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -288,7 +317,8 @@ fun StartWorkoutContentPreview() {
             onStartNewWorkout = {},
             onContinueWorkout = {},
             onDiscardWorkout = {},
-            onStartFromTemplate = {}
+            onStartFromTemplate = {},
+            onRenameTemplate = { _, _ -> }
         )
     }
 }
@@ -308,7 +338,8 @@ fun StartWorkoutContentInProgressPreview() {
             onStartNewWorkout = {},
             onContinueWorkout = {},
             onDiscardWorkout = {},
-            onStartFromTemplate = {}
+            onStartFromTemplate = {},
+            onRenameTemplate = { _, _ -> }
         )
     }
 }

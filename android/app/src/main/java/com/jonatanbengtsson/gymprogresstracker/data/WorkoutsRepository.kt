@@ -3,6 +3,7 @@ package com.jonatanbengtsson.gymprogresstracker.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.net.HttpURLConnection
 import kotlin.uuid.Uuid
 
 /** Finished workouts, saved on the device and sent to the server by [send]. */
@@ -19,7 +20,8 @@ interface WorkoutsRepository {
 
     /**
      * Sends the saved workouts to the server, oldest first, creating their templates first where needed,
-     * and removes each one the server accepts. Stops at the first network error, leaving the rest for
+     * and removes each one the server accepts. A workout whose new template has a name the server already
+     * has, ignoring case, goes under the server's template. Stops at the first network error, leaving the rest for
      * next time. [SyncResult.ServerError] means the server rejected at least one; the others were sent.
      */
     suspend fun send(): SyncResult
@@ -48,9 +50,9 @@ class ApiWorkoutsRepository(
         var rejected = false
         for (pending in pendingWorkoutsRepository.workouts.first()) {
             val templateId = if (pending.templateIsNew) {
-                when (val created = templatesApi.createTemplate(pending.templateId, pending.workout.name)) {
+                when (val created = createTemplate(pending.templateId, pending.workout.name)) {
                     is ApiResult.Success -> created.value
-                    ApiResult.ServerError -> {
+                    ApiResult.ServerError, is ApiResult.Rejected -> {
                         rejected = true
                         continue
                     }
@@ -62,11 +64,31 @@ class ApiWorkoutsRepository(
             }
             when (workoutsApi.putWorkout(pending.workoutId, templateId, pending.workout)) {
                 is ApiResult.Success -> pendingWorkoutsRepository.remove(pending.workoutId)
-                ApiResult.ServerError -> rejected = true
+                ApiResult.ServerError, is ApiResult.Rejected -> rejected = true
                 ApiResult.NetworkError -> return SyncResult.NetworkError
                 ApiResult.Unauthorized -> return SyncResult.NotLoggedIn
             }
         }
         return if (rejected) SyncResult.ServerError else SyncResult.Success
     }
+
+    /**
+     * Creates the template [templateId] named [name] and returns its id, or the id of the template the
+     * server already has with the name, ignoring case.
+     */
+    private suspend fun createTemplate(templateId: Uuid, name: String): ApiResult<Uuid> =
+        when (val put = templatesApi.putTemplate(templateId, name)) {
+            is ApiResult.Success -> ApiResult.Success(templateId)
+            is ApiResult.Rejected -> {
+                val existing = if (put.status == HttpURLConnection.HTTP_CONFLICT) {
+                    (templatesApi.getTemplates() as? ApiResult.Success)?.value?.find { it.name.equals(name, ignoreCase = true) }
+                } else {
+                    null
+                }
+                existing?.let { ApiResult.Success(it.id) } ?: put
+            }
+            ApiResult.ServerError -> ApiResult.ServerError
+            ApiResult.NetworkError -> ApiResult.NetworkError
+            ApiResult.Unauthorized -> ApiResult.Unauthorized
+        }
 }

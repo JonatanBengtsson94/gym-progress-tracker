@@ -46,6 +46,6 @@ class RoomExercisesRepository(private val api: ExercisesApi, private val dao: Ex
         }
         ApiResult.Unauthorized -> RefreshResult.NotLoggedIn
         ApiResult.NetworkError -> RefreshResult.NetworkError
-        ApiResult.ServerError -> RefreshResult.ServerError
+        ApiResult.ServerError, is ApiResult.Rejected -> RefreshResult.ServerError
     }
 }

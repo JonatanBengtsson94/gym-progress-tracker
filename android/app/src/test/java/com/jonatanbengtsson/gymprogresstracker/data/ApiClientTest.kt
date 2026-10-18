@@ -89,8 +89,18 @@ class ApiClientTest {
     }
 
     @Test
-    fun `other error statuses are server errors and keep the session`() = runTest {
-        for (status in listOf(400, 404, 409, 500)) {
+    fun `other client error statuses are rejections and keep the session`() = runTest {
+        for (status in listOf(400, 404, 409)) {
+            server.enqueue(MockResponse().setResponseCode(status))
+
+            assertEquals(ApiResult.Rejected(status), getName())
+        }
+        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+    }
+
+    @Test
+    fun `server error statuses are server errors and keep the session`() = runTest {
+        for (status in listOf(500, 503)) {
             server.enqueue(MockResponse().setResponseCode(status))
 
             assertEquals(ApiResult.ServerError, getName())

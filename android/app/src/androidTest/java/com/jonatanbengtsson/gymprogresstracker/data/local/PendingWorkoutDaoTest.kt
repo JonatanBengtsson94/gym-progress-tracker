@@ -100,4 +100,14 @@ class PendingWorkoutDaoTest {
 
         assertEquals(emptyList<PendingWorkoutWithSets>(), dao.observeWorkouts().first())
     }
+
+    @Test
+    fun renamingATemplateRenamesOnlyTheWorkoutsUnderIt() = runTest {
+        dao.replaceWorkout(pushDay, pushDaySets)
+        dao.replaceWorkout(legDay, listOf(legDaySet))
+
+        dao.renameTemplate(testId(10), "Push")
+
+        assertEquals(listOf(legDay, pushDay.copy(name = "Push")), dao.observeWorkouts().first().map { it.workout })
+    }
 }

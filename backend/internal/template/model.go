@@ -11,6 +11,7 @@ import (
 var ErrTemplateAlreadyExists = errors.New("template already exists")
 var ErrTemplateNameRequired = errors.New("template name is required")
 var ErrTemplateIdTaken = errors.New("template id belongs to another user's template")
+var ErrTemplateNameTaken = errors.New("template name is already in use")
 
 type Template struct {
 	UserId       uint32

@@ -13,8 +13,8 @@ enum class SyncResult {
 /** Brings the device and the server up to date with each other. */
 interface SyncRepository {
     /**
-     * Sends the saved workouts, then replaces the stored templates and exercises with the server's.
-     * Stops at a network error or a missing session, leaving the rest for next time.
+     * Sends the template renames and the saved workouts, then replaces the stored templates and exercises
+     * with the server's. Stops at a network error or a missing session, leaving the rest for next time.
      */
     suspend fun sync(): SyncResult
 }
@@ -26,9 +26,15 @@ class DefaultSyncRepository(
 ) : SyncRepository {
 
     override suspend fun sync(): SyncResult {
-        val sent = workoutsRepository.send()
-        if (sent == SyncResult.NetworkError || sent == SyncResult.NotLoggedIn) return sent
-        var rejected = sent == SyncResult.ServerError
+        var rejected = false
+        // Renames go first, so a workout named like a template's old name doesn't get logged under it.
+        for (send in listOf(templatesRepository::sendRenames, workoutsRepository::send)) {
+            when (val sent = send()) {
+                SyncResult.Success -> {}
+                SyncResult.ServerError -> rejected = true
+                SyncResult.NetworkError, SyncResult.NotLoggedIn -> return sent
+            }
+        }
         for (refresh in listOf(templatesRepository::refresh, exercisesRepository::refresh)) {
             when (refresh()) {
                 RefreshResult.Success -> {}

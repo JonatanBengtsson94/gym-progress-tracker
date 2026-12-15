@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -92,6 +93,7 @@ import kotlin.uuid.Uuid
 fun WorkoutScreen(
     onWorkoutSaved: () -> Unit,
     onWorkoutDiscarded: () -> Unit,
+    onExerciseClick: (exerciseId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutViewModel = viewModel(factory = WorkoutViewModel.Factory)
 ) {
@@ -114,6 +116,7 @@ fun WorkoutScreen(
             viewModel.discardWorkout()
             onWorkoutDiscarded()
         },
+        onExerciseClick = onExerciseClick,
         modifier = modifier
     )
 }
@@ -131,6 +134,7 @@ fun WorkoutContent(
     onRepsChange: (exerciseId: Uuid, setIndex: Int, reps: String) -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
+    onExerciseClick: (exerciseId: Uuid) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
@@ -179,6 +183,7 @@ fun WorkoutContent(
                 val exerciseId = entry.exercise.id
                 WorkoutExerciseCard(
                     entry = entry,
+                    onNameClick = { onExerciseClick(exerciseId) },
                     onRemove = {
                         if (entry.hasEnteredSets) exerciseIdToConfirmRemoval = exerciseId.toString() else onRemoveExercise(exerciseId)
                     },
@@ -348,6 +353,7 @@ private fun WorkoutNameField(name: String, onNameChange: (String) -> Unit, modif
 @Composable
 private fun WorkoutExerciseCard(
     entry: WorkoutExerciseEntry,
+    onNameClick: () -> Unit,
     onRemove: () -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: (setIndex: Int) -> Unit,
@@ -369,12 +375,24 @@ private fun WorkoutExerciseCard(
     ) {
         val rowPadding = PaddingValues(start = 16.dp, end = 4.dp)
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            Row(modifier = Modifier.padding(rowPadding), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = entry.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
+            Row(modifier = Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.workout_open_exercise_history),
+                            onClick = onNameClick
+                        )
+                        .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = entry.exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
                 IconButton(onClick = onRemove) {
                     Icon(
                         imageVector = Icons.Filled.Close,
@@ -688,7 +706,8 @@ fun WorkoutContentPreview() {
             onWeightChange = { _, _, _ -> },
             onRepsChange = { _, _, _ -> },
             onSave = {},
-            onDiscard = {}
+            onDiscard = {},
+            onExerciseClick = {}
         )
     }
 }

@@ -23,6 +23,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
+import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
 class WorkoutDetailsContentTest {
@@ -46,11 +47,16 @@ class WorkoutDetailsContentTest {
     )
 
     private var backs = 0
+    private val clickedExercises = mutableListOf<Uuid>()
 
     private fun setContent(workout: CompletedWorkout?) {
         composeRule.setContent {
             GymProgressTrackerTheme {
-                WorkoutDetailsContent(uiState = WorkoutDetailsUiState(workout), onBack = { backs++ })
+                WorkoutDetailsContent(
+                    uiState = WorkoutDetailsUiState(workout),
+                    onBack = { backs++ },
+                    onExerciseClick = { clickedExercises += it }
+                )
             }
         }
     }
@@ -76,6 +82,15 @@ class WorkoutDetailsContentTest {
             composeRule.onNodeWithText(text).assertIsDisplayed()
         }
         composeRule.onNodeWithText(noExercisesText).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingAnExercisesNameOpensIt() {
+        setContent(pushDay)
+
+        composeRule.onNodeWithText("Dips").performClick()
+
+        assertEquals(listOf(testId(2)), clickedExercises)
     }
 
     @Test

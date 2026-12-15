@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.ui.history.ExerciseHistoryScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.HistoryScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutDetailsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.login.LoginScreen
@@ -43,6 +44,10 @@ sealed interface Screen : NavKey {
     /** The completed workout [workoutId], opened from [History]. */
     @Serializable
     data class WorkoutDetails(val workoutId: Uuid) : Screen
+
+    /** Every completed set of the exercise [exerciseId], opened from [WorkoutDetails] and [Workout]. */
+    @Serializable
+    data class ExerciseHistory(val exerciseId: Uuid) : Screen
 
     @Serializable
     data object User : Screen
@@ -107,14 +112,22 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.Workout> {
                     WorkoutScreen(
                         onWorkoutSaved = { backStack.remove(Screen.Workout) },
-                        onWorkoutDiscarded = { backStack.remove(Screen.Workout) }
+                        onWorkoutDiscarded = { backStack.remove(Screen.Workout) },
+                        onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
                     )
                 }
                 entry<Screen.History> {
                     HistoryScreen(onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) })
                 }
                 entry<Screen.WorkoutDetails> { screen ->
-                    WorkoutDetailsScreen(workoutId = screen.workoutId, onBack = { backStack.remove(screen) })
+                    WorkoutDetailsScreen(
+                        workoutId = screen.workoutId,
+                        onBack = { backStack.remove(screen) },
+                        onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
+                    )
+                }
+                entry<Screen.ExerciseHistory> { screen ->
+                    ExerciseHistoryScreen(exerciseId = screen.exerciseId, onBack = { backStack.remove(screen) })
                 }
                 entry<Screen.User> {
                     UserScreen(onLogIn = { backStack.navigateTo(Screen.Login) })

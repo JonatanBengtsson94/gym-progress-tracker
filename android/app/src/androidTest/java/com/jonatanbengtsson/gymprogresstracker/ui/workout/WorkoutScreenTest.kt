@@ -118,6 +118,7 @@ class WorkoutScreenTest {
                             WorkoutScreen(
                                 onWorkoutSaved = { backStack.remove(Screen.Workout) },
                                 onWorkoutDiscarded = { backStack.remove(Screen.Workout) },
+                                onExerciseClick = {},
                                 viewModel = workoutViewModel
                             )
                         }

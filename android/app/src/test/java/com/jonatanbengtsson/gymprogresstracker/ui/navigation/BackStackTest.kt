@@ -19,9 +19,10 @@ class BackStackTest {
     }
 
     @Test
-    fun `the navigation bar hides during a workout, on a completed workout and on the login`() {
+    fun `the navigation bar hides during a workout, on a completed workout, on an exercise's history and on the login`() {
         assertFalse(backStack(Screen.StartWorkout, Screen.Workout).showsNavigationBar)
         assertFalse(backStack(Screen.StartWorkout, Screen.History, Screen.WorkoutDetails(testId(20))).showsNavigationBar)
+        assertFalse(backStack(Screen.StartWorkout, Screen.History, Screen.ExerciseHistory(testId(1))).showsNavigationBar)
         assertFalse(backStack(Screen.StartWorkout, Screen.User, Screen.Login).showsNavigationBar)
         assertFalse(backStack(Screen.Login).showsNavigationBar)
     }

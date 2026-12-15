@@ -87,7 +87,8 @@ class WorkoutContentTest {
                         updateSet(id, index) { it.copy(reps = reps) }
                     },
                     onSave = { setEvents += "save" },
-                    onDiscard = { setEvents += "discard" }
+                    onDiscard = { setEvents += "discard" },
+                    onExerciseClick = { setEvents += "open $it" }
                 )
             }
         }
@@ -111,6 +112,15 @@ class WorkoutContentTest {
         composeRule.onNodeWithText(str(R.string.workout_choose_exercise)).assertIsDisplayed()
         composeRule.onNodeWithText("Bench Press (Barbell)").assertIsDisplayed()
         composeRule.onNodeWithText("Squat (Barbell)").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingAnExercisesNameOpensIt() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat))))
+
+        composeRule.onNodeWithText("Squat (Barbell)").performClick()
+
+        assertEquals(listOf("open ${squat.id}"), setEvents)
     }
 
     @Test

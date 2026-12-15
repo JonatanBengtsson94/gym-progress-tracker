@@ -42,6 +42,7 @@
     <string name="workout_remove_exercise_text">The sets you have logged for it will be removed too.</string>
     <string name="workout_remove_exercise_confirm">Remove</string>
     <string name="workout_remove_exercise_cancel">Cancel</string>
+    <string name="workout_open_exercise_history">Show exercise history</string>
     <string name="workout_set_number">Set</string>
     <string name="workout_set_weight">kg</string>
     <string name="workout_set_reps">Reps</string>
@@ -68,6 +69,8 @@
     <string name="workout_details_back">Back to history</string>
     <string name="workout_details_time">%1$s – %2$s · %3$s</string>
     <string name="workout_details_no_exercises">No exercises to show for this workout.</string>
+    <string name="exercise_history_back">Back to workout</string>
+    <string name="exercise_history_empty">No completed sets yet. They show up here once you\'ve saved a workout with this exercise.</string>
     <string name="user_logged_in_as">Logged in as</string>
     <string name="user_logged_out">Logged out</string>
     <string name="user_not_logged_in">Not logged in</string>

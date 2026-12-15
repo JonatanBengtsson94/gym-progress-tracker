@@ -17,7 +17,6 @@ import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutTemplate
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 
@@ -97,7 +96,7 @@ class StartWorkoutViewModel(
 
     /** The set as it would have been typed, with no weight left empty. */
     private fun WorkoutSet.toEntry(id: Int) = SetEntry(
-        weightKg = if (weightGrams == 0) "" else BigDecimal(weightGrams).movePointLeft(3).stripTrailingZeros().toPlainString(),
+        weightKg = if (weightGrams == 0) "" else weightKg,
         reps = reps.toString(),
         id = id
     )

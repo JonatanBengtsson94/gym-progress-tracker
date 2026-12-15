@@ -1,7 +1,5 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.start
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,12 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,8 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,6 +41,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutTemplate
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.DiscardWorkoutDialog
+import com.jonatanbengtsson.gymprogresstracker.ui.workout.ExerciseSummary
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.WorkoutTimer
 import java.time.Instant
 import java.time.ZoneId
@@ -211,8 +205,6 @@ private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: (
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
     }
     val latestWorkout = template.latestWorkout
-    val exercises = latestWorkout?.exercises.orEmpty()
-    var expanded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -244,41 +236,7 @@ private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: (
                 )
             }
         }
-        if (exercises.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .toggleable(value = expanded, onValueChange = { expanded = it })
-                    .padding(top = 4.dp, bottom = 4.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f)
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp).rotate(chevronRotation),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.start_workout_exercise_count,
-                        exercises.size,
-                        exercises.size
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(start = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    exercises.forEach { exercise ->
-                        Text(text = exercise.name, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
+        ExerciseSummary(latestWorkout?.exercises.orEmpty())
     }
 }
 

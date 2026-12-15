@@ -1,0 +1,96 @@
+package com.jonatanbengtsson.gymprogresstracker.ui.history
+
+import android.text.format.DateFormat
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
+import com.jonatanbengtsson.gymprogresstracker.data.testId
+import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Date
+
+@RunWith(AndroidJUnit4::class)
+class WorkoutDetailsContentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val noExercisesText = context.getString(R.string.workout_details_no_exercises)
+
+    private val pushDay = CompletedWorkout(
+        id = testId(20),
+        templateId = testId(10),
+        name = "Push Day",
+        startedAt = Instant.parse("2024-05-08T09:00:00Z"),
+        completedAt = Instant.parse("2024-05-08T10:02:03Z"),
+        exercises = listOf(
+            WorkoutExercise(testId(1), "Bench Press", listOf(WorkoutSet(reps = 8, weightGrams = 62_500))),
+            WorkoutExercise(testId(2), "Dips", listOf(WorkoutSet(reps = 12, weightGrams = 0)))
+        )
+    )
+
+    private var backs = 0
+
+    private fun setContent(workout: CompletedWorkout?) {
+        composeRule.setContent {
+            GymProgressTrackerTheme {
+                WorkoutDetailsContent(uiState = WorkoutDetailsUiState(workout), onBack = { backs++ })
+            }
+        }
+    }
+
+    @Test
+    fun theNameDateAndTimesAreShown() {
+        setContent(pushDay)
+
+        val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withZone(ZoneId.systemDefault()).format(pushDay.completedAt)
+        val timeFormat = DateFormat.getTimeFormat(context)
+        val start = timeFormat.format(Date.from(pushDay.startedAt))
+        val end = timeFormat.format(Date.from(pushDay.completedAt))
+        composeRule.onNodeWithText("Push Day").assertIsDisplayed()
+        composeRule.onNodeWithText(date).assertIsDisplayed()
+        composeRule.onNodeWithText("$start – $end · 1:02:03").assertIsDisplayed()
+    }
+
+    @Test
+    fun theExercisesAreShownWithTheirSets() {
+        setContent(pushDay)
+
+        for (text in listOf("Bench Press", "62.5", "8", "Dips", "0", "12")) {
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+        }
+        composeRule.onNodeWithText(noExercisesText).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutExercisesItSaysSo() {
+        setContent(pushDay.copy(exercises = emptyList()))
+
+        composeRule.onNodeWithText(noExercisesText).assertIsDisplayed()
+    }
+
+    @Test
+    fun theBackButtonWorksBeforeTheWorkoutHasBeenRead() {
+        setContent(workout = null)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_details_back)).performClick()
+
+        assertEquals(1, backs)
+    }
+}

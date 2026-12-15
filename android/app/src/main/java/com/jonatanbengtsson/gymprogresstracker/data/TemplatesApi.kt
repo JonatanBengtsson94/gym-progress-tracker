@@ -2,10 +2,14 @@ package com.jonatanbengtsson.gymprogresstracker.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.time.Instant
 import kotlin.uuid.Uuid
 
-data class WorkoutSet(val reps: Int, val weightGrams: Int)
+data class WorkoutSet(val reps: Int, val weightGrams: Int) {
+    /** The weight in kg without trailing zeros, such as "62.5". */
+    val weightKg: String get() = BigDecimal(weightGrams).movePointLeft(3).stripTrailingZeros().toPlainString()
+}
 
 data class WorkoutExercise(val exerciseId: Uuid, val name: String, val sets: List<WorkoutSet>)
 

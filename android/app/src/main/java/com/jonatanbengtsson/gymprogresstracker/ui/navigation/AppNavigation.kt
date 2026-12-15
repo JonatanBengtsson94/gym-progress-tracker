@@ -21,11 +21,13 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.ui.history.HistoryScreen
+import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutDetailsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.login.LoginScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.start.StartWorkoutScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.user.UserScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.WorkoutScreen
 import kotlinx.serialization.Serializable
+import kotlin.uuid.Uuid
 
 /** The screens of the app. */
 sealed interface Screen : NavKey {
@@ -37,6 +39,10 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object History : Screen
+
+    /** The completed workout [workoutId], opened from [History]. */
+    @Serializable
+    data class WorkoutDetails(val workoutId: Uuid) : Screen
 
     @Serializable
     data object User : Screen
@@ -105,7 +111,10 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     )
                 }
                 entry<Screen.History> {
-                    HistoryScreen()
+                    HistoryScreen(onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) })
+                }
+                entry<Screen.WorkoutDetails> { screen ->
+                    WorkoutDetailsScreen(workoutId = screen.workoutId, onBack = { backStack.remove(screen) })
                 }
                 entry<Screen.User> {
                     UserScreen(onLogIn = { backStack.navigateTo(Screen.Login) })

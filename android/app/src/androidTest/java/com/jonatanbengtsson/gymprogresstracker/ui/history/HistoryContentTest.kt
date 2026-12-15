@@ -4,12 +4,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.testId
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +22,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
 class HistoryContentTest {
@@ -39,14 +44,19 @@ class HistoryContentTest {
         name = "Push Day",
         startedAt = Instant.parse("2024-05-08T09:00:00Z"),
         completedAt = Instant.parse("2024-05-08T09:45:00Z"),
-        exercises = emptyList()
+        exercises = listOf(
+            WorkoutExercise(testId(1), "Bench Press", listOf(WorkoutSet(8, 60_000))),
+            WorkoutExercise(testId(2), "Dips", listOf(WorkoutSet(12, 0)))
+        )
     )
 
     private val emptyText = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.history_empty)
 
+    private val clickedWorkouts = mutableListOf<Uuid>()
+
     private fun setContent(uiState: HistoryUiState) {
         composeRule.setContent {
-            GymProgressTrackerTheme { HistoryContent(uiState = uiState) }
+            GymProgressTrackerTheme { HistoryContent(uiState = uiState, onWorkoutClick = { clickedWorkouts += it }) }
         }
     }
 
@@ -60,6 +70,27 @@ class HistoryContentTest {
         val pushDayTop = composeRule.onNodeWithText("Push Day").getUnclippedBoundsInRoot().top
         assertTrue(legDayTop < pushDayTop)
         composeRule.onNodeWithText(emptyText).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingAWorkoutOpensIt() {
+        setContent(HistoryUiState(workouts = listOf(legDay, pushDay)))
+
+        composeRule.onNodeWithText("Push Day").performClick()
+
+        assertEquals(listOf(pushDay.id), clickedWorkouts)
+    }
+
+    @Test
+    fun expandingAWorkoutListsItsExercisesWithoutOpeningIt() {
+        setContent(HistoryUiState(workouts = listOf(legDay, pushDay)))
+        composeRule.onNodeWithText("Bench Press").assertDoesNotExist()
+
+        composeRule.onNodeWithText("2 exercises").performClick()
+
+        composeRule.onNodeWithText("Bench Press").assertIsDisplayed()
+        composeRule.onNodeWithText("Dips").assertIsDisplayed()
+        assertEquals(emptyList<Uuid>(), clickedWorkouts)
     }
 
     @Test

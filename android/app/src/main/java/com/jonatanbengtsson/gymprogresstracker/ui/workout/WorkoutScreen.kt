@@ -478,10 +478,10 @@ private fun WorkoutExerciseCard(
     }
 }
 
-private val SET_NUMBER_WIDTH = 28.dp
+internal val SET_NUMBER_WIDTH = 28.dp
 
 @Composable
-private fun SetColumnHeader(text: String, modifier: Modifier) {
+internal fun SetColumnHeader(text: String, modifier: Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,

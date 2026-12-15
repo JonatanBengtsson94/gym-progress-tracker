@@ -1,5 +1,6 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.history
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +21,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import com.jonatanbengtsson.gymprogresstracker.ui.workout.ExerciseSummary
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.formatElapsed
 import java.time.Duration
 import java.time.Instant
@@ -31,14 +35,19 @@ import kotlin.uuid.Uuid
 
 @Composable
 fun HistoryScreen(
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)
 ) {
-    HistoryContent(uiState = viewModel.uiState, modifier = modifier)
+    HistoryContent(uiState = viewModel.uiState, onWorkoutClick = onWorkoutClick, modifier = modifier)
 }
 
 @Composable
-fun HistoryContent(uiState: HistoryUiState, modifier: Modifier = Modifier) {
+fun HistoryContent(
+    uiState: HistoryUiState,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
+    modifier: Modifier = Modifier
+) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(24.dp),
@@ -60,19 +69,19 @@ fun HistoryContent(uiState: HistoryUiState, modifier: Modifier = Modifier) {
         itemsIndexed(uiState.workouts.orEmpty(), key = { _, workout -> workout.id.toString() }) { index, workout ->
             Column {
                 if (index > 0) HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
-                WorkoutRow(workout)
+                WorkoutRow(workout, onClick = { onWorkoutClick(workout.id) })
             }
         }
     }
 }
 
-/** The workout's name above the date it was completed and how long it took. */
+/** The workout's name above the date it was completed, how long it took and a summary of its exercises. */
 @Composable
-private fun WorkoutRow(workout: CompletedWorkout) {
+private fun WorkoutRow(workout: CompletedWorkout, onClick: () -> Unit) {
     val dateFormatter = remember {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
         Text(text = workout.name, style = MaterialTheme.typography.titleMedium)
         Text(
             text = stringResource(
@@ -83,6 +92,7 @@ private fun WorkoutRow(workout: CompletedWorkout) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        ExerciseSummary(workout.exercises)
     }
 }
 
@@ -107,10 +117,14 @@ fun HistoryContentPreview() {
                         name = "Push Day",
                         startedAt = Instant.parse("2026-09-30T17:00:00Z"),
                         completedAt = Instant.parse("2026-09-30T18:05:00Z"),
-                        exercises = emptyList()
+                        exercises = listOf(
+                            WorkoutExercise(Uuid.fromLongs(0, 20), "Bench Press", listOf(WorkoutSet(8, 60_000))),
+                            WorkoutExercise(Uuid.fromLongs(0, 21), "Dips", listOf(WorkoutSet(12, 0)))
+                        )
                     )
                 )
-            )
+            ),
+            onWorkoutClick = {}
         )
     }
 }
@@ -119,6 +133,6 @@ fun HistoryContentPreview() {
 @Composable
 fun HistoryContentEmptyPreview() {
     GymProgressTrackerTheme {
-        HistoryContent(uiState = HistoryUiState(workouts = emptyList()))
+        HistoryContent(uiState = HistoryUiState(workouts = emptyList()), onWorkoutClick = {})
     }
 }

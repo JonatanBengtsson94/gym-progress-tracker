@@ -1,6 +1,7 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.jonatanbengtsson.gymprogresstracker.data.testId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,8 +19,9 @@ class BackStackTest {
     }
 
     @Test
-    fun `the navigation bar hides during a workout and on the login`() {
+    fun `the navigation bar hides during a workout, on a completed workout and on the login`() {
         assertFalse(backStack(Screen.StartWorkout, Screen.Workout).showsNavigationBar)
+        assertFalse(backStack(Screen.StartWorkout, Screen.History, Screen.WorkoutDetails(testId(20))).showsNavigationBar)
         assertFalse(backStack(Screen.StartWorkout, Screen.User, Screen.Login).showsNavigationBar)
         assertFalse(backStack(Screen.Login).showsNavigationBar)
     }

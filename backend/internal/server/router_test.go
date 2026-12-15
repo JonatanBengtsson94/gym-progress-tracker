@@ -170,8 +170,8 @@ func TestIntegration_GlobalExercises_NeedNoToken(t *testing.T) {
 	}
 
 	exercises := decodeBody[exercise.ExercisesResponse](t, rec).Exercises
-	if len(exercises) != 56 {
-		t.Errorf("expected the 56 global exercises, got %d", len(exercises))
+	if len(exercises) != 62 {
+		t.Errorf("expected the 62 global exercises, got %d", len(exercises))
 	}
 	for _, e := range exercises {
 		if e.ExerciseName == "Custom Test Exercise" {

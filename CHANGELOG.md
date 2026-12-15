@@ -1,0 +1,46 @@
+# Changelog
+
+## Unreleased
+
+## 0.2.0 - 2026-12-15
+
+### Added
+- History tab with your completed workouts, also available offline. Open one to see its times, exercises and sets.
+- Tap an exercise's name to see every completed set of it, grouped by workout.
+- Rename templates from the start workout screen, also offline.
+- 14 more global exercises.
+
+### Changed
+- Changing a set's weight or reps also changes the exercise's other uncompleted sets.
+- Tapping a weight or reps field selects its value, so typing replaces it.
+- Workouts waiting to sync are only shown on the user screen.
+- API: `PUT /templates/{templateId}` replaces `POST /templates`.
+- API: `GET /workouts` includes each workout's exercises and sets.
+
+### Fixed
+- API: template names longer than 100 characters get 400 Bad Request instead of a server error.
+
+### Security
+- Updated Go and the backend's dependencies to fix eight known vulnerabilities.
+
+### Upgrading
+1. On an existing database, run `003_insert_global_exercises.sql` and `004_insert_global_exercises.sql` from `database/migrations` by hand, once each.
+2. Update the backend before the app. The old backend rejects template renames from the new app, which then drops them.
+
+## 0.1.1 - 2026-10-11
+
+### Added
+- Signed release builds of the app, which use the deployed backend.
+
+### Changed
+- The backend is built with Go 1.27.2.
+
+## 0.1.0 - 2026-10-07
+
+First version.
+
+- Log workouts with exercises, sets, reps and weights, starting from scratch or from a template.
+- Templates are made from the workouts you log, and show the latest workout done with each.
+- Work offline from a fresh install, logging in only to sync.
+- The workout in progress is timed, and kept when you leave the app.
+- Backend image published to ghcr.io for each version.

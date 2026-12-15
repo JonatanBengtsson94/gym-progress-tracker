@@ -4,7 +4,6 @@ import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.FakeActiveWorkoutRepository
 import com.jonatanbengtsson.gymprogresstracker.data.FakeTemplatesRepository
-import com.jonatanbengtsson.gymprogresstracker.data.FakeWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.LatestWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.SetEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
@@ -40,11 +39,10 @@ class StartWorkoutViewModelTest {
 
     private val templatesRepository = FakeTemplatesRepository()
     private val activeWorkoutRepository = FakeActiveWorkoutRepository()
-    private val workoutsRepository = FakeWorkoutsRepository()
 
     // Created lazily so each test can set up the fakes first.
     private val viewModel by lazy {
-        StartWorkoutViewModel(templatesRepository, activeWorkoutRepository, workoutsRepository, Clock.fixed(now, ZoneOffset.UTC))
+        StartWorkoutViewModel(templatesRepository, activeWorkoutRepository, Clock.fixed(now, ZoneOffset.UTC))
     }
 
     @Test
@@ -190,15 +188,6 @@ class StartWorkoutViewModelTest {
         assertEquals(ActiveWorkout(), activeWorkoutRepository.workout.value)
         assertFalse(viewModel.uiState.workoutInProgress)
         assertNull(viewModel.uiState.workoutStartedAt)
-    }
-
-    @Test
-    fun `shows how many saved workouts are waiting to sync`() {
-        viewModel
-
-        workoutsRepository.pendingCount.value = 2
-
-        assertEquals(2, viewModel.uiState.pendingWorkouts)
     }
 
     @Test

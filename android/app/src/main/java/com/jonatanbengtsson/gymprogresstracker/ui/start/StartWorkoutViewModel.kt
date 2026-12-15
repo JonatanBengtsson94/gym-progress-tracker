@@ -16,7 +16,6 @@ import com.jonatanbengtsson.gymprogresstracker.data.TemplatesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutTemplate
-import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.Clock
@@ -30,15 +29,12 @@ data class StartWorkoutUiState(
     /** When the workout in progress was started. */
     val workoutStartedAt: Instant? = null,
     /** What the user named the workout in progress, empty until they do. */
-    val workoutName: String = "",
-    /** How many saved workouts haven't been synced to the server yet. */
-    val pendingWorkouts: Int = 0
+    val workoutName: String = ""
 )
 
 class StartWorkoutViewModel(
     private val templatesRepository: TemplatesRepository,
     private val activeWorkoutRepository: ActiveWorkoutRepository,
-    private val workoutsRepository: WorkoutsRepository,
     private val clock: Clock = Clock.systemUTC()
 ) : ViewModel() {
 
@@ -57,9 +53,6 @@ class StartWorkoutViewModel(
         }
         viewModelScope.launch {
             templatesRepository.templates.collect { templates -> uiState = uiState.copy(templates = templates) }
-        }
-        viewModelScope.launch {
-            workoutsRepository.pendingCount.collect { count -> uiState = uiState.copy(pendingWorkouts = count) }
         }
     }
 
@@ -112,11 +105,7 @@ class StartWorkoutViewModel(
     companion object {
         val Factory = viewModelFactory {
             initializer {
-                StartWorkoutViewModel(
-                    appContainer.templatesRepository,
-                    appContainer.activeWorkoutRepository,
-                    appContainer.workoutsRepository
-                )
+                StartWorkoutViewModel(appContainer.templatesRepository, appContainer.activeWorkoutRepository)
             }
         }
     }

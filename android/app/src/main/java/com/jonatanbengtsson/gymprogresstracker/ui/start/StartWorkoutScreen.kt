@@ -151,15 +151,6 @@ fun StartWorkoutContent(
                 }
             }
         }
-        if (uiState.pendingWorkouts > 0) {
-            item {
-                Text(
-                    text = pluralStringResource(R.plurals.start_workout_pending, uiState.pendingWorkouts, uiState.pendingWorkouts),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
         item {
             Text(
                 text = stringResource(R.string.start_workout_from_template),
@@ -332,8 +323,7 @@ fun StartWorkoutContentInProgressPreview() {
                 templates = previewTemplates,
                 workoutInProgress = true,
                 workoutStartedAt = Instant.now().minusSeconds(1234),
-                workoutName = "Push day",
-                pendingWorkouts = 2
+                workoutName = "Push day"
             ),
             onStartNewWorkout = {},
             onContinueWorkout = {},

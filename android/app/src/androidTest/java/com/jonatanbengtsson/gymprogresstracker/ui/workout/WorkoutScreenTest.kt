@@ -94,7 +94,7 @@ class WorkoutScreenTest {
         }
         // On the main thread, like viewModel() would, since both update their state as they start.
         val startWorkoutViewModel = composeRule.runOnUiThread {
-            StartWorkoutViewModel(templatesRepository, activeWorkoutRepository, workoutsRepository)
+            StartWorkoutViewModel(templatesRepository, activeWorkoutRepository)
         }
         workoutViewModel = composeRule.runOnUiThread {
             WorkoutViewModel(exercisesRepository, activeWorkoutRepository, workoutsRepository)
@@ -135,9 +135,6 @@ class WorkoutScreenTest {
     private fun str(@StringRes id: Int) =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun waitingToSync(count: Int) =
-        InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(R.plurals.start_workout_pending, count, count)
-
     private fun addSquat() = composeRule.runOnIdle { workoutViewModel.addExercise(squat) }
 
     @Test
@@ -151,11 +148,10 @@ class WorkoutScreenTest {
 
         composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
 
-        composeRule.onNodeWithText(str(R.string.start_workout_continue)).assertDoesNotExist()
-        composeRule.onNodeWithText(str(R.string.start_workout_new)).assertIsDisplayed()
         // Room saves off the main thread, which the test doesn't wait for by itself.
-        composeRule.waitUntil { composeRule.onAllNodesWithText(waitingToSync(1)).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText(waitingToSync(1)).assertIsDisplayed()
+        composeRule.waitUntil { composeRule.onAllNodesWithText(str(R.string.start_workout_new)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText(str(R.string.start_workout_new)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.start_workout_continue)).assertDoesNotExist()
     }
 
     @Test
@@ -200,7 +196,6 @@ class WorkoutScreenTest {
 
         composeRule.onNodeWithText(str(R.string.start_workout_continue)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.start_workout_new)).assertIsDisplayed()
-        composeRule.onNodeWithText(waitingToSync(1)).assertDoesNotExist()
     }
 
     @Test

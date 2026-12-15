@@ -1,6 +1,5 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.start
 
-import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
@@ -175,9 +174,6 @@ class StartWorkoutContentTest {
     private fun str(@StringRes id: Int, vararg formatArgs: Any) =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *formatArgs)
 
-    private fun plural(@PluralsRes id: Int, count: Int) =
-        InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(id, count, count)
-
     @Test
     fun clickingNewWorkoutStartsAnEmptyWorkout() {
         setContent(StartWorkoutUiState(templates = listOf(pushDay)))
@@ -282,21 +278,6 @@ class StartWorkoutContentTest {
             .withZone(ZoneId.systemDefault())
             .format(pushDay.latestWorkout!!.completedAt)
         composeRule.onNodeWithText(str(R.string.start_workout_last_performed, date)).assertIsDisplayed()
-    }
-
-    @Test
-    fun nothingWaitingToSyncSaysNothingAboutSyncing() {
-        setContent(StartWorkoutUiState())
-
-        composeRule.onNodeWithText(plural(R.plurals.start_workout_pending, 0)).assertDoesNotExist()
-    }
-
-    @Test
-    fun workoutsWaitingToSyncShowHowManyButSyncIsOnTheUserScreen() {
-        setContent(StartWorkoutUiState(pendingWorkouts = 2))
-
-        composeRule.onNodeWithText(plural(R.plurals.start_workout_pending, 2)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.user_sync)).assertDoesNotExist()
     }
 
     @Test

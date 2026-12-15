@@ -29,10 +29,6 @@
     <string name="rename_template_confirm">Save</string>
     <string name="rename_template_cancel">Cancel</string>
     <string name="start_workout_no_templates">No templates yet. Finish a workout to save it as a template.</string>
-    <plurals name="start_workout_pending">
-        <item quantity="one">%1$d workout waiting to sync</item>
-        <item quantity="other">%1$d workouts waiting to sync</item>
-    </plurals>
     <string name="workout_name_placeholder">New workout</string>
     <string name="workout_name_description">Workout name</string>
     <string name="workout_add_exercise">Add exercise</string>

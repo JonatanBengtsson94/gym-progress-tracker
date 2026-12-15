@@ -55,6 +55,10 @@ class WorkoutViewModelTest {
         )
     }
 
+    private fun givenSquatSets(vararg sets: SetEntry) {
+        activeWorkoutRepository.workout.value = ActiveWorkout(exercises = listOf(WorkoutExerciseEntry(squat, sets.toList())))
+    }
+
     @Test
     fun `fetches the global exercises if none are stored yet`() {
         viewModel
@@ -220,12 +224,7 @@ class WorkoutViewModelTest {
 
     @Test
     fun `removing a set keeps the others in order`() {
-        viewModel.addExercise(squat)
-        viewModel.updateReps(squat.id, 0, "5")
-        viewModel.addSet(squat.id)
-        viewModel.updateReps(squat.id, 1, "4")
-        viewModel.addSet(squat.id)
-        viewModel.updateReps(squat.id, 2, "3")
+        givenSquatSets(SetEntry(reps = "5"), SetEntry(reps = "4", id = 1), SetEntry(reps = "3", id = 2))
 
         viewModel.removeSet(squat.id, 1)
 
@@ -293,6 +292,61 @@ class WorkoutViewModelTest {
         viewModel.toggleSetCompleted(squat.id, 0)
         viewModel.updateReps(squat.id, 0, "0")
         assertEquals(SetEntry(reps = "0"), setsOf(squat).single())
+    }
+
+    @Test
+    fun `changing an uncompleted set changes the exercise's other uncompleted sets`() {
+        givenSquatSets(
+            SetEntry("100", "5", completed = true),
+            SetEntry("100", "5", id = 1),
+            SetEntry("90", "8", id = 2),
+            SetEntry("80", "10", id = 3)
+        )
+
+        viewModel.updateWeight(squat.id, 2, "105")
+
+        assertEquals(
+            listOf(
+                SetEntry("100", "5", completed = true),
+                SetEntry("105", "5", id = 1),
+                SetEntry("105", "8", id = 2),
+                SetEntry("105", "10", id = 3)
+            ),
+            setsOf(squat)
+        )
+
+        viewModel.updateReps(squat.id, 1, "3")
+
+        assertEquals(
+            listOf(
+                SetEntry("100", "5", completed = true),
+                SetEntry("105", "3", id = 1),
+                SetEntry("105", "3", id = 2),
+                SetEntry("105", "3", id = 3)
+            ),
+            setsOf(squat)
+        )
+    }
+
+    @Test
+    fun `changing a completed set leaves the other sets alone`() {
+        givenSquatSets(
+            SetEntry("100", "5", completed = true),
+            SetEntry("100", "5", completed = true, id = 1),
+            SetEntry("100", "5", id = 2)
+        )
+
+        viewModel.updateWeight(squat.id, 0, "95")
+        viewModel.updateReps(squat.id, 0, "4")
+
+        assertEquals(
+            listOf(
+                SetEntry("95", "4", completed = true),
+                SetEntry("100", "5", completed = true, id = 1),
+                SetEntry("100", "5", id = 2)
+            ),
+            setsOf(squat)
+        )
     }
 
     @Test

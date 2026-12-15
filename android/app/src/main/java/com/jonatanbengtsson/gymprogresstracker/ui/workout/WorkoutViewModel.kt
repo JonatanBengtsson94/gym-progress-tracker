@@ -112,20 +112,35 @@ class WorkoutViewModel(
         sets.filterIndexed { index, _ -> index != setIndex }
     }
 
-    /** Ignores input that isn't a weight in kg with at most two decimals. */
+    /**
+     * Changes the set's weight, and that of the exercise's other uncompleted sets if the set is uncompleted.
+     * Ignores input that isn't a weight in kg with at most two decimals.
+     */
     fun updateWeight(exerciseId: Uuid, setIndex: Int, weightKg: String) {
         if (!WEIGHT_INPUT.matches(weightKg)) return
-        updateSet(exerciseId, setIndex) { it.copy(weightKg = weightKg) }
+        updateSetValue(exerciseId, setIndex) { it.copy(weightKg = weightKg) }
     }
 
-    /** Ignores input that isn't a whole number of reps. Reps that no longer allow completion un-complete the set. */
+    /**
+     * Changes the set's reps, and those of the exercise's other uncompleted sets if the set is uncompleted.
+     * Ignores input that isn't a whole number of reps. Reps that no longer allow completion un-complete the set.
+     */
     fun updateReps(exerciseId: Uuid, setIndex: Int, reps: String) {
         if (!REPS_INPUT.matches(reps)) return
-        updateSet(exerciseId, setIndex) { set ->
+        updateSetValue(exerciseId, setIndex) { set ->
             val updated = set.copy(reps = reps)
             if (updated.canComplete) updated else updated.copy(completed = false)
         }
     }
+
+    /** Applies [transform] to the set and, if it's uncompleted, to every other uncompleted set in the exercise. */
+    private fun updateSetValue(exerciseId: Uuid, setIndex: Int, transform: (SetEntry) -> SetEntry) =
+        updateSets(exerciseId) { sets ->
+            val editsUncompleted = sets.getOrNull(setIndex)?.completed == false
+            sets.mapIndexed { index, set ->
+                if (index == setIndex || (editsUncompleted && !set.completed)) transform(set) else set
+            }
+        }
 
     private fun updateSet(exerciseId: Uuid, setIndex: Int, transform: (SetEntry) -> SetEntry) =
         updateSets(exerciseId) { sets ->

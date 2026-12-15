@@ -511,7 +511,7 @@ private fun SetField(
     val focused by interactionSource.collectIsFocusedAsState()
     // Runs after the tap that focused the field has placed the cursor, so the selection isn't overwritten.
     LaunchedEffect(focused) {
-        if (focused) fieldValue = fieldValue.copy(selection = TextRange(0, fieldValue.text.length))
+        if (focused) fieldValue = fieldValue.copy(text = value, selection = TextRange(0, value.length))
     }
 
     BasicTextField(

@@ -66,6 +66,9 @@
     <string name="workout_save_incomplete_cancel">Cancel</string>
     <string name="workout_save_error_name">Name the workout to save it.</string>
     <string name="workout_save_error_no_sets">Complete at least one set to save the workout.</string>
+    <string name="history_title">History</string>
+    <string name="history_empty">No completed workouts yet. Workouts from your account show up here once you\'ve synced.</string>
+    <string name="history_date_and_duration">%1$s · %2$s</string>
     <string name="user_logged_in_as">Logged in as</string>
     <string name="user_logged_out">Logged out</string>
     <string name="user_not_logged_in">Not logged in</string>
@@ -79,5 +82,6 @@
     <string name="user_sync_error_network">Could not sync. Check your connection and try again.</string>
     <string name="user_sync_error_server">Something went wrong while syncing.</string>
     <string name="navigation_workout">Workout</string>
+    <string name="navigation_history">History</string>
     <string name="navigation_user">User</string>
 </resources>

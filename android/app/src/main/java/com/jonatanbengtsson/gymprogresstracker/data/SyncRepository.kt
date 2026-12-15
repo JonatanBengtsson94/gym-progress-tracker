@@ -13,8 +13,8 @@ enum class SyncResult {
 /** Brings the device and the server up to date with each other. */
 interface SyncRepository {
     /**
-     * Sends the template renames and the saved workouts, then replaces the stored templates and exercises
-     * with the server's. Stops at a network error or a missing session, leaving the rest for next time.
+     * Sends the template renames and the saved workouts, then replaces the stored templates, workouts
+     * and exercises with the server's. Stops at a network error or a missing session, leaving the rest for next time.
      */
     suspend fun sync(): SyncResult
 }
@@ -35,7 +35,7 @@ class DefaultSyncRepository(
                 SyncResult.NetworkError, SyncResult.NotLoggedIn -> return sent
             }
         }
-        for (refresh in listOf(templatesRepository::refresh, exercisesRepository::refresh)) {
+        for (refresh in listOf(templatesRepository::refresh, workoutsRepository::refresh, exercisesRepository::refresh)) {
             when (refresh()) {
                 RefreshResult.Success -> {}
                 RefreshResult.ServerError -> rejected = true

@@ -4,7 +4,7 @@ import androidx.navigation3.runtime.NavKey
 
 /** True when the screen on top is one the navigation bar switches between. */
 internal val List<NavKey>.showsNavigationBar: Boolean
-    get() = lastOrNull() == Screen.StartWorkout || lastOrNull() == Screen.User
+    get() = lastOrNull() in listOf(Screen.StartWorkout, Screen.History, Screen.User)
 
 /** Opens [screen] on top. Ignored if it's already on top, as when a second tap lands while it animates in. */
 internal fun MutableList<NavKey>.navigateTo(screen: Screen) {

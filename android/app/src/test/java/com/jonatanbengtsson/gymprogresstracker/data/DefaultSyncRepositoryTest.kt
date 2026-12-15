@@ -15,16 +15,18 @@ class DefaultSyncRepositoryTest {
         sent: SyncResult,
         templates: RefreshResult = RefreshResult.Success,
         exercises: RefreshResult = RefreshResult.Success,
-        renames: SyncResult = SyncResult.Success
+        renames: SyncResult = SyncResult.Success,
+        workouts: RefreshResult = RefreshResult.Success
     ) {
         templatesRepository.sendRenamesResult.complete(renames)
         workoutsRepository.sendResult.complete(sent)
         templatesRepository.refreshResult.complete(templates)
+        workoutsRepository.refreshResult.complete(workouts)
         exercisesRepository.refreshResult.complete(exercises)
     }
 
     @Test
-    fun `sends the renames and workouts, then downloads the templates and exercises`() = runTest {
+    fun `sends the renames and workouts, then downloads the templates, workouts and exercises`() = runTest {
         given(sent = SyncResult.Success)
 
         assertEquals(SyncResult.Success, repository.sync())
@@ -32,6 +34,7 @@ class DefaultSyncRepositoryTest {
         assertEquals(1, templatesRepository.renameSends)
         assertEquals(1, workoutsRepository.sends)
         assertEquals(1, templatesRepository.refreshes)
+        assertEquals(1, workoutsRepository.refreshes)
         assertEquals(1, exercisesRepository.refreshes)
     }
 
@@ -104,6 +107,24 @@ class DefaultSyncRepositoryTest {
     }
 
     @Test
+    fun `a server error downloading the workouts still downloads the exercises`() = runTest {
+        given(sent = SyncResult.Success, workouts = RefreshResult.ServerError)
+
+        assertEquals(SyncResult.ServerError, repository.sync())
+
+        assertEquals(1, exercisesRepository.refreshes)
+    }
+
+    @Test
+    fun `a network error downloading the workouts stops the sync`() = runTest {
+        given(sent = SyncResult.Success, workouts = RefreshResult.NetworkError)
+
+        assertEquals(SyncResult.NetworkError, repository.sync())
+
+        assertEquals(0, exercisesRepository.refreshes)
+    }
+
+    @Test
     fun `a network error downloading the exercises is reported`() = runTest {
         given(sent = SyncResult.Success, exercises = RefreshResult.NetworkError)
 
@@ -139,6 +160,7 @@ class DefaultSyncRepositoryTest {
         assertEquals(result, repository.sync())
 
         assertEquals(0, templatesRepository.refreshes)
+        assertEquals(0, workoutsRepository.refreshes)
         assertEquals(0, exercisesRepository.refreshes)
     }
 }

@@ -81,10 +81,12 @@ class WorkoutScreenTest {
             override suspend fun putTemplate(templateId: Uuid, name: String) = ApiResult.NetworkError
         }
         val workoutsApi = object : WorkoutsApi {
+            override suspend fun getWorkouts() = ApiResult.NetworkError
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout) = ApiResult.NetworkError
         }
         val templatesRepository = RoomTemplatesRepository(templatesApi, database.templateDao(), pendingWorkoutsRepository)
-        val workoutsRepository = ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository)
+        val workoutsRepository =
+            ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, database.workoutDao())
         val exercisesRepository = object : ExercisesRepository {
             override val exercises = MutableStateFlow(emptyList<Exercise>())
             override suspend fun fetchGlobalIfNoneStored() {}

@@ -10,6 +10,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.DateTimeException
+import java.time.Instant
+import java.time.OffsetDateTime
 
 sealed interface ApiResult<out T> {
     data class Success<T>(val value: T) : ApiResult<T>
@@ -98,3 +100,6 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
 
 /** The array's elements, each of which must be an object. */
 fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+
+/** The time in [value], an RFC 3339 timestamp, which the backend may send with a UTC offset other than Z. */
+fun parseTimestamp(value: String): Instant = OffsetDateTime.parse(value).toInstant()

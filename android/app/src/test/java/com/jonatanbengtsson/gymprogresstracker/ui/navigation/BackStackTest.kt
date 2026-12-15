@@ -13,6 +13,7 @@ class BackStackTest {
     @Test
     fun `the navigation bar shows on the screens it switches between`() {
         assertTrue(backStack(Screen.StartWorkout).showsNavigationBar)
+        assertTrue(backStack(Screen.StartWorkout, Screen.History).showsNavigationBar)
         assertTrue(backStack(Screen.StartWorkout, Screen.User).showsNavigationBar)
     }
 
@@ -48,6 +49,15 @@ class BackStackTest {
         backStack.selectTab(Screen.User)
 
         assertEquals(backStack(Screen.StartWorkout, Screen.User), backStack)
+    }
+
+    @Test
+    fun `switching between the other tabs keeps only the start screen below`() {
+        val backStack = backStack(Screen.StartWorkout, Screen.User)
+
+        backStack.selectTab(Screen.History)
+
+        assertEquals(backStack(Screen.StartWorkout, Screen.History), backStack)
     }
 
     @Test

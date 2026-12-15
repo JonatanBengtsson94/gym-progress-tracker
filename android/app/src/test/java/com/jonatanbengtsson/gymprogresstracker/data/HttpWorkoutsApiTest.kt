@@ -57,6 +57,18 @@ class HttpWorkoutsApiTest {
     }
 
     @Test
+    fun `getWorkouts lists the user's workouts`() = runTest {
+        server.enqueue(MockResponse().setBody(contract("get_workouts.response.json")))
+
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt)
+        assertEquals(ApiResult.Success(listOf(expected)), api.getWorkouts())
+
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/workouts", request.path)
+    }
+
+    @Test
     fun `a rejected workout is a rejection`() = runTest {
         server.enqueue(MockResponse().setResponseCode(400).setBody("Invalid request body"))
 

@@ -15,10 +15,11 @@ import androidx.room.TypeConverters
         PendingWorkoutSetEntity::class,
         TemplateEntity::class,
         TemplateSetEntity::class,
-        TemplateRenameEntity::class
+        TemplateRenameEntity::class,
+        WorkoutEntity::class
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)]
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)]
 )
 @TypeConverters(Converters::class)
 abstract class GymDatabase : RoomDatabase() {
@@ -26,4 +27,5 @@ abstract class GymDatabase : RoomDatabase() {
     abstract fun exerciseDao(): ExerciseDao
     abstract fun pendingWorkoutDao(): PendingWorkoutDao
     abstract fun templateDao(): TemplateDao
+    abstract fun workoutDao(): WorkoutDao
 }

@@ -58,7 +58,7 @@ class UserViewModel(
     }
 
     /**
-     * Sends the saved workouts to the server and downloads the templates and exercises. Without a
+     * Sends the saved workouts to the server and downloads the templates, workouts and exercises. Without a
      * session, asks the user to log in and syncs once they have.
      */
     fun sync() {

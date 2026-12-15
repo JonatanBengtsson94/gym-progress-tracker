@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.ui.history.HistoryScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.login.LoginScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.start.StartWorkoutScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.user.UserScreen
@@ -35,6 +36,9 @@ sealed interface Screen : NavKey {
     data object Workout : Screen
 
     @Serializable
+    data object History : Screen
+
+    @Serializable
     data object User : Screen
 
     @Serializable
@@ -43,8 +47,8 @@ sealed interface Screen : NavKey {
 
 /**
  * Navigates between the app's screens, starting at [Screen.StartWorkout]. A navigation bar switches
- * between the start screen and [Screen.User], and is hidden on the other screens. [Screen.Login] opens
- * over the screen that needs a session and closes once the user has logged in. Each screen gets its own
+ * between the start screen, [Screen.History] and [Screen.User], and is hidden on the other screens.
+ * [Screen.Login] opens over the screen that needs a session and closes once the user has logged in. Each screen gets its own
  * view models, cleared when the screen is popped or this leaves the composition.
  */
 @Composable
@@ -62,6 +66,12 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onClick = { backStack.selectTab(Screen.StartWorkout) },
                         icon = { Icon(painterResource(R.drawable.ic_fitness_center), contentDescription = null) },
                         label = { Text(stringResource(R.string.navigation_workout)) }
+                    )
+                    NavigationBarItem(
+                        selected = currentScreen == Screen.History,
+                        onClick = { backStack.selectTab(Screen.History) },
+                        icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
+                        label = { Text(stringResource(R.string.navigation_history)) }
                     )
                     NavigationBarItem(
                         selected = currentScreen == Screen.User,
@@ -93,6 +103,9 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onWorkoutSaved = { backStack.remove(Screen.Workout) },
                         onWorkoutDiscarded = { backStack.remove(Screen.Workout) }
                     )
+                }
+                entry<Screen.History> {
+                    HistoryScreen()
                 }
                 entry<Screen.User> {
                     UserScreen(onLogIn = { backStack.navigateTo(Screen.Login) })

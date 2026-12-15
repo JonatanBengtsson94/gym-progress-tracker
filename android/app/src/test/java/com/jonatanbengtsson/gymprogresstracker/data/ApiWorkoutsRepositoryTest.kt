@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
 import kotlin.uuid.Uuid
 
@@ -14,6 +15,9 @@ class ApiWorkoutsRepositoryTest {
     private class FakeWorkoutsApi : WorkoutsApi {
         val results = mutableMapOf<Uuid, ApiResult<Unit>>()
         val puts = mutableListOf<Pair<Uuid, Uuid>>()
+        var workouts: ApiResult<List<CompletedWorkout>> = ApiResult.Success(emptyList())
+
+        override suspend fun getWorkouts() = workouts
 
         override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
             puts += workoutId to templateId
@@ -42,7 +46,9 @@ class ApiWorkoutsRepositoryTest {
     private val pushDay = WorkoutTemplate(testId(10), "Push Day", latestWorkout = null)
     private val templatesRepository = FakeTemplatesRepository(listOf(pushDay))
     private val pendingWorkoutsRepository = FakePendingWorkoutsRepository()
-    private val repository = ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository)
+    private val workoutDao = FakeWorkoutDao()
+    private val repository =
+        ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, workoutDao)
 
     private val workout = FinishedWorkout(
         name = "Push Day",
@@ -51,6 +57,15 @@ class ApiWorkoutsRepositoryTest {
         exercises = listOf(WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 100000))))
     )
     private val legDay = workout.copy(name = "Leg Day")
+
+    /** A workout on the server under [pushDay], completed [daysAgo] days before [workout]. */
+    private fun onServer(id: Int, daysAgo: Long) = CompletedWorkout(
+        id = testId(id),
+        templateId = pushDay.id,
+        name = "Push Day",
+        startedAt = workout.startedAt.minus(Duration.ofDays(daysAgo)),
+        completedAt = workout.completedAt.minus(Duration.ofDays(daysAgo))
+    )
 
     private fun pending() = pendingWorkoutsRepository.workouts.value
 
@@ -207,5 +222,76 @@ class ApiWorkoutsRepositoryTest {
         assertEquals(SyncResult.Success, repository.send())
 
         assertEquals(emptyList<Pair<Uuid, Uuid>>(), workoutsApi.puts)
+    }
+
+    @Test
+    fun `completed workouts are newest first, with those waiting to sync among them`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 3), onServer(31, daysAgo = 1), onServer(32, daysAgo = -1)))
+        repository.save(testId(20), workout)
+
+        assertEquals(RefreshResult.Success, repository.refresh())
+
+        assertEquals(listOf(testId(32), testId(20), testId(31), testId(30)), repository.completedWorkouts.first().map { it.id })
+    }
+
+    @Test
+    fun `refreshing replaces the stored workouts with the server's`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1)))
+        repository.refresh()
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(31, daysAgo = 2)))
+
+        repository.refresh()
+
+        assertEquals(listOf(onServer(31, daysAgo = 2)), repository.completedWorkouts.first())
+    }
+
+    @Test
+    fun `a failed refresh keeps the stored workouts`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1)))
+        repository.refresh()
+
+        val failures = mapOf(
+            ApiResult.NetworkError to RefreshResult.NetworkError,
+            ApiResult.ServerError to RefreshResult.ServerError,
+            ApiResult.Rejected(400) to RefreshResult.ServerError,
+            ApiResult.Unauthorized to RefreshResult.NotLoggedIn
+        )
+        for ((result, expected) in failures) {
+            workoutsApi.workouts = result
+            assertEquals(expected, repository.refresh())
+            assertEquals(listOf(onServer(30, daysAgo = 1)), repository.completedWorkouts.first())
+        }
+    }
+
+    @Test
+    fun `a sent workout stays among the completed ones before the next refresh`() = runTest {
+        repository.save(testId(20), workout)
+        val beforeSending = repository.completedWorkouts.first()
+
+        repository.send()
+
+        assertEquals(emptyList<PendingWorkout>(), pending())
+        assertEquals(listOf(onServer(20, daysAgo = 0)), beforeSending)
+        assertEquals(beforeSending, repository.completedWorkouts.first())
+    }
+
+    @Test
+    fun `a workout both stored and waiting to sync is listed once, as it was last saved`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(20, daysAgo = 1)))
+        repository.refresh()
+
+        repository.save(testId(20), workout)
+
+        assertEquals(listOf(onServer(20, daysAgo = 0)), repository.completedWorkouts.first())
+    }
+
+    @Test
+    fun `completed workouts go by their template's current name`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1)))
+        repository.refresh()
+
+        templatesRepository.rename(pushDay.id, "Chest Day")
+
+        assertEquals(listOf("Chest Day"), repository.completedWorkouts.first().map { it.name })
     }
 }

@@ -243,6 +243,7 @@ class RoomTemplatesRepositoryTest {
             override suspend fun putTemplate(templateId: Uuid, name: String) = ApiResult.Success(Unit)
         }
         val workoutsApi = object : WorkoutsApi {
+            override suspend fun getWorkouts() = ApiResult.Success(emptyList<CompletedWorkout>())
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
                 val latest = LatestWorkout(workoutId, workout.startedAt, workout.completedAt, workout.exercises)
                 templatesApi.templates = listOf(WorkoutTemplate(templateId, workout.name, latest)) + templatesApi.templates
@@ -250,7 +251,8 @@ class RoomTemplatesRepositoryTest {
             }
         }
         val templatesRepository = RoomTemplatesRepository(templatesApi, dao, pendingWorkoutsRepository)
-        val workoutsRepository = ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository)
+        val workoutsRepository =
+            ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, FakeWorkoutDao())
         val exercisesRepository = FakeExercisesRepository().apply { refreshResult.complete(RefreshResult.Success) }
         val syncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
         templatesRepository.refresh()

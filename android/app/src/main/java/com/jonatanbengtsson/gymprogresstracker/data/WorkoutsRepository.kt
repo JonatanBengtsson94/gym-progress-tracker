@@ -1,15 +1,25 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutDao
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.net.HttpURLConnection
 import kotlin.uuid.Uuid
 
-/** Finished workouts, saved on the device and sent to the server by [send]. */
+/** The user's finished workouts, saved on the device and sent to the server by [send]. */
 interface WorkoutsRepository {
     /** How many saved workouts haven't been sent to the server yet. */
     val pendingCount: Flow<Int>
+
+    /**
+     * Newest first, by when they were completed, including the workouts saved but not yet sent. Each has
+     * its template's current name on the device. Holds only workouts saved on the device until the
+     * server's have been fetched once.
+     */
+    val completedWorkouts: Flow<List<CompletedWorkout>>
 
     /**
      * Saves [workout] on the device as workout [workoutId], replacing one saved before under the same
@@ -25,16 +35,33 @@ interface WorkoutsRepository {
      * next time. [SyncResult.ServerError] means the server rejected at least one; the others were sent.
      */
     suspend fun send(): SyncResult
+
+    /** Replaces the stored workouts that have been sent with the server's. They're kept as they are if that fails. */
+    suspend fun refresh(): RefreshResult
 }
 
 class ApiWorkoutsRepository(
     private val workoutsApi: WorkoutsApi,
     private val templatesApi: TemplatesApi,
     private val pendingWorkoutsRepository: PendingWorkoutsRepository,
-    private val templatesRepository: TemplatesRepository
+    private val templatesRepository: TemplatesRepository,
+    private val workoutDao: WorkoutDao
 ) : WorkoutsRepository {
 
     override val pendingCount: Flow<Int> = pendingWorkoutsRepository.workouts.map { it.size }
+
+    override val completedWorkouts: Flow<List<CompletedWorkout>> = combine(
+        workoutDao.observeWorkouts(),
+        pendingWorkoutsRepository.workouts,
+        templatesRepository.templates
+    ) { stored, pending, templates ->
+        val names = templates.associate { it.id to it.name }
+        // A workout is both stored and pending just after it's sent, or when it has been saved again since.
+        (pending.map { it.workout.toCompletedWorkout(it.workoutId, it.templateId) } + stored.map { it.toCompletedWorkout() })
+            .distinctBy { it.id }
+            .map { workout -> names[workout.templateId]?.let { workout.copy(name = it) } ?: workout }
+            .sortedWith(compareByDescending<CompletedWorkout> { it.completedAt }.thenByDescending { it.id.toString() })
+    }
 
     override suspend fun save(workoutId: Uuid, workout: FinishedWorkout) {
         // Template names are unique per user regardless of case, so the server rejects a new template
@@ -63,7 +90,11 @@ class ApiWorkoutsRepository(
                 pending.templateId
             }
             when (workoutsApi.putWorkout(pending.workoutId, templateId, pending.workout)) {
-                is ApiResult.Success -> pendingWorkoutsRepository.remove(pending.workoutId)
+                is ApiResult.Success -> {
+                    // Stored before it's removed, so it never goes missing from completedWorkouts.
+                    workoutDao.upsertWorkout(pending.workout.toCompletedWorkout(pending.workoutId, templateId).toEntity())
+                    pendingWorkoutsRepository.remove(pending.workoutId)
+                }
                 ApiResult.ServerError, is ApiResult.Rejected -> rejected = true
                 ApiResult.NetworkError -> return SyncResult.NetworkError
                 ApiResult.Unauthorized -> return SyncResult.NotLoggedIn
@@ -71,6 +102,23 @@ class ApiWorkoutsRepository(
         }
         return if (rejected) SyncResult.ServerError else SyncResult.Success
     }
+
+    override suspend fun refresh(): RefreshResult = when (val result = workoutsApi.getWorkouts()) {
+        is ApiResult.Success -> {
+            workoutDao.replaceWorkouts(result.value.map { it.toEntity() })
+            RefreshResult.Success
+        }
+        ApiResult.Unauthorized -> RefreshResult.NotLoggedIn
+        ApiResult.NetworkError -> RefreshResult.NetworkError
+        ApiResult.ServerError, is ApiResult.Rejected -> RefreshResult.ServerError
+    }
+
+    private fun FinishedWorkout.toCompletedWorkout(workoutId: Uuid, templateId: Uuid) =
+        CompletedWorkout(workoutId, templateId, name, startedAt, completedAt)
+
+    private fun WorkoutEntity.toCompletedWorkout() = CompletedWorkout(workoutId, templateId, name, startedAt, completedAt)
+
+    private fun CompletedWorkout.toEntity() = WorkoutEntity(id, templateId, name, startedAt, completedAt)
 
     /**
      * Creates the template [templateId] named [name] and returns its id, or the id of the template the

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FinishedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
@@ -44,8 +45,10 @@ class UserScreenTest {
 
     private class FakeWorkoutsRepository : WorkoutsRepository {
         override val pendingCount = MutableStateFlow(1)
+        override val completedWorkouts = MutableStateFlow(emptyList<CompletedWorkout>())
         override suspend fun save(workoutId: Uuid, workout: FinishedWorkout) = error("Not used on the user screen")
         override suspend fun send() = error("Not used on the user screen")
+        override suspend fun refresh() = error("Not used on the user screen")
     }
 
     /** Answers each sync with the next of [results]. */

@@ -2,7 +2,6 @@ package com.jonatanbengtsson.gymprogresstracker.data
 
 import org.json.JSONObject
 import java.time.Instant
-import java.time.OffsetDateTime
 import kotlin.uuid.Uuid
 
 data class WorkoutSet(val reps: Int, val weightGrams: Int)
@@ -67,7 +66,4 @@ class HttpTemplatesApi(private val client: ApiClient) : TemplatesApi {
             )
         }
     )
-
-    // The backend sends RFC 3339 timestamps, which may carry a UTC offset other than Z.
-    private fun parseTimestamp(value: String): Instant = OffsetDateTime.parse(value).toInstant()
 }

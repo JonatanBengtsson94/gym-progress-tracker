@@ -13,7 +13,19 @@ data class FinishedWorkout(
     val exercises: List<WorkoutExercise>
 )
 
+/** A completed workout without its sets, with [name] being the name of the template it's logged under. */
+data class CompletedWorkout(
+    val id: Uuid,
+    val templateId: Uuid,
+    val name: String,
+    val startedAt: Instant,
+    val completedAt: Instant
+)
+
 interface WorkoutsApi {
+    /** Lists the user's workouts, newest first. */
+    suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>>
+
     /**
      * Makes the user's workout [workoutId] match [workout], creating it under the template [templateId]
      * if it doesn't exist yet, so sending the same workout again changes nothing.
@@ -22,6 +34,18 @@ interface WorkoutsApi {
 }
 
 class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
+
+    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> = client.send("GET", "/workouts") { json ->
+        json.getJSONArray("workouts").objects().map { workout ->
+            CompletedWorkout(
+                id = Uuid.parse(workout.getString("workout_id")),
+                templateId = Uuid.parse(workout.getString("template_id")),
+                name = workout.getString("template_name"),
+                startedAt = parseTimestamp(workout.getString("started_at")),
+                completedAt = parseTimestamp(workout.getString("completed_at"))
+            )
+        }
+    }
 
     override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
         val body = JSONObject()

@@ -2,6 +2,8 @@ package com.jonatanbengtsson.gymprogresstracker.data
 
 import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutDao
 import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutEntity
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutSetEntity
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutWithSets
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -92,7 +94,8 @@ class ApiWorkoutsRepository(
             when (workoutsApi.putWorkout(pending.workoutId, templateId, pending.workout)) {
                 is ApiResult.Success -> {
                     // Stored before it's removed, so it never goes missing from completedWorkouts.
-                    workoutDao.upsertWorkout(pending.workout.toCompletedWorkout(pending.workoutId, templateId).toEntity())
+                    val sent = pending.workout.toCompletedWorkout(pending.workoutId, templateId)
+                    workoutDao.replaceWorkout(sent.toEntity(), sent.toSetEntities())
                     pendingWorkoutsRepository.remove(pending.workoutId)
                 }
                 ApiResult.ServerError, is ApiResult.Rejected -> rejected = true
@@ -105,7 +108,7 @@ class ApiWorkoutsRepository(
 
     override suspend fun refresh(): RefreshResult = when (val result = workoutsApi.getWorkouts()) {
         is ApiResult.Success -> {
-            workoutDao.replaceWorkouts(result.value.map { it.toEntity() })
+            workoutDao.replaceWorkouts(result.value.map { it.toEntity() }, result.value.flatMap { it.toSetEntities() })
             RefreshResult.Success
         }
         ApiResult.Unauthorized -> RefreshResult.NotLoggedIn
@@ -114,11 +117,30 @@ class ApiWorkoutsRepository(
     }
 
     private fun FinishedWorkout.toCompletedWorkout(workoutId: Uuid, templateId: Uuid) =
-        CompletedWorkout(workoutId, templateId, name, startedAt, completedAt)
+        CompletedWorkout(workoutId, templateId, name, startedAt, completedAt, exercises)
 
-    private fun WorkoutEntity.toCompletedWorkout() = CompletedWorkout(workoutId, templateId, name, startedAt, completedAt)
+    /** Sets were stored in workout order, which is grouped by exercise. */
+    private fun WorkoutWithSets.toCompletedWorkout() = CompletedWorkout(
+        id = workout.workoutId,
+        templateId = workout.templateId,
+        name = workout.name,
+        startedAt = workout.startedAt,
+        completedAt = workout.completedAt,
+        exercises = sets.sortedBy { it.position }
+            .groupBy { it.exerciseId }
+            .map { (exerciseId, sets) ->
+                WorkoutExercise(exerciseId, sets.first().exerciseName, sets.map { WorkoutSet(it.reps, it.weightGrams) })
+            }
+    )
 
     private fun CompletedWorkout.toEntity() = WorkoutEntity(id, templateId, name, startedAt, completedAt)
+
+    private fun CompletedWorkout.toSetEntities(): List<WorkoutSetEntity> =
+        exercises
+            .flatMap { exercise -> exercise.sets.map { set -> exercise to set } }
+            .mapIndexed { position, (exercise, set) ->
+                WorkoutSetEntity(id, position, exercise.exerciseId, exercise.name, set.reps, set.weightGrams)
+            }
 
     /**
      * Creates the template [templateId] named [name] and returns its id, or the id of the template the

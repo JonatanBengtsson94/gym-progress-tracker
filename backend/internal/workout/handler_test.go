@@ -694,6 +694,11 @@ func TestWorkoutHandler_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testin
 		"template_name": "Push Day",
 		"started_at":    "2024-01-15T09:00:00Z",
 		"completed_at":  "2024-01-15T10:00:00Z",
+		"exercises": []any{map[string]any{
+			"exercise_id":   "00000000-0000-0000-0000-000000000001",
+			"exercise_name": "Bench Press",
+			"sets":          []any{map[string]any{"reps": 8.0, "weight_grams": 60000.0}},
+		}},
 	}
 	if !reflect.DeepEqual(workouts[0], want) {
 		t.Errorf("GetWorkouts() response fields = %v, want exactly %v", workouts[0], want)
@@ -874,6 +879,11 @@ func TestWorkoutHandler_GetWorkouts_ByTemplate_ResponseContainsOnlyExpectedField
 		"template_name": "Push Day",
 		"started_at":    "2024-01-15T09:00:00Z",
 		"completed_at":  "2024-01-15T10:00:00Z",
+		"exercises": []any{map[string]any{
+			"exercise_id":   "00000000-0000-0000-0000-000000000001",
+			"exercise_name": "Bench Press",
+			"sets":          []any{map[string]any{"reps": 8.0, "weight_grams": 60000.0}},
+		}},
 	}
 	if !reflect.DeepEqual(got["workouts"][0], want) {
 		t.Errorf("GetWorkouts() response fields = %v, want exactly %v", got["workouts"][0], want)

@@ -81,32 +81,19 @@ func (h *WorkoutHandler) GetWorkout(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, toWorkoutResponse(workout))
 }
 
-type workoutSummary struct {
-	WorkoutId    uuid.UUID `json:"workout_id"`
-	TemplateId   uuid.UUID `json:"template_id"`
-	TemplateName string    `json:"template_name"`
-	StartedAt    time.Time `json:"started_at"`
-	CompletedAt  time.Time `json:"completed_at"`
-}
-
 type WorkoutsResponse struct {
-	Workouts []workoutSummary `json:"workouts"`
+	Workouts []WorkoutResponse `json:"workouts"`
 }
 
 func toWorkoutsResponse(workouts []Workout) WorkoutsResponse {
-	summaries := make([]workoutSummary, len(workouts))
+	workoutsResponse := make([]WorkoutResponse, len(workouts))
 	for i, wo := range workouts {
-		summaries[i] = workoutSummary{
-			WorkoutId:    wo.WorkoutId,
-			TemplateId:   wo.Template.TemplateId,
-			TemplateName: wo.Template.TemplateName,
-			StartedAt:    wo.StartedAt,
-			CompletedAt:  wo.CompletedAt}
+		workoutsResponse[i] = toWorkoutResponse(wo)
 	}
-	return WorkoutsResponse{Workouts: summaries}
+	return WorkoutsResponse{Workouts: workoutsResponse}
 }
 
-// GetWorkouts lists the user's workouts, newest first. An optional
+// GetWorkouts lists the user's workouts with their sets, newest first. An optional
 // template_id query parameter narrows the list to one of the user's
 // templates; an unknown or foreign template is a 404 rather than an empty
 // list, so clients can tell it apart from a template with no workouts yet.

@@ -54,7 +54,10 @@ class ApiWorkoutsRepositoryTest {
         name = "Push Day",
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
         completedAt = Instant.parse("2026-10-04T18:00:00Z"),
-        exercises = listOf(WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 100000))))
+        exercises = listOf(
+            WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 100000), WorkoutSet(3, 110000))),
+            WorkoutExercise(testId(2), "Bench Press (Barbell)", listOf(WorkoutSet(8, 60000)))
+        )
     )
     private val legDay = workout.copy(name = "Leg Day")
 
@@ -64,7 +67,8 @@ class ApiWorkoutsRepositoryTest {
         templateId = pushDay.id,
         name = "Push Day",
         startedAt = workout.startedAt.minus(Duration.ofDays(daysAgo)),
-        completedAt = workout.completedAt.minus(Duration.ofDays(daysAgo))
+        completedAt = workout.completedAt.minus(Duration.ofDays(daysAgo)),
+        exercises = workout.exercises
     )
 
     private fun pending() = pendingWorkoutsRepository.workouts.value
@@ -264,7 +268,7 @@ class ApiWorkoutsRepositoryTest {
     }
 
     @Test
-    fun `a sent workout stays among the completed ones before the next refresh`() = runTest {
+    fun `a sent workout stays, with its sets, among the completed ones before the next refresh`() = runTest {
         repository.save(testId(20), workout)
         val beforeSending = repository.completedWorkouts.first()
 

@@ -25,7 +25,8 @@ class HistoryViewModelTest {
             templateId = testId(10),
             name = "Push Day",
             startedAt = Instant.parse("2026-10-04T17:00:00Z"),
-            completedAt = Instant.parse("2026-10-04T18:00:00Z")
+            completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+            exercises = emptyList()
         )
         workoutsRepository.completedWorkouts.value = listOf(workout)
 

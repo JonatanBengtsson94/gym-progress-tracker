@@ -30,14 +30,16 @@ class HistoryContentTest {
         templateId = testId(11),
         name = "Leg Day",
         startedAt = Instant.parse("2024-05-09T09:00:00Z"),
-        completedAt = Instant.parse("2024-05-09T10:02:03Z")
+        completedAt = Instant.parse("2024-05-09T10:02:03Z"),
+        exercises = emptyList()
     )
     private val pushDay = CompletedWorkout(
         id = testId(20),
         templateId = testId(10),
         name = "Push Day",
         startedAt = Instant.parse("2024-05-08T09:00:00Z"),
-        completedAt = Instant.parse("2024-05-08T09:45:00Z")
+        completedAt = Instant.parse("2024-05-08T09:45:00Z"),
+        exercises = emptyList()
     )
 
     private val emptyText = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.history_empty)

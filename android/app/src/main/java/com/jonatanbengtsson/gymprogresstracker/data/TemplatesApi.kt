@@ -1,5 +1,6 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import kotlin.uuid.Uuid
@@ -56,14 +57,17 @@ class HttpTemplatesApi(private val client: ApiClient) : TemplatesApi {
         workoutId = Uuid.parse(json.getString("workout_id")),
         startedAt = parseTimestamp(json.getString("started_at")),
         completedAt = parseTimestamp(json.getString("completed_at")),
-        exercises = json.getJSONArray("exercises").objects().map { exercise ->
-            WorkoutExercise(
-                exerciseId = Uuid.parse(exercise.getString("exercise_id")),
-                name = exercise.getString("exercise_name"),
-                sets = exercise.getJSONArray("sets").objects().map { set ->
-                    WorkoutSet(reps = set.getInt("reps"), weightGrams = set.getInt("weight_grams"))
-                }
-            )
+        exercises = parseExercises(json.getJSONArray("exercises"))
+    )
+}
+
+/** A workout's exercises with their sets, as the backend sends them. */
+fun parseExercises(json: JSONArray): List<WorkoutExercise> = json.objects().map { exercise ->
+    WorkoutExercise(
+        exerciseId = Uuid.parse(exercise.getString("exercise_id")),
+        name = exercise.getString("exercise_name"),
+        sets = exercise.getJSONArray("sets").objects().map { set ->
+            WorkoutSet(reps = set.getInt("reps"), weightGrams = set.getInt("weight_grams"))
         }
     )
 }

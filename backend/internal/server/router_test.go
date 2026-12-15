@@ -1051,11 +1051,11 @@ func TestIntegration_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testing.T
 		t.Fatal("expected at least the seeded workout to be listed")
 	}
 	for _, item := range raw["workouts"] {
-		if len(item) != 5 {
-			t.Errorf("expected exactly workout_id, template_id, template_name, started_at and completed_at, got %v", item)
+		if len(item) != 6 {
+			t.Errorf("expected exactly workout_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
 		}
-		if _, ok := item["exercises"]; ok {
-			t.Errorf("expected the list to omit exercises, got %v", item)
+		if exercises, ok := item["exercises"].([]any); !ok || len(exercises) == 0 {
+			t.Errorf("expected the workout's exercises, got %v", item)
 		}
 	}
 }
@@ -1554,8 +1554,8 @@ func TestIntegration_GetWorkoutsByTemplate_ResponseContainsOnlyExpectedFields(t 
 		t.Fatal("expected at least the seeded workout to be listed")
 	}
 	for _, item := range raw["workouts"] {
-		if len(item) != 5 {
-			t.Errorf("expected exactly workout_id, template_id, template_name, started_at and completed_at, got %v", item)
+		if len(item) != 6 {
+			t.Errorf("expected exactly workout_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
 		}
 	}
 }

@@ -60,12 +60,22 @@ class HttpWorkoutsApiTest {
     fun `getWorkouts lists the user's workouts`() = runTest {
         server.enqueue(MockResponse().setBody(contract("get_workouts.response.json")))
 
-        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt)
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, workout.exercises)
         assertEquals(ApiResult.Success(listOf(expected)), api.getWorkouts())
 
         val request = server.takeRequest()
         assertEquals("GET", request.method)
         assertEquals("/workouts", request.path)
+    }
+
+    @Test
+    fun `workouts listed without exercises have none`() = runTest {
+        val json = JSONObject(contract("get_workouts.response.json"))
+        json.getJSONArray("workouts").getJSONObject(0).remove("exercises")
+        server.enqueue(MockResponse().setBody(json.toString()))
+
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, emptyList())
+        assertEquals(ApiResult.Success(listOf(expected)), api.getWorkouts())
     }
 
     @Test

@@ -820,8 +820,8 @@ func TestWorkoutRepository_GetWorkouts(t *testing.T) {
 	if want := time.Date(2024, 1, 16, 11, 0, 0, 0, time.UTC); !w.CompletedAt.Equal(want) {
 		t.Errorf("expected CompletedAt %v, got %v", want, w.CompletedAt)
 	}
-	if len(w.Sets) != 0 {
-		t.Errorf("expected the list to carry no sets, got %+v", w.Sets)
+	if len(w.Sets) != 1 || w.Sets[0].Exercise.ExerciseName != "Incline Bench Press (Barbell)" || w.Sets[0].Reps != 5 || w.Sets[0].WeightGrams != 120000 {
+		t.Errorf("expected the workout's one set, got %+v", w.Sets)
 	}
 }
 
@@ -844,6 +844,37 @@ func TestWorkoutRepository_GetWorkouts_OnlyOwnWorkouts(t *testing.T) {
 	// Workout 2 belongs to user 2.
 	if workoutIndex(got, testutil.Id(2)) != -1 {
 		t.Errorf("expected user 2's workout to be hidden from user 1, got %+v", got)
+	}
+}
+
+func TestWorkoutRepository_GetWorkouts_WithTheirOwnSetsInTheOrderLogged(t *testing.T) {
+	ctx := t.Context()
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+
+	got, err := repo.GetWorkoutsByUserId(ctx, 1)
+	if err != nil {
+		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+	}
+
+	withSets, withoutSets := workoutIndex(got, testutil.Id(1)), workoutIndex(got, testutil.Id(3))
+	if withSets == -1 || withoutSets == -1 {
+		t.Fatalf("expected user 1's seeded workouts to be listed, got %+v", got)
+	}
+	single, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, testutil.Id(1))
+	if err != nil {
+		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+	}
+	if len(got[withSets].Sets) != 2 || len(single.Sets) != 2 {
+		t.Fatalf("expected workout 1 to have two sets, got %+v", got[withSets].Sets)
+	}
+	for i, s := range got[withSets].Sets {
+		want := single.Sets[i]
+		if s.Exercise != want.Exercise || s.Reps != want.Reps || s.WeightGrams != want.WeightGrams {
+			t.Errorf("set %d = %+v, want %+v as when the workout is read by itself", i, s, want)
+		}
+	}
+	if len(got[withoutSets].Sets) != 0 {
+		t.Errorf("expected workout 3 to have no sets, got %+v", got[withoutSets].Sets)
 	}
 }
 
@@ -939,8 +970,8 @@ func TestWorkoutRepository_GetWorkoutsByTemplate(t *testing.T) {
 	if want := time.Date(2024, 1, 16, 11, 0, 0, 0, time.UTC); !w.CompletedAt.Equal(want) {
 		t.Errorf("expected CompletedAt %v, got %v", want, w.CompletedAt)
 	}
-	if len(w.Sets) != 0 {
-		t.Errorf("expected the list to carry no sets, got %+v", w.Sets)
+	if len(w.Sets) != 1 || w.Sets[0].Exercise.ExerciseName != "Incline Bench Press (Barbell)" || w.Sets[0].Reps != 5 || w.Sets[0].WeightGrams != 120000 {
+		t.Errorf("expected the workout's one set, got %+v", w.Sets)
 	}
 }
 

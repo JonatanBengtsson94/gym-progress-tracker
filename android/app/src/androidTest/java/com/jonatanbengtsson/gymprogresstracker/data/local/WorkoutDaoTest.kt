@@ -27,6 +27,12 @@ class WorkoutDaoTest {
         completedAt = Instant.parse("2026-09-30T18:00:00Z")
     )
     private val legDay = pushDay.copy(workoutId = testId(21), templateId = testId(11), name = "Leg Day")
+    private val pushDaySets = listOf(
+        WorkoutSetEntity(testId(20), position = 0, exerciseId = testId(1), exerciseName = "Bench Press (Barbell)", reps = 8, weightGrams = 60000),
+        WorkoutSetEntity(testId(20), position = 1, exerciseId = testId(1), exerciseName = "Bench Press (Barbell)", reps = 6, weightGrams = 62500)
+    )
+    private val legDaySet =
+        WorkoutSetEntity(testId(21), position = 0, exerciseId = testId(2), exerciseName = "Squat (Barbell)", reps = 5, weightGrams = 100000)
 
     @Before
     fun setUp() {
@@ -40,21 +46,34 @@ class WorkoutDaoTest {
     }
 
     @Test
-    fun replacingTheWorkoutsLeavesNothingOfTheOldOnes() = runTest {
-        dao.replaceWorkouts(listOf(pushDay))
+    fun storedWorkoutsAreReadBackWithTheirSets() = runTest {
+        dao.replaceWorkouts(listOf(pushDay, legDay), pushDaySets + legDaySet)
 
-        dao.replaceWorkouts(listOf(legDay))
+        val workouts = dao.observeWorkouts().first().associateBy { it.workout }
 
-        assertEquals(listOf(legDay), dao.observeWorkouts().first())
+        assertEquals(setOf(pushDay, legDay), workouts.keys)
+        assertEquals(pushDaySets, workouts.getValue(pushDay).sets.sortedBy { it.position })
+        assertEquals(listOf(legDaySet), workouts.getValue(legDay).sets)
     }
 
     @Test
-    fun storingAWorkoutAgainReplacesItAndKeepsTheOthers() = runTest {
-        dao.replaceWorkouts(listOf(pushDay, legDay))
+    fun replacingTheWorkoutsLeavesNothingOfTheOldOnes() = runTest {
+        dao.replaceWorkouts(listOf(pushDay), pushDaySets)
+
+        dao.replaceWorkouts(listOf(pushDay, legDay), listOf(legDaySet))
+
+        val workouts = dao.observeWorkouts().first().toSet()
+        assertEquals(setOf(WorkoutWithSets(pushDay, emptyList()), WorkoutWithSets(legDay, listOf(legDaySet))), workouts)
+    }
+
+    @Test
+    fun storingAWorkoutAgainReplacesItAndItsSetsAndKeepsTheOthers() = runTest {
+        dao.replaceWorkouts(listOf(pushDay, legDay), pushDaySets + legDaySet)
         val longer = pushDay.copy(completedAt = Instant.parse("2026-09-30T18:30:00Z"))
 
-        dao.upsertWorkout(longer)
+        dao.replaceWorkout(longer, pushDaySets.take(1))
 
-        assertEquals(setOf(longer, legDay), dao.observeWorkouts().first().toSet())
+        val workouts = dao.observeWorkouts().first().toSet()
+        assertEquals(setOf(WorkoutWithSets(longer, pushDaySets.take(1)), WorkoutWithSets(legDay, listOf(legDaySet))), workouts)
     }
 }

@@ -13,13 +13,14 @@ data class FinishedWorkout(
     val exercises: List<WorkoutExercise>
 )
 
-/** A completed workout without its sets, with [name] being the name of the template it's logged under. */
+/** A completed workout, with [name] being the name of the template it's logged under. */
 data class CompletedWorkout(
     val id: Uuid,
     val templateId: Uuid,
     val name: String,
     val startedAt: Instant,
-    val completedAt: Instant
+    val completedAt: Instant,
+    val exercises: List<WorkoutExercise>
 )
 
 interface WorkoutsApi {
@@ -42,7 +43,9 @@ class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
                 templateId = Uuid.parse(workout.getString("template_id")),
                 name = workout.getString("template_name"),
                 startedAt = parseTimestamp(workout.getString("started_at")),
-                completedAt = parseTimestamp(workout.getString("completed_at"))
+                completedAt = parseTimestamp(workout.getString("completed_at")),
+                // Backends up to v0.1.1 list workouts without their exercises.
+                exercises = workout.optJSONArray("exercises")?.let(::parseExercises).orEmpty()
             )
         }
     }

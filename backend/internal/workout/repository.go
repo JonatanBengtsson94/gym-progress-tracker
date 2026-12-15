@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/database"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
 	"github.com/jackc/pgx/v5"
@@ -67,11 +68,14 @@ func (r *PostgresWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.C
 }
 
 func (r *PostgresWorkoutRepository) GetWorkoutsByUserId(ctx context.Context, userId uint32) ([]Workout, error) {
-	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.template_name
+	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.template_name,
+			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
 		FROM workouts AS w
 		JOIN templates AS t ON w.template_id = t.template_id
+		LEFT JOIN sets AS s ON s.workout_id = w.workout_id
+		LEFT JOIN exercises AS e ON e.exercise_id = s.exercise_id
 		WHERE t.user_id = $1
-		ORDER BY w.completed_at DESC, w.workout_id DESC`
+		ORDER BY w.completed_at DESC, w.workout_id DESC, s.set_id`
 
 	return r.listWorkouts(ctx, query, userId)
 }
@@ -85,18 +89,22 @@ func (r *PostgresWorkoutRepository) GetWorkoutsByUserIdAndTemplateId(ctx context
 		return nil, err
 	}
 
-	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.template_name
+	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.template_name,
+			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
 		FROM workouts AS w
 		JOIN templates AS t ON w.template_id = t.template_id
+		LEFT JOIN sets AS s ON s.workout_id = w.workout_id
+		LEFT JOIN exercises AS e ON e.exercise_id = s.exercise_id
 		WHERE t.template_id = $1 AND t.user_id = $2
-		ORDER BY w.completed_at DESC, w.workout_id DESC`
+		ORDER BY w.completed_at DESC, w.workout_id DESC, s.set_id`
 
 	return r.listWorkouts(ctx, query, templateId, userId)
 }
 
-// listWorkouts runs a query selecting workout_id, started_at, completed_at,
-// template_id and template_name, returning the rows as workouts without sets. The result
-// is never nil, so an empty list serializes as an empty array.
+// listWorkouts runs a query selecting each set's workout_id, started_at, completed_at, template_id,
+// template_name, reps, weight_grams, exercise_id and exercise_name, with a workout's rows next to each
+// other and a single row of NULLs past template_name for a workout without sets. The result is never
+// nil, so an empty list serializes as an empty array.
 func (r *PostgresWorkoutRepository) listWorkouts(ctx context.Context, query string, args ...any) ([]Workout, error) {
 	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
@@ -106,17 +114,37 @@ func (r *PostgresWorkoutRepository) listWorkouts(ctx context.Context, query stri
 
 	workouts := make([]Workout, 0)
 	for rows.Next() {
-		var workout Workout
+		var (
+			workout      Workout
+			reps         *uint8
+			weightGrams  *uint32
+			exerciseId   *uuid.UUID
+			exerciseName *string
+		)
 		if err := rows.Scan(
 			&workout.WorkoutId,
 			&workout.StartedAt,
 			&workout.CompletedAt,
 			&workout.Template.TemplateId,
 			&workout.Template.TemplateName,
+			&reps, &weightGrams,
+			&exerciseId, &exerciseName,
 		); err != nil {
 			return nil, fmt.Errorf("Scan workouts failed: %w", err)
 		}
-		workouts = append(workouts, workout)
+
+		if len(workouts) == 0 || workouts[len(workouts)-1].WorkoutId != workout.WorkoutId {
+			workouts = append(workouts, workout)
+		}
+		if exerciseId != nil {
+			current := &workouts[len(workouts)-1]
+			current.Sets = append(current.Sets, set.Set{
+				Exercise:    exercise.Exercise{ExerciseId: *exerciseId, ExerciseName: *exerciseName},
+				Reps:        *reps,
+				WeightGrams: *weightGrams,
+				WorkoutId:   current.WorkoutId,
+			})
+		}
 	}
 
 	if err := rows.Err(); err != nil {

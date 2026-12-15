@@ -98,14 +98,16 @@ fun HistoryContentPreview() {
                         templateId = Uuid.fromLongs(0, 11),
                         name = "Leg Day",
                         startedAt = Instant.parse("2026-10-02T17:00:00Z"),
-                        completedAt = Instant.parse("2026-10-02T17:48:30Z")
+                        completedAt = Instant.parse("2026-10-02T17:48:30Z"),
+                        exercises = emptyList()
                     ),
                     CompletedWorkout(
                         id = Uuid.fromLongs(0, 1),
                         templateId = Uuid.fromLongs(0, 10),
                         name = "Push Day",
                         startedAt = Instant.parse("2026-09-30T17:00:00Z"),
-                        completedAt = Instant.parse("2026-09-30T18:05:00Z")
+                        completedAt = Instant.parse("2026-09-30T18:05:00Z"),
+                        exercises = emptyList()
                     )
                 )
             )

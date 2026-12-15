@@ -49,8 +49,8 @@ func TestExerciseRepository_GetGlobalExercises(t *testing.T) {
 		t.Fatalf("GetGlobalExercises returned error: %v", err)
 	}
 
-	if len(exercises) != 56 {
-		t.Errorf("Expected 56 exercises got: %d", len(exercises))
+	if len(exercises) != 62 {
+		t.Errorf("Expected 62 exercises got: %d", len(exercises))
 	}
 	for _, expected := range []string{"Bench Press (Barbell)", "Squat (Barbell)"} {
 		if !containsExerciseName(exercises, expected) {

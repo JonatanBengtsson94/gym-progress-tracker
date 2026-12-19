@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsSection
+import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.LocalDate
@@ -40,7 +42,8 @@ fun UserScreen(
     onLogIn: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory)
+    viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory),
+    friendsViewModel: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory)
 ) {
     LaunchedEffect(viewModel.uiState.logInRequested) {
         if (viewModel.uiState.logInRequested) {
@@ -61,7 +64,8 @@ fun UserScreen(
         today = today,
         onSync = viewModel::sync,
         onWorkoutClick = onWorkoutClick,
-        modifier = modifier
+        modifier = modifier,
+        friendsSection = { FriendsSection(viewModel = friendsViewModel) }
     )
 }
 
@@ -71,7 +75,8 @@ fun UserContent(
     today: LocalDate,
     onSync: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    friendsSection: @Composable () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -94,6 +99,8 @@ fun UserContent(
         }
         HorizontalDivider()
         SyncSection(uiState = uiState, onSync = onSync)
+        HorizontalDivider()
+        friendsSection()
         HorizontalDivider()
         WorkoutsByDay(workoutsByDay = uiState.workoutsByDay, today = today, onWorkoutClick = onWorkoutClick)
     }

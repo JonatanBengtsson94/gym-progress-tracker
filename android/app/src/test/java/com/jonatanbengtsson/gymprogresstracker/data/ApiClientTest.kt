@@ -59,6 +59,21 @@ class ApiClientTest {
     }
 
     @Test
+    fun `a response without a body is a success`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        assertEquals(ApiResult.Success(Unit), client.send("DELETE", "/things/1") {})
+        assertEquals("DELETE", server.takeRequest().method)
+    }
+
+    @Test
+    fun `a response without the body it should have is a server error`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        assertEquals(ApiResult.ServerError, getName())
+    }
+
+    @Test
     fun `without a session nothing is sent`() = runTest {
         sessionRepository.session.value = SessionState.LoggedOut("alice")
 

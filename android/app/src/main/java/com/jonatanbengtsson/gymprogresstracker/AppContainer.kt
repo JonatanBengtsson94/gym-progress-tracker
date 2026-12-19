@@ -7,14 +7,17 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.room.Room
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkoutRepository
+import com.jonatanbengtsson.gymprogresstracker.data.ApiFriendsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiClient
 import com.jonatanbengtsson.gymprogresstracker.data.AuthApi
 import com.jonatanbengtsson.gymprogresstracker.data.DataStoreSessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.DefaultSyncRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
+import com.jonatanbengtsson.gymprogresstracker.data.FriendsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.HttpAuthApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpExercisesApi
+import com.jonatanbengtsson.gymprogresstracker.data.HttpFriendsApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpTemplatesApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpWorkoutsApi
 import com.jonatanbengtsson.gymprogresstracker.data.PendingWorkoutsRepository
@@ -71,6 +74,8 @@ class AppContainer(context: Context) {
         )
 
     val syncRepository: SyncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
+
+    val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient))
 
     init {
         applicationScope.launch { exercisesRepository.fetchGlobalIfNoneStored() }

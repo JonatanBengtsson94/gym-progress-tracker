@@ -11,11 +11,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FinishedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.Friends
+import com.jonatanbengtsson.gymprogresstracker.data.FriendsRepository
+import com.jonatanbengtsson.gymprogresstracker.data.RefreshResult
 import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.data.SyncRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
+import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -49,6 +53,14 @@ class UserScreenTest {
         override suspend fun refresh() = error("Not used on the user screen")
     }
 
+    private class FakeFriendsRepository : FriendsRepository {
+        override val friends = MutableStateFlow(Friends())
+        override suspend fun refresh() = RefreshResult.Success
+        override suspend fun sendRequest(username: String) = error("Not used on the user screen")
+        override suspend fun acceptRequest(userId: Int) = error("Not used on the user screen")
+        override suspend fun removeFriend(userId: Int) = error("Not used on the user screen")
+    }
+
     /** Answers each sync with the next of [results]. */
     private class FakeSyncRepository(vararg results: SyncResult) : SyncRepository {
         private val results = ArrayDeque(results.toList())
@@ -69,9 +81,10 @@ class UserScreenTest {
         syncRepository = FakeSyncRepository(*syncResults)
         // On the main thread, like viewModel() would, since it updates its state as it starts.
         val viewModel = composeRule.runOnUiThread { UserViewModel(sessionRepository, FakeWorkoutsRepository(), syncRepository) }
+        val friendsViewModel = composeRule.runOnUiThread { FriendsViewModel(sessionRepository, FakeFriendsRepository()) }
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, viewModel = viewModel)
+                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, viewModel = viewModel, friendsViewModel = friendsViewModel)
             }
         }
     }

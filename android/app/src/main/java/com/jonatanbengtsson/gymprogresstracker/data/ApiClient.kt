@@ -32,9 +32,9 @@ sealed interface ApiResult<out T> {
 class ApiClient(private val baseUrl: String, private val sessionRepository: SessionRepository) {
 
     /**
-     * Sends a request as the logged-in user and hands a successful response's body to [parse]. A 401
-     * ends the session the request was sent with, which logs the user out unless they've logged in
-     * again since. Without a session nothing is sent.
+     * Sends a request as the logged-in user and hands a successful response's body to [parse], as an
+     * empty object if there is none. A 401 ends the session the request was sent with, which logs the
+     * user out unless they've logged in again since. Without a session nothing is sent.
      */
     suspend fun <T> send(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): ApiResult<T> {
         val session = sessionRepository.session.value as? SessionState.LoggedIn ?: return ApiResult.Unauthorized
@@ -69,7 +69,7 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
             when (connection.responseCode) {
                 in 200..299 -> {
                     val response = connection.inputStream.bufferedReader().use { it.readText() }
-                    ApiResult.Success(parse(JSONObject(response)))
+                    ApiResult.Success(parse(if (response.isEmpty()) JSONObject() else JSONObject(response)))
                 }
                 HttpURLConnection.HTTP_UNAUTHORIZED -> ApiResult.Unauthorized
                 in 400..499 -> ApiResult.Rejected(connection.responseCode)

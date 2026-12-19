@@ -104,6 +104,16 @@
     <string name="add_friend_error_own_username">This is your own username</string>
     <string name="add_friend_confirm">Send request</string>
     <string name="add_friend_cancel">Cancel</string>
+    <string name="friend_back">Back</string>
+    <string name="friend_retry">Try again</string>
+    <string name="friend_no_workouts">No completed workouts yet.</string>
+    <string name="friend_error_not_friends">You\'re no longer friends.</string>
+    <string name="friend_error_not_logged_in">You\'ve been logged out. Log in on the user screen and try again.</string>
+    <string name="friend_remove">Remove friend</string>
+    <string name="friend_remove_title">Remove %1$s?</string>
+    <string name="friend_remove_text">You\'ll no longer see each other\'s workouts.</string>
+    <string name="friend_remove_confirm">Remove</string>
+    <string name="friend_remove_cancel">Cancel</string>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
     <string name="calendar_today">Today</string>

@@ -9,9 +9,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.appContainer
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
-import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -50,10 +51,10 @@ private fun repRecords(performances: List<ExercisePerformance>): List<RepRecord>
     }
 }
 
-/** Shows every completed set of the exercise [exerciseId]. */
+/** Shows every set of the exercise [exerciseId] in [completedWorkouts], which are newest first. */
 class ExerciseHistoryViewModel(
     exerciseId: Uuid,
-    workoutsRepository: WorkoutsRepository,
+    completedWorkouts: Flow<List<CompletedWorkout>>,
     exercisesRepository: ExercisesRepository
 ) : ViewModel() {
 
@@ -62,7 +63,7 @@ class ExerciseHistoryViewModel(
 
     init {
         viewModelScope.launch {
-            combine(workoutsRepository.completedWorkouts, exercisesRepository.exercises, ::Pair).collect { (workouts, exercises) ->
+            combine(completedWorkouts, exercisesRepository.exercises, ::Pair).collect { (workouts, exercises) ->
                 val matches = workouts.flatMap { workout ->
                     workout.exercises.filter { it.exerciseId == exerciseId }.map { workout to it }
                 }
@@ -79,8 +80,9 @@ class ExerciseHistoryViewModel(
     }
 
     companion object {
-        fun factory(exerciseId: Uuid): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ExerciseHistoryViewModel(exerciseId, appContainer.workoutsRepository, appContainer.exercisesRepository) }
+        /** For the workouts of the friend [friendId], or the user's own if it's null. */
+        fun factory(exerciseId: Uuid, friendId: Int?): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ExerciseHistoryViewModel(exerciseId, appContainer.completedWorkouts(friendId), appContainer.exercisesRepository) }
         }
     }
 }

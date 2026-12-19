@@ -1,5 +1,7 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -8,6 +10,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -79,6 +82,19 @@ class ApiClientTest {
 
         assertEquals(ApiResult.Unauthorized, getName())
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a request waits for the session to be read`() = runTest {
+        sessionRepository.session.value = SessionState.Loading
+        server.enqueue(MockResponse().setBody("""{"name":"Bench"}"""))
+
+        val name = async { getName() }
+        runCurrent()
+        assertFalse(name.isCompleted)
+
+        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
+        assertEquals(ApiResult.Success("Bench"), name.await())
     }
 
     @Test

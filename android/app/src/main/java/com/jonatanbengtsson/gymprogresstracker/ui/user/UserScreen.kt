@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,10 +25,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.Friend
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsSection
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
@@ -41,6 +40,7 @@ import kotlin.uuid.Uuid
 fun UserScreen(
     onLogIn: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
+    onFriendClick: (Friend) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory),
     friendsViewModel: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory)
@@ -52,20 +52,13 @@ fun UserScreen(
         }
     }
 
-    // Read again on resume, as the date may have changed while the app was in the background.
-    var today by remember { mutableStateOf(LocalDate.now()) }
-    LifecycleResumeEffect(Unit) {
-        today = LocalDate.now()
-        onPauseOrDispose {}
-    }
-
     UserContent(
         uiState = viewModel.uiState,
-        today = today,
+        today = rememberToday(),
         onSync = viewModel::sync,
         onWorkoutClick = onWorkoutClick,
         modifier = modifier,
-        friendsSection = { FriendsSection(viewModel = friendsViewModel) }
+        friendsSection = { FriendsSection(onFriendClick = onFriendClick, viewModel = friendsViewModel) }
     )
 }
 

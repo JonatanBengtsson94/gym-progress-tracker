@@ -1,9 +1,11 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.Instant
 
 class ApiFriendsRepositoryTest {
 
@@ -14,13 +16,24 @@ class ApiFriendsRepositoryTest {
     private class FakeFriendsApi : FriendsApi {
         var friends: ApiResult<Friends> = ApiResult.Success(Friends())
         var changed: ApiResult<Unit> = ApiResult.Success(Unit)
+        var workouts: ApiResult<List<CompletedWorkout>> = ApiResult.Success(emptyList())
         val changes = mutableListOf<String>()
 
         override suspend fun getFriends() = friends
         override suspend fun sendRequest(username: String) = changed.also { changes += "request $username" }
         override suspend fun acceptRequest(userId: Int) = changed.also { changes += "accept $userId" }
         override suspend fun removeFriend(userId: Int) = changed.also { changes += "remove $userId" }
+        override suspend fun getWorkouts(userId: Int) = workouts
     }
+
+    private val pushDay = CompletedWorkout(
+        id = testId(20),
+        templateId = testId(10),
+        name = "Push Day",
+        startedAt = Instant.parse("2026-10-04T17:00:00Z"),
+        completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+        exercises = emptyList()
+    )
 
     private val api = FakeFriendsApi()
     private val repository = ApiFriendsRepository(api)
@@ -109,5 +122,59 @@ class ApiFriendsRepositoryTest {
 
         assertEquals(RefreshResult.NetworkError, repository.acceptRequest(3))
         assertEquals(RefreshResult.NetworkError, repository.removeFriend(3))
+    }
+
+    private suspend fun workoutsOf(friend: Friend) = repository.workouts(friend.userId).first()
+
+    @Test
+    fun `each friend's workouts are kept apart once fetched`() = runTest {
+        assertNull(workoutsOf(bob))
+
+        api.workouts = ApiResult.Success(listOf(pushDay))
+        assertEquals(FriendWorkoutsResult.Success, repository.refreshWorkouts(2))
+        assertEquals(listOf(pushDay), workoutsOf(bob))
+        assertNull(workoutsOf(carol))
+    }
+
+    @Test
+    fun `workouts are kept when fetching them fails`() = runTest {
+        api.workouts = ApiResult.Success(listOf(pushDay))
+        repository.refreshWorkouts(2)
+
+        for ((failure, expected) in listOf(
+            ApiResult.NetworkError to FriendWorkoutsResult.NetworkError,
+            ApiResult.Unauthorized to FriendWorkoutsResult.NotLoggedIn,
+            ApiResult.ServerError to FriendWorkoutsResult.ServerError,
+            ApiResult.Rejected(404) to FriendWorkoutsResult.ServerError
+        )) {
+            api.workouts = failure
+            assertEquals(expected, repository.refreshWorkouts(2))
+            assertEquals(listOf(pushDay), workoutsOf(bob))
+        }
+    }
+
+    @Test
+    fun `workouts are forgotten once the server says the user isn't a friend`() = runTest {
+        api.workouts = ApiResult.Success(listOf(pushDay))
+        repository.refreshWorkouts(2)
+        api.workouts = ApiResult.Rejected(403)
+
+        assertEquals(FriendWorkoutsResult.NotFriends, repository.refreshWorkouts(2))
+
+        assertNull(workoutsOf(bob))
+    }
+
+    @Test
+    fun `workouts are forgotten once the friend is removed`() = runTest {
+        api.workouts = ApiResult.Success(listOf(pushDay))
+        repository.refreshWorkouts(2)
+
+        api.changed = ApiResult.NetworkError
+        repository.removeFriend(2)
+        assertEquals(listOf(pushDay), workoutsOf(bob))
+
+        api.changed = ApiResult.Success(Unit)
+        repository.removeFriend(2)
+        assertNull(workoutsOf(bob))
     }
 }

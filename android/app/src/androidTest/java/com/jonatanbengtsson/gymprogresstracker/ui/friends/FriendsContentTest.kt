@@ -37,7 +37,8 @@ class FriendsContentTest {
                     uiState = uiState,
                     onAddFriend = { clicks += "add" },
                     onAcceptRequest = { clicks += "accept ${it.username}" },
-                    onRemoveRequest = { clicks += "remove ${it.username}" }
+                    onRemoveRequest = { clicks += "remove ${it.username}" },
+                    onFriendClick = { clicks += "open ${it.username}" }
                 )
             }
         }
@@ -65,6 +66,17 @@ class FriendsContentTest {
         composeRule.onNodeWithText(str(R.string.friends_add)).performClick()
 
         assertEquals(listOf("accept carol", "remove carol", "remove dave", "add"), clicks)
+    }
+
+    @Test
+    fun onlyFriendsCanBeOpened() {
+        setContent(FriendsUiState(isLoggedIn = true, friends = Friends(listOf(bob), listOf(carol), listOf(dave))))
+
+        composeRule.onNodeWithText("Carol Clark").performClick()
+        composeRule.onNodeWithText("Dave Davis").performClick()
+        composeRule.onNodeWithText("Bob Brown").performClick()
+
+        assertEquals(listOf("open bob"), clicks)
     }
 
     @Test

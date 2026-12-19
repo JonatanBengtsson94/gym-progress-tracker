@@ -41,7 +41,7 @@ class ExerciseHistoryViewModelTest {
 
     @Test
     fun `shows the exercise's sets in each workout that has it, under its newest name`() {
-        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository.completedWorkouts, exercisesRepository)
         assertEquals(ExerciseHistoryUiState(performances = emptyList()), viewModel.uiState)
 
         workoutsRepository.completedWorkouts.value = listOf(newest, withoutBenchPress, oldest)
@@ -66,7 +66,7 @@ class ExerciseHistoryViewModelTest {
             workout(20, "Push Day", "2026-10-04T18:00:00Z", benchPressSets(WorkoutSet(3, 120_000), WorkoutSet(6, 80_000)))
         )
 
-        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository.completedWorkouts, exercisesRepository)
 
         assertEquals(
             listOf(1 to 120_000, 2 to 120_000, 3 to 120_000, 4 to 100_000, 5 to 100_000, 6 to 80_000),
@@ -82,7 +82,7 @@ class ExerciseHistoryViewModelTest {
         val lighter = workout(20, "Push Day", "2026-10-02T18:00:00Z", benchPressSets(WorkoutSet(3, 90_000)))
         workoutsRepository.completedWorkouts.value = listOf(repeated, first, lighter)
 
-        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository.completedWorkouts, exercisesRepository)
 
         assertEquals(
             listOf(first.completedAt, first.completedAt, repeated.completedAt),
@@ -95,7 +95,7 @@ class ExerciseHistoryViewModelTest {
         exercisesRepository.exercises.value = listOf(Exercise(dips.exerciseId, "Dips"), Exercise(benchPress, "Bench Press"))
         workoutsRepository.completedWorkouts.value = listOf(withoutBenchPress)
 
-        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository.completedWorkouts, exercisesRepository)
 
         assertEquals(ExerciseHistoryUiState(exerciseName = "Bench Press", performances = emptyList()), viewModel.uiState)
     }
@@ -103,7 +103,7 @@ class ExerciseHistoryViewModelTest {
     @Test
     fun `keeps the name when the last workout with the exercise is removed`() {
         workoutsRepository.completedWorkouts.value = listOf(oldest)
-        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository.completedWorkouts, exercisesRepository)
 
         workoutsRepository.completedWorkouts.value = emptyList()
 

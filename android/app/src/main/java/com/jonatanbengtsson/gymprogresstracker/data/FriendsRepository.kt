@@ -1,8 +1,12 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import java.net.HttpURLConnection
 
 /** How asking someone to be friends went. */
@@ -17,7 +21,17 @@ enum class FriendRequestResult {
     ServerError
 }
 
-/** The user's friends. They're only kept in memory, so seeing them needs a connection and a session. */
+/** How fetching a friend's workouts went. */
+enum class FriendWorkoutsResult {
+    Success,
+    /** The user isn't a friend, or no longer. */
+    NotFriends,
+    NotLoggedIn,
+    NetworkError,
+    ServerError
+}
+
+/** The user's friends and their workouts. They're only kept in memory, so seeing them needs a connection and a session. */
 interface FriendsRepository {
     /** The friends and requests as last fetched, or null until they have been. */
     val friends: StateFlow<Friends?>
@@ -39,12 +53,23 @@ interface FriendsRepository {
      * then fetches [friends].
      */
     suspend fun removeFriend(userId: Int): RefreshResult
+
+    /** The workouts of the friend [userId] as last fetched, newest first, or null until they have been. */
+    fun workouts(userId: Int): Flow<List<CompletedWorkout>?>
+
+    /**
+     * Fetches the workouts of the friend [userId]. They're kept as they are if that fails, but forgotten
+     * if the user is no longer a friend.
+     */
+    suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult
 }
 
 class ApiFriendsRepository(private val api: FriendsApi) : FriendsRepository {
 
     private val _friends = MutableStateFlow<Friends?>(null)
     override val friends: StateFlow<Friends?> = _friends.asStateFlow()
+
+    private val workoutsByUserId = MutableStateFlow(emptyMap<Int, List<CompletedWorkout>>())
 
     override suspend fun refresh(): RefreshResult = when (val result = api.getFriends()) {
         is ApiResult.Success -> {
@@ -76,7 +101,27 @@ class ApiFriendsRepository(private val api: FriendsApi) : FriendsRepository {
         return if (result == ApiResult.Rejected(HttpURLConnection.HTTP_NOT_FOUND)) refresh() else refreshAfter(result)
     }
 
-    override suspend fun removeFriend(userId: Int): RefreshResult = refreshAfter(api.removeFriend(userId))
+    override suspend fun removeFriend(userId: Int): RefreshResult {
+        val result = api.removeFriend(userId)
+        if (result is ApiResult.Success) workoutsByUserId.update { it - userId }
+        return refreshAfter(result)
+    }
+
+    override fun workouts(userId: Int): Flow<List<CompletedWorkout>?> = workoutsByUserId.map { it[userId] }.distinctUntilChanged()
+
+    override suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult = when (val result = api.getWorkouts(userId)) {
+        is ApiResult.Success -> {
+            workoutsByUserId.update { it + (userId to result.value) }
+            FriendWorkoutsResult.Success
+        }
+        ApiResult.Rejected(HttpURLConnection.HTTP_FORBIDDEN) -> {
+            workoutsByUserId.update { it - userId }
+            FriendWorkoutsResult.NotFriends
+        }
+        ApiResult.Unauthorized -> FriendWorkoutsResult.NotLoggedIn
+        ApiResult.NetworkError -> FriendWorkoutsResult.NetworkError
+        ApiResult.ServerError, is ApiResult.Rejected -> FriendWorkoutsResult.ServerError
+    }
 
     private suspend fun refreshAfter(change: ApiResult<Unit>): RefreshResult = when (change) {
         is ApiResult.Success -> refresh()

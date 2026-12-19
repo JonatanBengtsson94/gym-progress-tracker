@@ -2,6 +2,7 @@ package com.jonatanbengtsson.gymprogresstracker.data
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -34,10 +35,12 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
     /**
      * Sends a request as the logged-in user and hands a successful response's body to [parse], as an
      * empty object if there is none. A 401 ends the session the request was sent with, which logs the
-     * user out unless they've logged in again since. Without a session nothing is sent.
+     * user out unless they've logged in again since. Waits for the saved session to be read from disk,
+     * and sends nothing if there is none.
      */
     suspend fun <T> send(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): ApiResult<T> {
-        val session = sessionRepository.session.value as? SessionState.LoggedIn ?: return ApiResult.Unauthorized
+        val session = sessionRepository.session.first { it != SessionState.Loading } as? SessionState.LoggedIn
+            ?: return ApiResult.Unauthorized
         val result = exchange(method, path, body, session.sessionId, parse)
         if (result == ApiResult.Unauthorized) sessionRepository.endSession(session.sessionId)
         return result

@@ -10,7 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
-import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -20,23 +20,24 @@ data class WorkoutDetailsUiState(
     val workout: CompletedWorkout? = null
 )
 
-/** Shows the completed workout [workoutId]. */
-class WorkoutDetailsViewModel(workoutId: Uuid, workoutsRepository: WorkoutsRepository) : ViewModel() {
+/** Shows the workout [workoutId] of [completedWorkouts]. */
+class WorkoutDetailsViewModel(workoutId: Uuid, completedWorkouts: Flow<List<CompletedWorkout>>) : ViewModel() {
 
     var uiState by mutableStateOf(WorkoutDetailsUiState())
         private set
 
     init {
         viewModelScope.launch {
-            workoutsRepository.completedWorkouts
+            completedWorkouts
                 .mapNotNull { workouts -> workouts.find { it.id == workoutId } }
                 .collect { workout -> uiState = uiState.copy(workout = workout) }
         }
     }
 
     companion object {
-        fun factory(workoutId: Uuid): ViewModelProvider.Factory = viewModelFactory {
-            initializer { WorkoutDetailsViewModel(workoutId, appContainer.workoutsRepository) }
+        /** For a workout of the friend [friendId], or the user's own if it's null. */
+        fun factory(workoutId: Uuid, friendId: Int?): ViewModelProvider.Factory = viewModelFactory {
+            initializer { WorkoutDetailsViewModel(workoutId, appContainer.completedWorkouts(friendId)) }
         }
     }
 }

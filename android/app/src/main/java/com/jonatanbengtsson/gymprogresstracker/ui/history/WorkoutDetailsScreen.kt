@@ -42,13 +42,15 @@ import java.time.format.FormatStyle
 import java.util.Date
 import kotlin.uuid.Uuid
 
+/** The workout [workoutId] of the friend [friendId], or the user's own if it's null. */
 @Composable
 fun WorkoutDetailsScreen(
     workoutId: Uuid,
+    friendId: Int?,
     onBack: () -> Unit,
     onExerciseClick: (exerciseId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: WorkoutDetailsViewModel = viewModel(factory = WorkoutDetailsViewModel.factory(workoutId))
+    viewModel: WorkoutDetailsViewModel = viewModel(factory = WorkoutDetailsViewModel.factory(workoutId, friendId))
 ) {
     WorkoutDetailsContent(
         uiState = viewModel.uiState,

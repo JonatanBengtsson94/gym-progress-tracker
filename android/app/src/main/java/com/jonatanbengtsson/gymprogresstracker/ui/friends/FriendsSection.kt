@@ -1,5 +1,6 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.friends
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 /** The user's friends and friend requests, fetched each time this is shown. */
 @Composable
 fun FriendsSection(
+    onFriendClick: (Friend) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory)
 ) {
@@ -40,6 +42,7 @@ fun FriendsSection(
         onAddFriend = viewModel::openAddFriend,
         onAcceptRequest = viewModel::acceptRequest,
         onRemoveRequest = viewModel::removeRequest,
+        onFriendClick = onFriendClick,
         modifier = modifier
     )
 
@@ -54,6 +57,7 @@ fun FriendsContent(
     onAddFriend: () -> Unit,
     onAcceptRequest: (Friend) -> Unit,
     onRemoveRequest: (Friend) -> Unit,
+    onFriendClick: (Friend) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -81,7 +85,7 @@ fun FriendsContent(
         if (uiState.friends == null) {
             if (uiState.isUpdating) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
         } else {
-            FriendLists(uiState.friends, canChange = !uiState.isUpdating, onAcceptRequest, onRemoveRequest)
+            FriendLists(uiState.friends, canChange = !uiState.isUpdating, onAcceptRequest, onRemoveRequest, onFriendClick)
         }
     }
 }
@@ -92,7 +96,8 @@ private fun FriendLists(
     friends: Friends,
     canChange: Boolean,
     onAcceptRequest: (Friend) -> Unit,
-    onRemoveRequest: (Friend) -> Unit
+    onRemoveRequest: (Friend) -> Unit,
+    onFriendClick: (Friend) -> Unit
 ) {
     if (friends == Friends()) SecondaryText(stringResource(R.string.friends_empty))
 
@@ -109,7 +114,7 @@ private fun FriendLists(
         }
     }
     friends.friends.forEach { friend ->
-        key(friend.userId) { FriendRow(friend, status = friend.username) }
+        key(friend.userId) { FriendRow(friend, status = friend.username, onClick = { onFriendClick(friend) }) }
     }
     friends.sentRequests.forEach { friend ->
         key(friend.userId) {
@@ -122,11 +127,14 @@ private fun FriendLists(
     }
 }
 
-/** The friend's name above [status], with [actions] at the end. */
+/** The friend's name above [status], with [actions] at the end. Without [onClick] only the actions can be tapped. */
 @Composable
-private fun FriendRow(friend: Friend, status: String, actions: @Composable () -> Unit = {}) {
+private fun FriendRow(friend: Friend, status: String, onClick: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -157,7 +165,8 @@ fun FriendsContentPreview() {
             ),
             onAddFriend = {},
             onAcceptRequest = {},
-            onRemoveRequest = {}
+            onRemoveRequest = {},
+            onFriendClick = {}
         )
     }
 }
@@ -170,7 +179,8 @@ fun FriendsContentEmptyPreview() {
             uiState = FriendsUiState(isLoggedIn = true, friends = Friends()),
             onAddFriend = {},
             onAcceptRequest = {},
-            onRemoveRequest = {}
+            onRemoveRequest = {},
+            onFriendClick = {}
         )
     }
 }

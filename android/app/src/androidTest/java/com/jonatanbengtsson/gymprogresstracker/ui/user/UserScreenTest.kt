@@ -59,6 +59,8 @@ class UserScreenTest {
         override suspend fun sendRequest(username: String) = error("Not used on the user screen")
         override suspend fun acceptRequest(userId: Int) = error("Not used on the user screen")
         override suspend fun removeFriend(userId: Int) = error("Not used on the user screen")
+        override fun workouts(userId: Int) = error("Not used on the user screen")
+        override suspend fun refreshWorkouts(userId: Int) = error("Not used on the user screen")
     }
 
     /** Answers each sync with the next of [results]. */
@@ -84,7 +86,7 @@ class UserScreenTest {
         val friendsViewModel = composeRule.runOnUiThread { FriendsViewModel(sessionRepository, FakeFriendsRepository()) }
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, viewModel = viewModel, friendsViewModel = friendsViewModel)
+                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, onFriendClick = {}, viewModel = viewModel, friendsViewModel = friendsViewModel)
             }
         }
     }

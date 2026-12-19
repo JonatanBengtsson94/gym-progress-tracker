@@ -36,19 +36,7 @@ interface WorkoutsApi {
 
 class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
 
-    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> = client.send("GET", "/workouts") { json ->
-        json.getJSONArray("workouts").objects().map { workout ->
-            CompletedWorkout(
-                id = Uuid.parse(workout.getString("workout_id")),
-                templateId = Uuid.parse(workout.getString("template_id")),
-                name = workout.getString("template_name"),
-                startedAt = parseTimestamp(workout.getString("started_at")),
-                completedAt = parseTimestamp(workout.getString("completed_at")),
-                // Backends up to v0.1.1 list workouts without their exercises.
-                exercises = workout.optJSONArray("exercises")?.let(::parseExercises).orEmpty()
-            )
-        }
-    }
+    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> = client.send("GET", "/workouts", parse = ::parseWorkouts)
 
     override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
         val body = JSONObject()
@@ -62,4 +50,17 @@ class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
             }))
         return client.send("PUT", "/workouts/$workoutId", body) {}
     }
+}
+
+/** A list of workouts, as the backend sends them. */
+fun parseWorkouts(json: JSONObject): List<CompletedWorkout> = json.getJSONArray("workouts").objects().map { workout ->
+    CompletedWorkout(
+        id = Uuid.parse(workout.getString("workout_id")),
+        templateId = Uuid.parse(workout.getString("template_id")),
+        name = workout.getString("template_name"),
+        startedAt = parseTimestamp(workout.getString("started_at")),
+        completedAt = parseTimestamp(workout.getString("completed_at")),
+        // Backends up to v0.1.1 list workouts without their exercises.
+        exercises = workout.optJSONArray("exercises")?.let(::parseExercises).orEmpty()
+    )
 }

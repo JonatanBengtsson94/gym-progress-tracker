@@ -45,12 +45,14 @@ private enum class ExerciseHistoryTab(@StringRes val title: Int) {
     Records(R.string.exercise_history_tab_records)
 }
 
+/** The exercise [exerciseId] in the workouts of the friend [friendId], or the user's own if it's null. */
 @Composable
 fun ExerciseHistoryScreen(
     exerciseId: Uuid,
+    friendId: Int?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ExerciseHistoryViewModel = viewModel(factory = ExerciseHistoryViewModel.factory(exerciseId))
+    viewModel: ExerciseHistoryViewModel = viewModel(factory = ExerciseHistoryViewModel.factory(exerciseId, friendId))
 ) {
     ExerciseHistoryContent(uiState = viewModel.uiState, onBack = onBack, modifier = modifier)
 }

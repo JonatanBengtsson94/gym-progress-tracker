@@ -17,6 +17,7 @@ import (
 
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/auth"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/server"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
@@ -79,6 +80,11 @@ func newTestRouter(t *testing.T) http.Handler {
 	userRepo := user.NewPostgresUserRepository(testPool)
 	userService := user.NewUserService(userRepo)
 	userHandler := user.NewUserHandler(userService)
+
+	friendRepo := friend.NewPostgresFriendRepository(testPool)
+	friendService := friend.NewFriendService(friendRepo, userRepo)
+	friendHandler := friend.NewFriendHandler(friendService)
+
 	sessionRepo := auth.NewInMemorySessionRepository(time.Hour)
 	authService := auth.NewAuthService(userRepo, sessionRepo)
 	authHandler := auth.NewAuthHandler(authService)
@@ -86,7 +92,7 @@ func newTestRouter(t *testing.T) http.Handler {
 
 	healthHandler := health.NewHealthHandler(testPool)
 
-	return server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, authHandler, authMiddleware, healthHandler)
+	return server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, authHandler, authMiddleware, healthHandler)
 }
 
 func TestIntegration_LoginAndAccessProtectedRoute(t *testing.T) {

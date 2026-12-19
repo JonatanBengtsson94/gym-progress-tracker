@@ -1,0 +1,11 @@
+{
+  "friends": [
+    {"user_id": 2, "user_name": "bob", "first_name": "Bob", "last_name": "Brown"}
+  ],
+  "incoming_requests": [
+    {"user_id": 3, "user_name": "carol", "first_name": "Carol", "last_name": "Clark"}
+  ],
+  "sent_requests": [
+    {"user_id": 4, "user_name": "dave", "first_name": "Dave", "last_name": "Davis"}
+  ]
+}

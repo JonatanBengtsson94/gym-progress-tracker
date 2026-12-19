@@ -1,0 +1,258 @@
+package com.jonatanbengtsson.gymprogresstracker.ui.user
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+
+private const val DAYS_IN_WEEK = 7
+
+/** How a day is marked in the calendar. */
+internal enum class DayStatus(@StringRes val label: Int?) {
+    Workout(R.string.calendar_workout),
+    NoWorkout(R.string.calendar_no_workout),
+
+    /** Nothing to say about the day: it isn't over yet, or it's before the user's first workout. */
+    Unmarked(null)
+}
+
+internal fun dayStatus(day: LocalDate, workoutDays: Set<LocalDate>, today: LocalDate): DayStatus {
+    val firstWorkoutDay = workoutDays.minOrNull()
+    return when {
+        day in workoutDays -> DayStatus.Workout
+        firstWorkoutDay != null && day > firstWorkoutDay && day < today -> DayStatus.NoWorkout
+        else -> DayStatus.Unmarked
+    }
+}
+
+/** The weeks of [month], each starting on [firstDayOfWeek], with null for the days outside the month. */
+internal fun weeksOf(month: YearMonth, firstDayOfWeek: DayOfWeek): List<List<LocalDate?>> {
+    val daysBefore = Math.floorMod(month.atDay(1).dayOfWeek.value - firstDayOfWeek.value, DAYS_IN_WEEK)
+    val days = List(daysBefore) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+    return days.chunked(DAYS_IN_WEEK) { week -> week + List(DAYS_IN_WEEK - week.size) { null } }
+}
+
+/**
+ * One month at a time, starting at the current one, with the days in [workoutDays] marked apart from the
+ * days without a workout. Goes back as far as the month of the first workout. [onSelectDay] is called with
+ * the tapped day if it has a workout, and with null when [selectedDay] is tapped again or the month changes.
+ */
+@Composable
+fun WorkoutCalendar(
+    workoutDays: Set<LocalDate>,
+    today: LocalDate,
+    selectedDay: LocalDate?,
+    onSelectDay: (LocalDate?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val firstDayOfWeek = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val dateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
+
+    val currentMonth = YearMonth.from(today)
+    val firstMonth = workoutDays.minOrNull()?.let { YearMonth.from(it) } ?: currentMonth
+    var monthsBack by rememberSaveable { mutableLongStateOf(0L) }
+    val month = currentMonth.minusMonths(monthsBack)
+
+    fun showMonth(newMonthsBack: Long) {
+        monthsBack = newMonthsBack
+        onSelectDay(null)
+    }
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = remember(month, locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(month) },
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { showMonth(monthsBack + 1) }, enabled = month > firstMonth) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = stringResource(R.string.calendar_previous_month)
+                )
+            }
+            IconButton(onClick = { showMonth(monthsBack - 1) }, enabled = month < currentMonth) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(R.string.calendar_next_month)
+                )
+            }
+        }
+        // Hidden from screen readers, as each day's description names its weekday.
+        Row(modifier = Modifier.clearAndSetSemantics {}) {
+            repeat(DAYS_IN_WEEK) { index ->
+                Text(
+                    text = firstDayOfWeek.plus(index.toLong()).getDisplayName(TextStyle.NARROW_STANDALONE, locale),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        weeksOf(month, firstDayOfWeek).forEach { week ->
+            Row {
+                week.forEach { day ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (day != null) {
+                            Day(
+                                day = day,
+                                status = dayStatus(day, workoutDays, today),
+                                isToday = day == today,
+                                isSelected = day == selectedDay,
+                                onClick = { onSelectDay(if (day == selectedDay) null else day) },
+                                dateFormatter = dateFormatter
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(top = 4.dp)
+        ) {
+            LegendItem(DayStatus.Workout)
+            LegendItem(DayStatus.NoWorkout)
+        }
+    }
+}
+
+@Composable
+private fun Day(
+    day: LocalDate,
+    status: DayStatus,
+    isToday: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    dateFormatter: DateTimeFormatter
+) {
+    val description = listOfNotNull(
+        dateFormatter.format(day),
+        if (isToday) stringResource(R.string.calendar_today) else null,
+        status.label?.let { stringResource(it) }
+    ).joinToString()
+    val borderColor = when {
+        isSelected -> MaterialTheme.colorScheme.onSurface
+        isToday -> MaterialTheme.colorScheme.primary
+        else -> Color.Transparent
+    }
+    StatusCircle(
+        status = status,
+        size = 36.dp,
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(
+                if (status == DayStatus.Workout) {
+                    Modifier.selectable(selected = isSelected, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+            .border(2.dp, borderColor, CircleShape)
+            .clearAndSetSemantics { contentDescription = description }
+    ) {
+        Text(
+            text = day.dayOfMonth.toString(),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isToday || status == DayStatus.Workout) FontWeight.Bold else null,
+            color = when (status) {
+                DayStatus.Workout -> MaterialTheme.colorScheme.onPrimary
+                DayStatus.NoWorkout -> MaterialTheme.colorScheme.onSurfaceVariant
+                DayStatus.Unmarked -> MaterialTheme.colorScheme.onSurface
+            }
+        )
+    }
+}
+
+@Composable
+private fun LegendItem(status: DayStatus) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        StatusCircle(status = status, size = 12.dp)
+        status.label?.let {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusCircle(
+    status: DayStatus,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit = {}
+) {
+    val color = when (status) {
+        DayStatus.Workout -> MaterialTheme.colorScheme.primary
+        DayStatus.NoWorkout -> MaterialTheme.colorScheme.surfaceContainerHighest
+        DayStatus.Unmarked -> Color.Transparent
+    }
+    Box(
+        modifier = modifier.size(size).background(color, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun WorkoutCalendarPreview() {
+    GymProgressTrackerTheme {
+        WorkoutCalendar(
+            workoutDays = setOf(2, 4, 7, 9, 14).map { LocalDate.of(2026, 10, it) }.toSet(),
+            today = LocalDate.of(2026, 10, 16),
+            selectedDay = LocalDate.of(2026, 10, 9),
+            onSelectDay = {}
+        )
+    }
+}

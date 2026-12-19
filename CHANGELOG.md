@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Calendar on the user screen that shows which days you worked out. Tap a day to see its workouts.
+
 ## 0.2.0 - 2026-12-15
 
 ### Added

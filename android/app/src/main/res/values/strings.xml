@@ -66,7 +66,7 @@
     <string name="history_title">History</string>
     <string name="history_empty">No completed workouts yet. Workouts from your account show up here once you\'ve synced.</string>
     <string name="history_date_and_duration">%1$s · %2$s</string>
-    <string name="workout_details_back">Back to history</string>
+    <string name="workout_details_back">Back</string>
     <string name="workout_details_time">%1$s – %2$s · %3$s</string>
     <string name="workout_details_no_exercises">No exercises to show for this workout.</string>
     <string name="exercise_history_back">Back to workout</string>
@@ -83,6 +83,11 @@
     <string name="user_log_in_to_sync">Log in to sync</string>
     <string name="user_sync_error_network">Could not sync. Check your connection and try again.</string>
     <string name="user_sync_error_server">Something went wrong while syncing.</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_workout">Workout</string>
+    <string name="calendar_no_workout">No workout</string>
     <string name="navigation_workout">Workout</string>
     <string name="navigation_history">History</string>
     <string name="navigation_user">User</string>

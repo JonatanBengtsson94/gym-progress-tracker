@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -13,18 +15,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import java.time.LocalDate
+import kotlin.uuid.Uuid
 
 @Composable
 fun UserScreen(
     onLogIn: () -> Unit,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory)
 ) {
@@ -35,9 +49,18 @@ fun UserScreen(
         }
     }
 
+    // Read again on resume, as the date may have changed while the app was in the background.
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now()
+        onPauseOrDispose {}
+    }
+
     UserContent(
         uiState = viewModel.uiState,
+        today = today,
         onSync = viewModel::sync,
+        onWorkoutClick = onWorkoutClick,
         modifier = modifier
     )
 }
@@ -45,12 +68,15 @@ fun UserScreen(
 @Composable
 fun UserContent(
     uiState: UserUiState,
+    today: LocalDate,
     onSync: () -> Unit,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -68,6 +94,31 @@ fun UserContent(
         }
         HorizontalDivider()
         SyncSection(uiState = uiState, onSync = onSync)
+        HorizontalDivider()
+        WorkoutsByDay(workoutsByDay = uiState.workoutsByDay, today = today, onWorkoutClick = onWorkoutClick)
+    }
+}
+
+/** The calendar above the workouts of the day selected in it. */
+@Composable
+private fun WorkoutsByDay(
+    workoutsByDay: Map<LocalDate, List<CompletedWorkout>>,
+    today: LocalDate,
+    onWorkoutClick: (workoutId: Uuid) -> Unit
+) {
+    var selectedDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+
+    WorkoutCalendar(
+        workoutDays = workoutsByDay.keys,
+        today = today,
+        selectedDay = selectedDay,
+        onSelectDay = { selectedDay = it }
+    )
+    workoutsByDay[selectedDay].orEmpty().forEach { workout ->
+        key(workout.id) {
+            HorizontalDivider()
+            WorkoutRow(workout, onClick = { onWorkoutClick(workout.id) })
+        }
     }
 }
 
@@ -110,7 +161,17 @@ private fun StatusText(text: String) {
 @Composable
 fun UserContentPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(username = "alice", isLoggedIn = true, pendingWorkouts = 2), onSync = {})
+        UserContent(
+            uiState = UserUiState(
+                username = "alice",
+                isLoggedIn = true,
+                pendingWorkouts = 2,
+                workoutsByDay = mapOf(LocalDate.of(2026, 10, 5) to emptyList(), LocalDate.of(2026, 10, 9) to emptyList())
+            ),
+            today = LocalDate.of(2026, 10, 16),
+            onSync = {},
+            onWorkoutClick = {}
+        )
     }
 }
 
@@ -118,7 +179,7 @@ fun UserContentPreview() {
 @Composable
 fun UserContentNotLoggedInPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(pendingWorkouts = 1), onSync = {})
+        UserContent(uiState = UserUiState(pendingWorkouts = 1), today = LocalDate.of(2026, 10, 16), onSync = {}, onWorkoutClick = {})
     }
 }
 
@@ -126,6 +187,6 @@ fun UserContentNotLoggedInPreview() {
 @Composable
 fun UserContentLoggedOutPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(username = "alice", pendingWorkouts = 1), onSync = {})
+        UserContent(uiState = UserUiState(username = "alice", pendingWorkouts = 1), today = LocalDate.of(2026, 10, 16), onSync = {}, onWorkoutClick = {})
     }
 }

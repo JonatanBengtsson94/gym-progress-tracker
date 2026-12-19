@@ -6,19 +6,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
 class UserContentTest {
@@ -27,11 +37,12 @@ class UserContentTest {
     val composeRule = createComposeRule()
 
     private var syncClicks = 0
+    private val openedWorkouts = mutableListOf<Uuid>()
 
     private fun setContent(uiState: UserUiState) {
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserContent(uiState = uiState, onSync = { syncClicks++ })
+                UserContent(uiState = uiState, today = LocalDate.of(2026, 10, 16), onSync = { syncClicks++ }, onWorkoutClick = { openedWorkouts += it })
             }
         }
     }
@@ -134,7 +145,7 @@ class UserContentTest {
 
         composeRule.onNodeWithText(str(R.string.user_sync)).assertDoesNotExist()
         composeRule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
-        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertIsNotEnabled()
+        composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).onFirst().assertIsNotEnabled()
     }
 
     @Test
@@ -142,5 +153,74 @@ class UserContentTest {
         setContent(UserUiState(username = "alice", pendingWorkouts = 1, syncErrorMessage = R.string.user_sync_error_network))
 
         composeRule.onNodeWithText(str(R.string.user_sync_error_network)).assertIsDisplayed()
+    }
+
+    private fun describe(day: LocalDate, @StringRes vararg labels: Int) =
+        (listOf(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(day)) + labels.map { str(it) }).joinToString()
+
+    @Test
+    fun theCalendarTellsDaysWithAWorkoutFromDaysWithout() {
+        setContent(UserUiState(username = "alice", workoutsByDay = mapOf(LocalDate.of(2026, 10, 5) to emptyList())))
+
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 4))).assertExists()
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 5), R.string.calendar_workout)).assertExists()
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 6), R.string.calendar_no_workout)).assertExists()
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 16), R.string.calendar_today)).assertExists()
+    }
+
+    @Test
+    fun theCalendarGoesBackToTheMonthOfTheFirstWorkout() {
+        setContent(UserUiState(username = "alice", workoutsByDay = mapOf(LocalDate.of(2026, 9, 30) to emptyList())))
+        val previous = composeRule.onNodeWithContentDescription(str(R.string.calendar_previous_month))
+        val next = composeRule.onNodeWithContentDescription(str(R.string.calendar_next_month))
+        next.assertIsNotEnabled()
+
+        previous.performClick()
+
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 9, 30), R.string.calendar_workout)).assertExists()
+        previous.assertIsNotEnabled()
+        next.assertIsEnabled()
+    }
+
+    private fun workout(name: String) = CompletedWorkout(
+        id = Uuid.random(),
+        templateId = Uuid.random(),
+        name = name,
+        startedAt = Instant.parse("2026-10-05T11:00:00Z"),
+        completedAt = Instant.parse("2026-10-05T12:00:00Z"),
+        exercises = emptyList()
+    )
+
+    @Test
+    fun tappingADayShowsItsWorkoutsUntilItsTappedAgain() {
+        val day = LocalDate.of(2026, 10, 5)
+        val workoutsByDay = mapOf(
+            LocalDate.of(2026, 10, 7) to listOf(workout("Leg Day")),
+            day to listOf(workout("Push Day"), workout("Pull Day"))
+        )
+        setContent(UserUiState(username = "alice", workoutsByDay = workoutsByDay))
+        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(describe(day, R.string.calendar_workout)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Push Day").assertExists()
+        composeRule.onNodeWithText("Pull Day").assertExists()
+        composeRule.onNodeWithText("Leg Day").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(describe(day, R.string.calendar_workout)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingAWorkoutOfTheDayOpensIt() {
+        val day = LocalDate.of(2026, 10, 5)
+        val pushDay = workout("Push Day")
+        setContent(UserUiState(username = "alice", workoutsByDay = mapOf(day to listOf(pushDay))))
+        composeRule.onNodeWithContentDescription(describe(day, R.string.calendar_workout)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Push Day").performScrollTo().performClick()
+
+        assertEquals(listOf(pushDay.id), openedWorkouts)
     }
 }

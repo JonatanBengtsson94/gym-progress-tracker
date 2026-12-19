@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.appContainer
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.data.SyncRepository
@@ -17,6 +18,8 @@ import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.owner
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class UserUiState(
     /** Who the device belongs to, or null if nobody has logged in on it yet. */
@@ -24,6 +27,8 @@ data class UserUiState(
     val isLoggedIn: Boolean = false,
     /** How many saved workouts haven't been synced to the server yet. */
     val pendingWorkouts: Int = 0,
+    /** The completed workouts by the day they were completed on in the device's time zone, newest first. */
+    val workoutsByDay: Map<LocalDate, List<CompletedWorkout>> = emptyMap(),
     /** True while the saved workouts are being synced. */
     val isSyncing: Boolean = false,
     /** Why syncing failed last time. */
@@ -54,6 +59,12 @@ class UserViewModel(
         }
         viewModelScope.launch {
             workoutsRepository.pendingCount.collect { count -> uiState = uiState.copy(pendingWorkouts = count) }
+        }
+        viewModelScope.launch {
+            workoutsRepository.completedWorkouts.collect { workouts ->
+                val zone = ZoneId.systemDefault()
+                uiState = uiState.copy(workoutsByDay = workouts.groupBy { it.completedAt.atZone(zone).toLocalDate() })
+            }
         }
     }
 

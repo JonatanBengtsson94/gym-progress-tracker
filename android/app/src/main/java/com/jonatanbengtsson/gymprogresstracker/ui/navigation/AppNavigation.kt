@@ -41,7 +41,7 @@ sealed interface Screen : NavKey {
     @Serializable
     data object History : Screen
 
-    /** The completed workout [workoutId], opened from [History]. */
+    /** The completed workout [workoutId], opened from [History] and [User]. */
     @Serializable
     data class WorkoutDetails(val workoutId: Uuid) : Screen
 
@@ -130,7 +130,10 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     ExerciseHistoryScreen(exerciseId = screen.exerciseId, onBack = { backStack.remove(screen) })
                 }
                 entry<Screen.User> {
-                    UserScreen(onLogIn = { backStack.navigateTo(Screen.Login) })
+                    UserScreen(
+                        onLogIn = { backStack.navigateTo(Screen.Login) },
+                        onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) }
+                    )
                 }
                 entry<Screen.Login> {
                     LoginScreen(onLoggedIn = { backStack.remove(Screen.Login) })

@@ -1,6 +1,7 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.user
 
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FakeSessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.FakeSyncRepository
 import com.jonatanbengtsson.gymprogresstracker.data.FakeWorkoutsRepository
@@ -14,6 +15,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlin.uuid.Uuid
 
 class UserViewModelTest {
 
@@ -63,6 +68,24 @@ class UserViewModelTest {
         workoutsRepository.pendingCount.value = 2
 
         assertEquals(2, viewModel.uiState.pendingWorkouts)
+    }
+
+    @Test
+    fun `groups workouts by the day they were completed on in the device's time zone`() {
+        val earlyMorning = workoutCompletedAt(LocalDateTime.of(2026, 10, 9, 0, 10))
+        val lateEvening = workoutCompletedAt(LocalDateTime.of(2026, 10, 5, 23, 50))
+        val sameAfternoon = workoutCompletedAt(LocalDateTime.of(2026, 10, 5, 16, 0))
+        viewModel
+
+        workoutsRepository.completedWorkouts.value = listOf(earlyMorning, lateEvening, sameAfternoon)
+
+        assertEquals(
+            mapOf(
+                LocalDate.of(2026, 10, 9) to listOf(earlyMorning),
+                LocalDate.of(2026, 10, 5) to listOf(lateEvening, sameAfternoon)
+            ),
+            viewModel.uiState.workoutsByDay
+        )
     }
 
     @Test
@@ -193,6 +216,11 @@ class UserViewModelTest {
         sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
 
         assertEquals(0, syncRepository.syncs)
+    }
+
+    private fun workoutCompletedAt(localTime: LocalDateTime): CompletedWorkout {
+        val completedAt = localTime.atZone(ZoneId.systemDefault()).toInstant()
+        return CompletedWorkout(Uuid.random(), Uuid.random(), "Push Day", completedAt.minusSeconds(3600), completedAt, emptyList())
     }
 
     private fun assertSyncErrorFor(result: SyncResult, expectedMessage: Int) {

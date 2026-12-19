@@ -1,10 +1,8 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.user
 
 import androidx.annotation.StringRes
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,7 +71,7 @@ class UserScreenTest {
         val viewModel = composeRule.runOnUiThread { UserViewModel(sessionRepository, FakeWorkoutsRepository(), syncRepository) }
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserScreen(onLogIn = { logInCalls++ }, viewModel = viewModel)
+                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, viewModel = viewModel)
             }
         }
     }
@@ -81,7 +79,7 @@ class UserScreenTest {
     private fun str(@StringRes id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     private fun sync() {
-        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        composeRule.onNode(hasText(str(R.string.user_sync)) or hasText(str(R.string.user_log_in_to_sync))).performClick()
         composeRule.waitForIdle()
     }
 

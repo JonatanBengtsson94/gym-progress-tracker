@@ -70,6 +70,9 @@
     <string name="workout_details_time">%1$s – %2$s · %3$s</string>
     <string name="workout_details_no_exercises">No exercises to show for this workout.</string>
     <string name="exercise_history_back">Back to workout</string>
+    <string name="exercise_history_tab_history">History</string>
+    <string name="exercise_history_tab_records">Records</string>
+    <string name="exercise_history_record_date">Date</string>
     <string name="exercise_history_empty">No completed sets yet. They show up here once you\'ve saved a workout with this exercise.</string>
     <string name="user_logged_in_as">Logged in as</string>
     <string name="user_logged_out">Logged out</string>

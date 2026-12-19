@@ -59,6 +59,38 @@ class ExerciseHistoryViewModelTest {
     }
 
     @Test
+    fun `the record for a number of reps is the heaviest set with at least that many, from any workout`() {
+        fun benchPressSets(vararg sets: WorkoutSet) = WorkoutExercise(benchPress, "Bench Press", sets.toList())
+        workoutsRepository.completedWorkouts.value = listOf(
+            workout(21, "Push Day", "2026-10-06T18:00:00Z", dips, benchPressSets(WorkoutSet(5, 100_000), WorkoutSet(4, 90_000))),
+            workout(20, "Push Day", "2026-10-04T18:00:00Z", benchPressSets(WorkoutSet(3, 120_000), WorkoutSet(6, 80_000)))
+        )
+
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+
+        assertEquals(
+            listOf(1 to 120_000, 2 to 120_000, 3 to 120_000, 4 to 100_000, 5 to 100_000, 6 to 80_000),
+            viewModel.uiState.records.map { it.reps to it.set.weightGrams }
+        )
+    }
+
+    @Test
+    fun `a record is dated when its weight was first lifted for that many reps`() {
+        fun benchPressSets(vararg sets: WorkoutSet) = WorkoutExercise(benchPress, "Bench Press", sets.toList())
+        val repeated = workout(22, "Push Day", "2026-10-06T18:00:00Z", benchPressSets(WorkoutSet(3, 100_000)))
+        val first = workout(21, "Push Day", "2026-10-04T18:00:00Z", benchPressSets(WorkoutSet(2, 100_000)))
+        val lighter = workout(20, "Push Day", "2026-10-02T18:00:00Z", benchPressSets(WorkoutSet(3, 90_000)))
+        workoutsRepository.completedWorkouts.value = listOf(repeated, first, lighter)
+
+        val viewModel = ExerciseHistoryViewModel(benchPress, workoutsRepository, exercisesRepository)
+
+        assertEquals(
+            listOf(first.completedAt, first.completedAt, repeated.completedAt),
+            viewModel.uiState.records.map { it.achievedAt }
+        )
+    }
+
+    @Test
     fun `an exercise that has never been completed has its name but no sets`() {
         exercisesRepository.exercises.value = listOf(Exercise(dips.exerciseId, "Dips"), Exercise(benchPress, "Bench Press"))
         workoutsRepository.completedWorkouts.value = listOf(withoutBenchPress)

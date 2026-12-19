@@ -36,6 +36,6 @@ internal fun SetTable(sets: List<WorkoutSet>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SetValue(text: String, modifier: Modifier) {
+internal fun SetValue(text: String, modifier: Modifier) {
     Text(text = text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = modifier)
 }

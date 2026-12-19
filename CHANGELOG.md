@@ -5,6 +5,7 @@
 ### Added
 - Calendar on the user screen that shows which days you worked out. Tap a day to see its workouts.
 - Adding an exercise to a workout fills in the sets, reps and weight from the last time you did it.
+- Records tab in the exercise history that shows the heaviest weight you've lifted for each number of reps, and when.
 
 ## 0.2.0 - 2026-12-15
 

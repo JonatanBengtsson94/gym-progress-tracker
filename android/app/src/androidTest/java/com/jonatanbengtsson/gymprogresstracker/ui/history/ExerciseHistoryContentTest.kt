@@ -1,8 +1,10 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.history
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,6 +75,24 @@ class ExerciseHistoryContentTest {
         composeRule.onNodeWithText("8").assertIsDisplayed()
         composeRule.onNodeWithText("10").assertIsDisplayed()
         composeRule.onNodeWithText(emptyText).assertDoesNotExist()
+    }
+
+    @Test
+    fun theRecordsTabShowsTheHeaviestWeightForEachNumberOfRepsAndItsDate() {
+        setContent(listOf(pushDay, chestDay))
+
+        composeRule.onNodeWithText(context.getString(R.string.exercise_history_tab_records)).performClick()
+
+        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+        composeRule.onAllNodesWithText("62.5").assertCountEquals(8)
+        composeRule.onAllNodesWithText("60").assertCountEquals(2)
+        val dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
+        composeRule.onAllNodesWithText(dateFormatter.format(pushDay.completedAt)).assertCountEquals(8)
+        composeRule.onAllNodesWithText(dateFormatter.format(chestDay.completedAt)).assertCountEquals(2)
+
+        composeRule.onNodeWithText(context.getString(R.string.exercise_history_tab_history)).performClick()
+
+        composeRule.onNodeWithText("Push Day").assertIsDisplayed()
     }
 
     @Test

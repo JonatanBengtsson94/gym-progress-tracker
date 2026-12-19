@@ -2,6 +2,7 @@ package com.jonatanbengtsson.gymprogresstracker.ui.workout
 
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.FakeActiveWorkoutRepository
 import com.jonatanbengtsson.gymprogresstracker.data.FakeExercisesRepository
@@ -58,6 +59,9 @@ class WorkoutViewModelTest {
     private fun givenSquatSets(vararg sets: SetEntry) {
         activeWorkoutRepository.workout.value = ActiveWorkout(exercises = listOf(WorkoutExerciseEntry(squat, sets.toList())))
     }
+
+    private fun completedWorkout(n: Int, completedAt: Instant, vararg exercises: WorkoutExercise) =
+        CompletedWorkout(testId(n), testId(10), "Leg day", completedAt.minusSeconds(3600), completedAt, exercises.toList())
 
     @Test
     fun `fetches the global exercises if none are stored yet`() {
@@ -194,7 +198,32 @@ class WorkoutViewModelTest {
     }
 
     @Test
-    fun `an added exercise starts with one empty set`() {
+    fun `an added exercise is prefilled with its sets from the last workout that had it, uncompleted`() {
+        workoutsRepository.completedWorkouts.value = listOf(
+            completedWorkout(22, startedAt.minusSeconds(100), WorkoutExercise(benchPress.id, benchPress.name, listOf(WorkoutSet(8, 60_000)))),
+            completedWorkout(
+                21,
+                startedAt.minusSeconds(200),
+                WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(5, 102_500), WorkoutSet(12, 0)))
+            ),
+            completedWorkout(20, startedAt.minusSeconds(300), WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(3, 90_000))))
+        )
+
+        viewModel.addExercise(squat)
+
+        val sets = setsOf(squat)
+        assertEquals(listOf(5 to 102_500, 12 to 0), sets.map { it.reps.toInt() to it.weightGrams })
+        assertEquals("", sets[1].weightKg)
+        assertEquals(listOf(0, 1), sets.map { it.id })
+        assertTrue(sets.none { it.completed })
+    }
+
+    @Test
+    fun `an exercise that has never been completed starts with one empty set`() {
+        workoutsRepository.completedWorkouts.value = listOf(
+            completedWorkout(20, startedAt.minusSeconds(100), WorkoutExercise(benchPress.id, benchPress.name, listOf(WorkoutSet(8, 60_000))))
+        )
+
         viewModel.addExercise(squat)
 
         assertEquals(listOf(SetEntry()), setsOf(squat))

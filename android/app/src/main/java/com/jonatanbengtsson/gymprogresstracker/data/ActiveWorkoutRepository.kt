@@ -32,6 +32,11 @@ data class SetEntry(
     val weightGrams: Int get() = weightKg.replace(',', '.').toBigDecimalOrNull()?.movePointRight(3)?.toInt() ?: 0
 }
 
+/** The sets as they would have been typed, uncompleted and with no weight left empty. */
+fun List<WorkoutSet>.toUncompletedEntries(): List<SetEntry> = mapIndexed { index, set ->
+    SetEntry(weightKg = if (set.weightGrams == 0) "" else set.weightKg, reps = set.reps.toString(), id = index)
+}
+
 data class WorkoutExerciseEntry(val exercise: Exercise, val sets: List<SetEntry> = listOf(SetEntry())) {
     val allSetsCompleted: Boolean get() = sets.isNotEmpty() && sets.all { it.completed }
 

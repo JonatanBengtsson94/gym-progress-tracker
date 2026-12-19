@@ -12,6 +12,7 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkoutRepository
+import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.FinishedWorkout
@@ -21,6 +22,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.fitsTemplateName
+import com.jonatanbengtsson.gymprogresstracker.data.toUncompletedEntries
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -63,6 +65,9 @@ class WorkoutViewModel(
     var uiState by mutableStateOf(WorkoutUiState(isLoadingWorkout = true))
         private set
 
+    /** Newest first, empty until they have been read from disk. */
+    private var completedWorkouts: List<CompletedWorkout> = emptyList()
+
     init {
         // viewModelScope runs on Dispatchers.Main.immediate, so an edit reaches uiState before the next
         // keystroke arrives; the set text fields would drop input otherwise.
@@ -79,6 +84,9 @@ class WorkoutViewModel(
         viewModelScope.launch {
             exercisesRepository.exercises.collect { exercises -> uiState = uiState.copy(exercises = exercises) }
         }
+        viewModelScope.launch {
+            workoutsRepository.completedWorkouts.collect { completedWorkouts = it }
+        }
         viewModelScope.launch { exercisesRepository.fetchGlobalIfNoneStored() }
     }
 
@@ -88,9 +96,18 @@ class WorkoutViewModel(
         activeWorkoutRepository.update { it.copy(name = name) }
     }
 
-    /** Adds [exercise] to the end of the workout with one empty set, unless it's already in it. */
-    fun addExercise(exercise: Exercise) = updateExercises { exercises ->
-        if (exercises.any { it.exercise.id == exercise.id }) exercises else exercises + WorkoutExerciseEntry(exercise)
+    /**
+     * Adds [exercise] to the end of the workout, unless it's already in it. Its sets are those of the
+     * latest completed workout with the exercise, uncompleted, or one empty set if there is none.
+     */
+    fun addExercise(exercise: Exercise) {
+        val lastSets = completedWorkouts.firstNotNullOfOrNull { workout ->
+            workout.exercises.find { it.exerciseId == exercise.id }?.sets
+        }
+        val entry = WorkoutExerciseEntry(exercise, lastSets?.toUncompletedEntries() ?: listOf(SetEntry()))
+        updateExercises { exercises ->
+            if (exercises.any { it.exercise.id == exercise.id }) exercises else exercises + entry
+        }
     }
 
     fun removeExercise(exerciseId: Uuid) = updateExercises { exercises ->

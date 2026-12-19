@@ -11,11 +11,10 @@ import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkoutRepository
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
-import com.jonatanbengtsson.gymprogresstracker.data.SetEntry
 import com.jonatanbengtsson.gymprogresstracker.data.TemplatesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
-import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutTemplate
+import com.jonatanbengtsson.gymprogresstracker.data.toUncompletedEntries
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
@@ -72,7 +71,7 @@ class StartWorkoutViewModel(
             exercises = template.latestWorkout?.exercises.orEmpty().map { exercise ->
                 WorkoutExerciseEntry(
                     exercise = Exercise(exercise.exerciseId, exercise.name),
-                    sets = exercise.sets.mapIndexed { index, set -> set.toEntry(id = index) }
+                    sets = exercise.sets.toUncompletedEntries()
                 )
             }
         )
@@ -93,13 +92,6 @@ class StartWorkoutViewModel(
 
     /** Throws away the workout in progress. */
     fun discardWorkout() = activeWorkoutRepository.update { ActiveWorkout() }
-
-    /** The set as it would have been typed, with no weight left empty. */
-    private fun WorkoutSet.toEntry(id: Int) = SetEntry(
-        weightKg = if (weightGrams == 0) "" else weightKg,
-        reps = reps.toString(),
-        id = id
-    )
 
     companion object {
         val Factory = viewModelFactory {

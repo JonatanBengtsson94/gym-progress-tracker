@@ -4,6 +4,7 @@
 
 ### Added
 - Calendar on the user screen that shows which days you worked out. Tap a day to see its workouts.
+- Adding an exercise to a workout fills in the sets, reps and weight from the last time you did it.
 
 ## 0.2.0 - 2026-12-15
 

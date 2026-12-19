@@ -206,3 +206,32 @@ func TestFriendRepository_GetFriends_SortedByName(t *testing.T) {
 
 	assertFriends(t, repo, bob, friend.Friends{Friends: []user.User{alice, carol, dave}})
 }
+
+func TestFriendRepository_AreFriends(t *testing.T) {
+	repo := newRepo(t)
+	assertAreFriends := func(want bool) {
+		t.Helper()
+		for _, pair := range [][2]user.User{{alice, bob}, {bob, alice}} {
+			got, err := repo.AreFriends(t.Context(), pair[0].UserId, pair[1].UserId)
+			if err != nil {
+				t.Fatalf("AreFriends returned error: %v", err)
+			}
+			if got != want {
+				t.Errorf("AreFriends(%s, %s) = %v, want %v", pair[0].UserName, pair[1].UserName, got, want)
+			}
+		}
+	}
+
+	// Each having a friend doesn't make them friends with each other.
+	for _, other := range []user.User{alice, bob} {
+		mustSend(t, repo, other, carol)
+		mustAccept(t, repo, carol, other)
+	}
+	assertAreFriends(false)
+
+	mustSend(t, repo, alice, bob)
+	assertAreFriends(false)
+
+	mustAccept(t, repo, bob, alice)
+	assertAreFriends(true)
+}

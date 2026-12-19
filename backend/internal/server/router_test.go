@@ -69,8 +69,10 @@ func newTestRouter(t *testing.T) http.Handler {
 	exerciseService := exercise.NewExerciseService(exerciseRepo)
 	exerciseHandler := exercise.NewExerciseHandler(exerciseService)
 
+	friendRepo := friend.NewPostgresFriendRepository(testPool)
+
 	workoutRepo := workout.NewPostgresWorkoutRepository(testPool)
-	workoutService := workout.NewWorkoutService(workoutRepo)
+	workoutService := workout.NewWorkoutService(workoutRepo, friendRepo)
 	workoutHandler := workout.NewWorkoutHandler(workoutService)
 
 	templateRepo := template.NewPostgresTemplateRepository(testPool)
@@ -81,7 +83,6 @@ func newTestRouter(t *testing.T) http.Handler {
 	userService := user.NewUserService(userRepo)
 	userHandler := user.NewUserHandler(userService)
 
-	friendRepo := friend.NewPostgresFriendRepository(testPool)
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
 

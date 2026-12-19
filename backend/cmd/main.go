@@ -54,15 +54,16 @@ func main() {
 	templateService := template.NewTemplateService(templateRepo)
 	templateHandler := template.NewTemplateHandler(templateService)
 
+	friendRepo := friend.NewPostgresFriendRepository(pool)
+
 	workoutRepo := workout.NewPostgresWorkoutRepository(pool)
-	workoutService := workout.NewWorkoutService(workoutRepo)
+	workoutService := workout.NewWorkoutService(workoutRepo, friendRepo)
 	workoutHandler := workout.NewWorkoutHandler(workoutService)
 
 	userRepo := user.NewPostgresUserRepository(pool)
 	userService := user.NewUserService(userRepo)
 	userHandler := user.NewUserHandler(userService)
 
-	friendRepo := friend.NewPostgresFriendRepository(pool)
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
 

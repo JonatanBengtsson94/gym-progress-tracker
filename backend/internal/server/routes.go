@@ -26,6 +26,7 @@ func NewRouter(
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler.GetHealth)
 	mux.Handle("GET /users/me", authMiddleware.RequireAuth(http.HandlerFunc(userHandler.GetUserFromSession)))
+	mux.Handle("GET /users/{userId}/workouts", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.GetWorkoutsOfUser)))
 	mux.HandleFunc("GET /global-exercises", exerciseHandler.GetGlobalExercises)
 	mux.Handle("GET /exercises", authMiddleware.RequireAuth(http.HandlerFunc(exerciseHandler.GetExercises)))
 	mux.Handle("POST /exercises", authMiddleware.RequireAuth(http.HandlerFunc(exerciseHandler.CreateExercise)))

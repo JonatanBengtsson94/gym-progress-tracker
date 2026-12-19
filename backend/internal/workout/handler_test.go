@@ -25,6 +25,7 @@ import (
 type mockWorkoutService struct {
 	getWorkoutFunc    func(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error)
 	getWorkoutsFunc   func(ctx context.Context, userId uint32) ([]workout.Workout, error)
+	getOfUserFunc     func(ctx context.Context, userId uint32, ownerId uint32) ([]workout.Workout, error)
 	getByTemplateFunc func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error)
 	putWorkoutFunc    func(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error)
 }
@@ -35,6 +36,10 @@ func (m *mockWorkoutService) GetWorkout(ctx context.Context, userId uint32, work
 
 func (m *mockWorkoutService) GetWorkouts(ctx context.Context, userId uint32) ([]workout.Workout, error) {
 	return m.getWorkoutsFunc(ctx, userId)
+}
+
+func (m *mockWorkoutService) GetWorkoutsOfUser(ctx context.Context, userId uint32, ownerId uint32) ([]workout.Workout, error) {
+	return m.getOfUserFunc(ctx, userId, ownerId)
 }
 
 func (m *mockWorkoutService) GetWorkoutsByTemplate(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
@@ -1023,5 +1028,40 @@ func TestWorkoutHandler_GetWorkouts_WithoutTemplateIdIsUnfiltered(t *testing.T) 
 
 	if rec.Result().StatusCode != http.StatusOK {
 		t.Fatalf("Expected status 200, got %d", rec.Result().StatusCode)
+	}
+}
+
+func newGetWorkoutsOfUserRequest(ownerId string) *http.Request {
+	req := httptest.NewRequest(http.MethodGet, "/users/"+ownerId+"/workouts", nil)
+	req.SetPathValue("userId", ownerId)
+	return req.WithContext(identity.ContextWithUserId(req.Context(), 1))
+}
+
+func TestWorkoutHandler_GetWorkoutsOfUser_Errors(t *testing.T) {
+	tests := []struct {
+		name       string
+		ownerId    string
+		err        error
+		wantStatus int
+	}{
+		{"not friends", "2", workout.ErrNotFriends, http.StatusForbidden},
+		{"other error", "2", errors.New("db exploded"), http.StatusInternalServerError},
+		{"malformed user id", "abc", nil, http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &mockWorkoutService{
+				getOfUserFunc: func(ctx context.Context, userId uint32, ownerId uint32) ([]workout.Workout, error) {
+					return nil, tt.err
+				},
+			}
+
+			rec := httptest.NewRecorder()
+			workout.NewWorkoutHandler(service).GetWorkoutsOfUser(rec, newGetWorkoutsOfUserRequest(tt.ownerId))
+
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("expected status %d, got %d", tt.wantStatus, rec.Code)
+			}
+		})
 	}
 }

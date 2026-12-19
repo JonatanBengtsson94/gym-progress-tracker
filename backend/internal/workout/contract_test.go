@@ -59,6 +59,25 @@ func TestWorkoutContract_GetWorkouts(t *testing.T) {
 	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "get_workouts.response.json"))
 }
 
+// The app reads a friend's workouts the same way as the user's own.
+func TestWorkoutContract_GetWorkoutsOfUser(t *testing.T) {
+	var gotUserId, gotOwnerId uint32
+	service := &mockWorkoutService{
+		getOfUserFunc: func(ctx context.Context, userId uint32, ownerId uint32) ([]workout.Workout, error) {
+			gotUserId, gotOwnerId = userId, ownerId
+			return []workout.Workout{contractWorkout()}, nil
+		},
+	}
+
+	rec := httptest.NewRecorder()
+	workout.NewWorkoutHandler(service).GetWorkoutsOfUser(rec, newGetWorkoutsOfUserRequest("2"))
+
+	if gotUserId != 1 || gotOwnerId != 2 {
+		t.Errorf("expected user 1 to read user 2's workouts, got %d and %d", gotUserId, gotOwnerId)
+	}
+	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "get_workouts.response.json"))
+}
+
 func TestWorkoutContract_PutWorkout(t *testing.T) {
 	var got workout.Workout
 	service := &mockWorkoutService{

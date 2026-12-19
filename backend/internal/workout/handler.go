@@ -13,11 +13,13 @@ import (
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
 )
 
 type WorkoutService interface {
 	GetWorkout(context.Context, uint32, uuid.UUID) (Workout, error)
 	GetWorkouts(context.Context, uint32) ([]Workout, error)
+	GetWorkoutsOfUser(ctx context.Context, userId uint32, ownerId uint32) ([]Workout, error)
 	GetWorkoutsByTemplate(context.Context, uint32, uuid.UUID) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
 }
@@ -119,6 +121,34 @@ func (h *WorkoutHandler) GetWorkouts(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrTemplateNotFound):
 		http.Error(w, "Template not found", http.StatusNotFound)
+		return
+	case err != nil:
+		httpx.InternalError(w, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, toWorkoutsResponse(workouts))
+}
+
+// GetWorkoutsOfUser lists the workouts of the user with the user_id in the path the way GetWorkouts
+// does, if they are a friend or the user themselves. For anyone else it is 403 Forbidden, whether or
+// not they exist.
+func (h *WorkoutHandler) GetWorkoutsOfUser(w http.ResponseWriter, r *http.Request) {
+	userId, ok := identity.RequireUserId(w, r)
+	if !ok {
+		return
+	}
+
+	ownerId, err := user.ParseUserId(r.PathValue("userId"))
+	if err != nil {
+		http.Error(w, "Invalid user_id", http.StatusBadRequest)
+		return
+	}
+
+	workouts, err := h.service.GetWorkoutsOfUser(r.Context(), userId, ownerId)
+	switch {
+	case errors.Is(err, ErrNotFriends):
+		http.Error(w, "Not friends with this user", http.StatusForbidden)
 		return
 	case err != nil:
 		httpx.InternalError(w, err)

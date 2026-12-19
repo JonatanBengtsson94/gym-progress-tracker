@@ -100,3 +100,20 @@ func (r *PostgresFriendRepository) RemoveFriend(ctx context.Context, userId uint
 	}
 	return nil
 }
+
+// AreFriends reports whether the two users are friends. A pending request doesn't count.
+func (r *PostgresFriendRepository) AreFriends(ctx context.Context, userId uint32, otherId uint32) (bool, error) {
+	query := `
+		SELECT EXISTS (
+			SELECT 1
+			FROM friendships
+			WHERE ((requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1))
+				AND accepted_at IS NOT NULL
+		)
+	`
+	var friends bool
+	if err := r.db.QueryRow(ctx, query, userId, otherId).Scan(&friends); err != nil {
+		return false, fmt.Errorf("Get friendship failed: %w", err)
+	}
+	return friends, nil
+}

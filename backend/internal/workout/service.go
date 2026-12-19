@@ -16,12 +16,17 @@ type WorkoutRepository interface {
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
 }
 
-type WorkoutServiceImpl struct {
-	repo WorkoutRepository
+type FriendRepository interface {
+	AreFriends(ctx context.Context, userId uint32, otherId uint32) (bool, error)
 }
 
-func NewWorkoutService(repo WorkoutRepository) *WorkoutServiceImpl {
-	return &WorkoutServiceImpl{repo: repo}
+type WorkoutServiceImpl struct {
+	repo       WorkoutRepository
+	friendRepo FriendRepository
+}
+
+func NewWorkoutService(repo WorkoutRepository, friendRepo FriendRepository) *WorkoutServiceImpl {
+	return &WorkoutServiceImpl{repo: repo, friendRepo: friendRepo}
 }
 
 func (s *WorkoutServiceImpl) GetWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) (Workout, error) {
@@ -30,6 +35,21 @@ func (s *WorkoutServiceImpl) GetWorkout(ctx context.Context, userId uint32, work
 
 func (s *WorkoutServiceImpl) GetWorkouts(ctx context.Context, userId uint32) ([]Workout, error) {
 	return s.repo.GetWorkoutsByUserId(ctx, userId)
+}
+
+// GetWorkoutsOfUser lists ownerId's workouts for userId, who must be either the owner or a friend of
+// theirs. Otherwise it is ErrNotFriends, whether or not the owner exists.
+func (s *WorkoutServiceImpl) GetWorkoutsOfUser(ctx context.Context, userId uint32, ownerId uint32) ([]Workout, error) {
+	if ownerId != userId {
+		friends, err := s.friendRepo.AreFriends(ctx, userId, ownerId)
+		if err != nil {
+			return nil, err
+		}
+		if !friends {
+			return nil, ErrNotFriends
+		}
+	}
+	return s.repo.GetWorkoutsByUserId(ctx, ownerId)
 }
 
 func (s *WorkoutServiceImpl) GetWorkoutsByTemplate(ctx context.Context, userId uint32, templateId uuid.UUID) ([]Workout, error) {

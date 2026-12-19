@@ -60,7 +60,7 @@ func TestWorkoutService_GetWorkout(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	got, err := service.GetWorkout(ctx, wantUserId, wantWorkoutId)
 	if err != nil {
@@ -98,7 +98,7 @@ func TestWorkoutService_GetWorkout_RepoError(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	_, err := service.GetWorkout(ctx, 1, testutil.Id(42))
 	if !errors.Is(err, wantErr) {
@@ -123,7 +123,7 @@ func TestWorkoutService_PutWorkout(t *testing.T) {
 			},
 		}
 
-		service := workout.NewWorkoutService(repo)
+		service := workout.NewWorkoutService(repo, nil)
 
 		got, gotCreated, err := service.PutWorkout(ctx, wantUserId, toPut)
 		if err != nil {
@@ -154,7 +154,7 @@ func TestWorkoutService_PutWorkout_TrimsTemplateName(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	toPut := validWorkout()
 	toPut.WorkoutId = testutil.Id(42)
@@ -182,7 +182,7 @@ func TestWorkoutService_PutWorkout_IgnoresTemplateNameWithTemplateId(t *testing.
 	toPut.WorkoutId = testutil.Id(42)
 	toPut.Template.TemplateName = strings.Repeat("a", template.MaxTemplateNameLength+1)
 
-	if _, _, err := workout.NewWorkoutService(repo).PutWorkout(ctx, 1, toPut); err != nil {
+	if _, _, err := workout.NewWorkoutService(repo, nil).PutWorkout(ctx, 1, toPut); err != nil {
 		t.Fatalf("PutWorkout returned error: %v", err)
 	}
 }
@@ -214,7 +214,7 @@ func TestWorkoutService_PutWorkout_ValidationErrors(t *testing.T) {
 				},
 			}
 
-			service := workout.NewWorkoutService(repo)
+			service := workout.NewWorkoutService(repo, nil)
 
 			toPut := validWorkout()
 			toPut.WorkoutId = testutil.Id(42)
@@ -237,7 +237,7 @@ func TestWorkoutService_PutWorkout_RepositoryError(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	toPut := validWorkout()
 	toPut.WorkoutId = testutil.Id(42)
@@ -264,7 +264,7 @@ func TestWorkoutService_GetWorkouts(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	got, err := service.GetWorkouts(ctx, wantUserId)
 	if err != nil {
@@ -288,7 +288,7 @@ func TestWorkoutService_GetWorkouts_RepositoryError(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	_, err := service.GetWorkouts(ctx, 1)
 	if !errors.Is(err, wantErr) {
@@ -314,7 +314,7 @@ func TestWorkoutService_GetWorkoutsByTemplate(t *testing.T) {
 		},
 	}
 
-	service := workout.NewWorkoutService(repo)
+	service := workout.NewWorkoutService(repo, nil)
 
 	got, err := service.GetWorkoutsByTemplate(ctx, wantUserId, wantTemplateId)
 	if err != nil {
@@ -338,11 +338,63 @@ func TestWorkoutService_GetWorkoutsByTemplate_RepositoryErrors(t *testing.T) {
 				},
 			}
 
-			service := workout.NewWorkoutService(repo)
+			service := workout.NewWorkoutService(repo, nil)
 
 			_, err := service.GetWorkoutsByTemplate(t.Context(), 1, testutil.Id(3))
 			if !errors.Is(err, wantErr) {
 				t.Fatalf("Expected %v, got %v", wantErr, err)
+			}
+		})
+	}
+}
+
+type mockFriendRepository struct {
+	areFriendsFunc func(ctx context.Context, userId uint32, otherId uint32) (bool, error)
+}
+
+func (m *mockFriendRepository) AreFriends(ctx context.Context, userId uint32, otherId uint32) (bool, error) {
+	return m.areFriendsFunc(ctx, userId, otherId)
+}
+
+func TestWorkoutService_GetWorkoutsOfUser(t *testing.T) {
+	dbErr := errors.New("db exploded")
+	tests := []struct {
+		name       string
+		ownerId    uint32
+		areFriends bool
+		friendsErr error
+		wantErr    error
+	}{
+		{name: "friend", ownerId: 2, areFriends: true},
+		{name: "oneself", ownerId: 1, areFriends: false},
+		{name: "not a friend", ownerId: 2, areFriends: false, wantErr: workout.ErrNotFriends},
+		{name: "friendship unknown", ownerId: 2, friendsErr: dbErr, wantErr: dbErr},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockWorkoutRepository{
+				getWorkoutsFunc: func(ctx context.Context, userId uint32) ([]workout.Workout, error) {
+					if tt.wantErr != nil {
+						t.Fatal("the workouts should not be read")
+					}
+					if userId != tt.ownerId {
+						t.Errorf("expected the workouts of user %d, got those of %d", tt.ownerId, userId)
+					}
+					return []workout.Workout{{WorkoutId: testutil.Id(1)}}, nil
+				},
+			}
+			friendRepo := &mockFriendRepository{
+				areFriendsFunc: func(ctx context.Context, userId uint32, otherId uint32) (bool, error) {
+					return tt.areFriends, tt.friendsErr
+				},
+			}
+
+			got, err := workout.NewWorkoutService(repo, friendRepo).GetWorkoutsOfUser(t.Context(), 1, tt.ownerId)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
+			}
+			if tt.wantErr == nil && len(got) != 1 {
+				t.Errorf("expected the owner's workout, got %+v", got)
 			}
 		})
 	}

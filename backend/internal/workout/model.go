@@ -18,6 +18,7 @@ var ErrWeightGramsOutOfRange = errors.New("weight_grams is out of range")
 var ErrStartedAtRequired = errors.New("started_at is required")
 var ErrCompletedAtRequired = errors.New("completed_at is required")
 var ErrStartedAfterCompleted = errors.New("started_at must not be after completed_at")
+var ErrNotFriends = errors.New("users are not friends")
 var ErrWorkoutIdTaken = errors.New("workout id is already in use")
 
 // A Workout with Template.TemplateId unset is stored under a newly created

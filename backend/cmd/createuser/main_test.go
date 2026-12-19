@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,7 +22,6 @@ func TestMain(m *testing.M) {
 
 	pool, teardown, err := testutil.StartPostgres(
 		ctx,
-		filepath.Join("..", "..", "..", "database", "migrations", "*.sql"),
 		"",
 	)
 	if err != nil {

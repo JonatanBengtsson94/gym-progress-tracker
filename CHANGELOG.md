@@ -9,9 +9,13 @@
 - Friends on the user screen. Add someone by their username, and once they accept you can open each other's workouts, exercise history and records. Needs a connection.
 - API: `GET /friends`, `POST /friend-requests`, `PUT /friends/{userId}`, `DELETE /friends/{userId}` and `GET /users/{userId}/workouts`.
 
+### Changed
+- The backend runs database migrations itself when it starts, so they no longer have to be run by hand.
+
 ### Upgrading
-1. On an existing database, run `005_friendships.sql` from `database/migrations` by hand, once.
-2. Update the backend before the app. Friends don't load with the old backend.
+1. Make sure `003_insert_global_exercises.sql` and `004_insert_global_exercises.sql` have been run, as for 0.2.0. The backend doesn't start otherwise.
+2. The backend's database user must be allowed to create tables, and own the ones that exist.
+3. Update the backend before the app. Friends don't load with the old backend.
 
 ## 0.2.0 - 2026-12-15
 

@@ -47,7 +47,15 @@ Then log in and use the returned `session_id`:
     curl localhost:8080/workouts -H "Authorization: Bearer <session_id>"
 
 #### Database migrations
-Files in `database/migrations` run **only when the database is first created**. After changing or adding a migration, reset the database (this deletes all data):
+The backend runs the migrations in `backend/migrations` that the database hasn't had yet each time it starts, with [golang-migrate](https://github.com/golang-migrate/migrate), which keeps the version in the `schema_migrations` table. If one fails, the backend logs why and doesn't start.
+
+To change the schema, add a file with the next number, such as `006_add_something.up.sql`, and rebuild the backend. Don't change a migration that has been released, as databases that have had it won't run it again.
+
+A failed migration is rolled back, but leaves the database marked as dirty, and the backend won't start until that is cleared. Fix the migration, then set the version back to the one before it, here for a failed `006`:
+
+    UPDATE schema_migrations SET version = 5, dirty = false;
+
+To start over with an empty local database (this deletes all data), from `docker/`:
 
     docker compose down -v && docker compose up -d --build
 

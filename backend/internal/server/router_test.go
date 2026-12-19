@@ -37,7 +37,6 @@ func TestMain(m *testing.M) {
 
 	pool, teardown, err := testutil.StartPostgres(
 		ctx,
-		filepath.Join("..", "..", "..", "database", "migrations", "*.sql"),
 		filepath.Join("testdata", "seed.sql"),
 	)
 	if err != nil {

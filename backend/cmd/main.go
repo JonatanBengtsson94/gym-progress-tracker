@@ -42,6 +42,11 @@ func main() {
 	defer pool.Close()
 	slog.Info("Connected to database")
 
+	if err := database.Migrate(ctx, pool); err != nil {
+		slog.Error("Failed to migrate database", "error", err)
+		os.Exit(1)
+	}
+
 	exerciseRepo, err := exercise.NewPostgresExerciseRepository(ctx, pool)
 	if err != nil {
 		slog.Error("Failed to create exercise repository", "error", err)

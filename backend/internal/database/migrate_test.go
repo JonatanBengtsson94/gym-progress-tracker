@@ -67,8 +67,8 @@ func TestMigrate_EmptyDatabase(t *testing.T) {
 		}
 	}
 
-	if got := count(t, "exercises"); got != 62 {
-		t.Errorf("expected the 62 global exercises, got %d", got)
+	if got := count(t, "exercises"); got != 67 {
+		t.Errorf("expected the 67 global exercises, got %d", got)
 	}
 	count(t, "friendships")
 }
@@ -89,8 +89,8 @@ func TestMigrate_DatabaseMigratedByHand(t *testing.T) {
 	if got := count(t, "users"); got != 1 {
 		t.Errorf("expected the user to be kept, got %d users", got)
 	}
-	if got := count(t, "exercises"); got != 62 {
-		t.Errorf("expected the 62 global exercises, got %d", got)
+	if got := count(t, "exercises"); got != 67 {
+		t.Errorf("expected the 67 global exercises, got %d", got)
 	}
 	count(t, "friendships")
 }

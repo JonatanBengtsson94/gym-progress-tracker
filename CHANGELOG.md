@@ -6,6 +6,7 @@
 - Calendar on the user screen that shows which days you worked out. Tap a day to see its workouts.
 - Adding an exercise to a workout fills in the sets, reps and weight from the last time you did it.
 - Records tab in the exercise history that shows the heaviest weight you've lifted for each number of reps, and when.
+- 5 more global exercises.
 - Friends on the user screen. Add someone by their username, and once they accept you can open each other's workouts, exercise history and records. Needs a connection.
 - API: `GET /friends`, `POST /friend-requests`, `PUT /friends/{userId}`, `DELETE /friends/{userId}` and `GET /users/{userId}/workouts`.
 

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
@@ -17,11 +18,16 @@ import kotlin.uuid.Uuid
 
 data class WorkoutDetailsUiState(
     /** Null until it has been read from disk. Stays as last read if the workout is removed from the device. */
-    val workout: CompletedWorkout? = null
+    val workout: CompletedWorkout? = null,
+    val isDeleted: Boolean = false
 )
 
-/** Shows the workout [workoutId] of [completedWorkouts]. */
-class WorkoutDetailsViewModel(workoutId: Uuid, completedWorkouts: Flow<List<CompletedWorkout>>) : ViewModel() {
+/** Shows the workout [workoutId] of [completedWorkouts], and deletes it if it's the user's own. */
+class WorkoutDetailsViewModel(
+    private val workoutId: Uuid,
+    completedWorkouts: Flow<List<CompletedWorkout>>,
+    private val workoutsRepository: WorkoutsRepository
+) : ViewModel() {
 
     var uiState by mutableStateOf(WorkoutDetailsUiState())
         private set
@@ -34,10 +40,19 @@ class WorkoutDetailsViewModel(workoutId: Uuid, completedWorkouts: Flow<List<Comp
         }
     }
 
+    fun delete() {
+        viewModelScope.launch {
+            workoutsRepository.delete(workoutId)
+            uiState = uiState.copy(isDeleted = true)
+        }
+    }
+
     companion object {
         /** For a workout of the friend [friendId], or the user's own if it's null. */
         fun factory(workoutId: Uuid, friendId: Int?): ViewModelProvider.Factory = viewModelFactory {
-            initializer { WorkoutDetailsViewModel(workoutId, appContainer.completedWorkouts(friendId)) }
+            initializer {
+                WorkoutDetailsViewModel(workoutId, appContainer.completedWorkouts(friendId), appContainer.workoutsRepository)
+            }
         }
     }
 }

@@ -28,7 +28,7 @@ class WorkoutDetailsViewModelTest {
 
     @Test
     fun `shows the workout with the id as it changes`() {
-        val viewModel = WorkoutDetailsViewModel(pushDay.id, workoutsRepository.completedWorkouts)
+        val viewModel = WorkoutDetailsViewModel(pushDay.id, workoutsRepository.completedWorkouts, workoutsRepository)
         assertEquals(WorkoutDetailsUiState(workout = null), viewModel.uiState)
 
         workoutsRepository.completedWorkouts.value = listOf(legDay, pushDay)
@@ -42,10 +42,21 @@ class WorkoutDetailsViewModelTest {
     @Test
     fun `keeps showing a workout that is removed`() {
         workoutsRepository.completedWorkouts.value = listOf(legDay, pushDay)
-        val viewModel = WorkoutDetailsViewModel(pushDay.id, workoutsRepository.completedWorkouts)
+        val viewModel = WorkoutDetailsViewModel(pushDay.id, workoutsRepository.completedWorkouts, workoutsRepository)
 
         workoutsRepository.completedWorkouts.value = listOf(legDay)
 
         assertEquals(WorkoutDetailsUiState(workout = pushDay), viewModel.uiState)
+    }
+
+    @Test
+    fun `deleting deletes only that workout`() {
+        workoutsRepository.completedWorkouts.value = listOf(legDay, pushDay)
+        val viewModel = WorkoutDetailsViewModel(pushDay.id, workoutsRepository.completedWorkouts, workoutsRepository)
+
+        viewModel.delete()
+
+        assertEquals(listOf(legDay), workoutsRepository.completedWorkouts.value)
+        assertEquals(WorkoutDetailsUiState(workout = pushDay, isDeleted = true), viewModel.uiState)
     }
 }

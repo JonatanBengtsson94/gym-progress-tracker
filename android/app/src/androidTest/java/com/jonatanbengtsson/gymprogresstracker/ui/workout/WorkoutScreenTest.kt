@@ -84,8 +84,9 @@ class WorkoutScreenTest {
         val workoutsApi = object : WorkoutsApi {
             override suspend fun getWorkouts() = ApiResult.NetworkError
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout) = ApiResult.NetworkError
+            override suspend fun deleteWorkout(workoutId: Uuid) = ApiResult.NetworkError
         }
-        val templatesRepository = RoomTemplatesRepository(templatesApi, database.templateDao(), pendingWorkoutsRepository)
+        val templatesRepository = RoomTemplatesRepository(templatesApi, database.templateDao(), database.workoutDao(), pendingWorkoutsRepository)
         val workoutsRepository =
             ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, database.workoutDao())
         val exercisesRepository = object : ExercisesRepository {

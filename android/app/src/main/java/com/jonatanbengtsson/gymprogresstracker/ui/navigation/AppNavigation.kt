@@ -29,6 +29,7 @@ import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutDetailsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.login.LoginScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.start.StartWorkoutScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.user.UserScreen
+import com.jonatanbengtsson.gymprogresstracker.ui.workout.EditWorkoutScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.WorkoutScreen
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
@@ -51,9 +52,13 @@ sealed interface Screen : NavKey {
     @Serializable
     data class WorkoutDetails(val workoutId: Uuid, val friendId: Int? = null) : Screen
 
+    /** Editing the user's completed workout [workoutId], opened from [WorkoutDetails]. */
+    @Serializable
+    data class EditWorkout(val workoutId: Uuid) : Screen
+
     /**
      * Every completed set of the exercise [exerciseId] by the friend [friendId], or the user if it's null,
-     * opened from [WorkoutDetails] and [Workout].
+     * opened from [WorkoutDetails], [EditWorkout] and [Workout].
      */
     @Serializable
     data class ExerciseHistory(val exerciseId: Uuid, val friendId: Int? = null) : Screen
@@ -138,9 +143,17 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                             workoutId = screen.workoutId,
                             friendId = screen.friendId,
                             onBack = { backStack.remove(screen) },
+                            onEdit = { backStack.navigateTo(Screen.EditWorkout(screen.workoutId)) },
                             onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it, screen.friendId)) }
                         )
                     }
+                }
+                entry<Screen.EditWorkout> { screen ->
+                    EditWorkoutScreen(
+                        workoutId = screen.workoutId,
+                        onClose = { backStack.remove(screen) },
+                        onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
+                    )
                 }
                 entry<Screen.ExerciseHistory> { screen ->
                     FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.remove(screen) }) {

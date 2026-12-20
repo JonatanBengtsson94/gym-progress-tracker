@@ -11,16 +11,25 @@ import kotlin.uuid.Uuid
 
 class ApiWorkoutsRepositoryTest {
 
-    /** Answers each workout with its entry in [results], or success when it has none. */
+    /** Answers each put, after running [onPut], and each delete with the workout's entry in [results], or success when it has none. */
     private class FakeWorkoutsApi : WorkoutsApi {
         val results = mutableMapOf<Uuid, ApiResult<Unit>>()
         val puts = mutableListOf<Pair<Uuid, Uuid>>()
         var workouts: ApiResult<List<CompletedWorkout>> = ApiResult.Success(emptyList())
 
+        val deletes = mutableListOf<Uuid>()
+        var onPut: suspend () -> Unit = {}
+
         override suspend fun getWorkouts() = workouts
+
+        override suspend fun deleteWorkout(workoutId: Uuid): ApiResult<Unit> {
+            deletes += workoutId
+            return results[workoutId] ?: ApiResult.Success(Unit)
+        }
 
         override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
             puts += workoutId to templateId
+            onPut()
             return results[workoutId] ?: ApiResult.Success(Unit)
         }
     }
@@ -297,5 +306,129 @@ class ApiWorkoutsRepositoryTest {
         templatesRepository.rename(pushDay.id, "Chest Day")
 
         assertEquals(listOf("Chest Day"), repository.completedWorkouts.first().map { it.name })
+    }
+
+    private val lighter = listOf(WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 90000))))
+
+    @Test
+    fun `an edited workout gets the new end and exercises at once and is sent under its template`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1)))
+        repository.refresh()
+
+        val stored = onServer(30, daysAgo = 1)
+        val edited = stored.copy(completedAt = stored.completedAt.minusSeconds(600), exercises = lighter)
+        repository.edit(testId(30), edited.startedAt, edited.completedAt, lighter)
+
+        assertEquals(listOf(edited), repository.completedWorkouts.first())
+        assertEquals(1, repository.pendingCount.first())
+
+        assertEquals(SyncResult.Success, repository.send())
+        assertEquals(listOf(testId(30) to pushDay.id), workoutsApi.puts)
+        assertEquals(emptyList<Pair<Uuid, String>>(), templatesApi.creates)
+        assertEquals(listOf(edited), repository.completedWorkouts.first())
+        assertEquals(0, repository.pendingCount.first())
+    }
+
+    @Test
+    fun `editing a workout not yet sent keeps it under its new template`() = runTest {
+        repository.save(testId(20), legDay)
+        val saved = pending().single()
+
+        repository.edit(testId(20), workout.startedAt, workout.completedAt, lighter)
+
+        assertEquals(listOf(saved.copy(workout = legDay.copy(exercises = lighter))), pending())
+    }
+
+    @Test
+    fun `editing a workout that doesn't exist does nothing`() = runTest {
+        repository.edit(testId(30), workout.startedAt, workout.completedAt, lighter)
+
+        assertEquals(emptyList<PendingWorkout>(), pending())
+    }
+
+    @Test
+    fun `a workout edited while it's being sent is sent again`() = runTest {
+        repository.save(testId(20), workout)
+        workoutsApi.onPut = { repository.edit(testId(20), workout.startedAt, workout.completedAt, lighter) }
+
+        repository.send()
+
+        assertEquals(listOf(workout.copy(exercises = lighter)), pending().map { it.workout })
+        assertEquals(listOf(lighter), repository.completedWorkouts.first().map { it.exercises })
+    }
+
+    @Test
+    fun `a deleted workout is gone at once and waits to be deleted from the server`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1), onServer(31, daysAgo = 2)))
+        repository.refresh()
+
+        repository.delete(testId(30))
+
+        assertEquals(listOf(onServer(31, daysAgo = 2)), repository.completedWorkouts.first())
+        assertEquals(1, repository.pendingCount.first())
+
+        assertEquals(SyncResult.Success, repository.send())
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(31, daysAgo = 2)))
+        repository.refresh()
+
+        assertEquals(listOf(testId(30)), workoutsApi.deletes)
+        assertEquals(listOf(onServer(31, daysAgo = 2)), repository.completedWorkouts.first())
+        assertEquals(0, repository.pendingCount.first())
+    }
+
+    @Test
+    fun `a workout deleted before it was sent isn't sent`() = runTest {
+        repository.save(testId(20), workout)
+
+        repository.delete(testId(20))
+        repository.send()
+
+        assertEquals(emptyList<Pair<Uuid, Uuid>>(), workoutsApi.puts)
+        assertEquals(emptyList<CompletedWorkout>(), repository.completedWorkouts.first())
+    }
+
+    @Test
+    fun `a workout deleted while it's being sent stays deleted`() = runTest {
+        repository.save(testId(20), workout)
+        workoutsApi.onPut = { repository.delete(testId(20)) }
+
+        repository.send()
+
+        assertEquals(listOf(testId(20)), workoutsApi.deletes)
+        assertEquals(emptyList<CompletedWorkout>(), repository.completedWorkouts.first())
+    }
+
+    @Test
+    fun `a deletion the server fails stays hidden and is sent again`() = runTest {
+        workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1)))
+        repository.refresh()
+        repository.delete(testId(30))
+
+        val failures = mapOf(
+            ApiResult.ServerError to SyncResult.ServerError,
+            ApiResult.Rejected(405) to SyncResult.ServerError,
+            ApiResult.NetworkError to SyncResult.NetworkError,
+            ApiResult.Unauthorized to SyncResult.NotLoggedIn
+        )
+        for ((result, expected) in failures) {
+            workoutsApi.results[testId(30)] = result
+            assertEquals(expected, repository.send())
+            repository.refresh()
+            assertEquals(emptyList<CompletedWorkout>(), repository.completedWorkouts.first())
+            assertEquals(1, repository.pendingCount.first())
+        }
+        assertEquals(List(4) { testId(30) }, workoutsApi.deletes)
+    }
+
+    @Test
+    fun `saving a deleted workout again brings it back`() = runTest {
+        repository.save(testId(20), workout)
+        repository.delete(testId(20))
+
+        repository.save(testId(20), workout)
+        repository.send()
+
+        assertEquals(listOf(onServer(20, daysAgo = 0)), repository.completedWorkouts.first())
+        assertEquals(emptyList<Uuid>(), workoutsApi.deletes)
     }
 }

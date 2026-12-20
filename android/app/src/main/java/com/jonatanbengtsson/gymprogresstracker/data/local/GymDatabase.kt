@@ -12,6 +12,7 @@ import androidx.room.TypeConverters
         ActiveWorkoutSetEntity::class,
         CreatedExerciseEntity::class,
         DeletedExerciseEntity::class,
+        DeletedWorkoutEntity::class,
         ExerciseEntity::class,
         ExerciseRenameEntity::class,
         PendingWorkoutEntity::class,

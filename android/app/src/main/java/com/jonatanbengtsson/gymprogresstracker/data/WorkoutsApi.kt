@@ -32,6 +32,9 @@ interface WorkoutsApi {
      * if it doesn't exist yet, so sending the same workout again changes nothing.
      */
     suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit>
+
+    /** Deletes the user's workout [workoutId], if there is one. */
+    suspend fun deleteWorkout(workoutId: Uuid): ApiResult<Unit>
 }
 
 class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
@@ -50,6 +53,8 @@ class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
             }))
         return client.send("PUT", "/workouts/$workoutId", body) {}
     }
+
+    override suspend fun deleteWorkout(workoutId: Uuid): ApiResult<Unit> = client.send("DELETE", "/workouts/$workoutId") {}
 }
 
 /** A list of workouts, as the backend sends them. */

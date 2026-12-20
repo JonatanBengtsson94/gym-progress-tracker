@@ -6,6 +6,9 @@ import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateLatestWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateRenameEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateSetEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateWithSets
+import com.jonatanbengtsson.gymprogresstracker.data.local.DeletedWorkoutEntity
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutEntity
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutSetEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -92,7 +95,8 @@ class RoomTemplatesRepositoryTest {
     private val dao = FakeTemplateDao()
     private val api = FakeTemplatesApi(ApiResult.Success(listOf(pushDay, legDay)))
     private val pendingWorkoutsRepository = FakePendingWorkoutsRepository()
-    private val repository = RoomTemplatesRepository(api, dao, pendingWorkoutsRepository)
+    private val workoutDao = FakeWorkoutDao()
+    private val repository = RoomTemplatesRepository(api, dao, workoutDao, pendingWorkoutsRepository)
 
     private val squat = WorkoutExercise(testId(3), "Squat (Barbell)", listOf(WorkoutSet(5, 100000)))
 
@@ -225,6 +229,54 @@ class RoomTemplatesRepositoryTest {
     }
 
     @Test
+    fun `an edit waiting to sync of a template's latest workout shows in it`() = runTest {
+        repository.refresh()
+        val edited = pendingWorkout(testId(20), pushDay.id, "Push Day", Instant.parse("2026-09-30T18:00:00Z"))
+
+        pendingWorkoutsRepository.add(edited)
+
+        assertEquals(listOf(pushDay.copy(latestWorkout = edited.asLatest()), legDay), repository.templates.first())
+    }
+
+    @Test
+    fun `a template's latest workout edited to end before another one gives way to it`() = runTest {
+        repository.refresh()
+        val other = WorkoutEntity(testId(19), pushDay.id, "Push Day", Instant.parse("2026-09-30T16:00:00Z"), Instant.parse("2026-09-30T17:30:00Z"))
+        workoutDao.replaceWorkouts(listOf(other), listOf(WorkoutSetEntity(testId(19), 0, squat.exerciseId, squat.name, 5, 100000)))
+
+        pendingWorkoutsRepository.add(pendingWorkout(testId(20), pushDay.id, "Push Day", Instant.parse("2026-09-30T17:15:00Z")))
+
+        val latest = LatestWorkout(testId(19), other.startedAt, other.completedAt, listOf(squat))
+        assertEquals(listOf(pushDay.copy(latestWorkout = latest), legDay), repository.templates.first())
+    }
+
+    @Test
+    fun `when a template's latest workout is deleted the one before it takes its place`() = runTest {
+        repository.refresh()
+        fun stored(id: Int, completedAt: String) =
+            WorkoutEntity(testId(id), pushDay.id, "Push Day", Instant.parse(completedAt).minusSeconds(3600), Instant.parse(completedAt))
+        val before = stored(19, "2026-09-20T18:00:00Z")
+        workoutDao.replaceWorkouts(
+            listOf(stored(20, "2026-09-30T18:00:00Z"), before, stored(18, "2026-09-10T18:00:00Z")),
+            listOf(WorkoutSetEntity(testId(19), 0, squat.exerciseId, squat.name, 5, 100000))
+        )
+
+        workoutDao.markDeleted(DeletedWorkoutEntity(testId(20)))
+
+        val latest = LatestWorkout(testId(19), before.startedAt, before.completedAt, listOf(squat))
+        assertEquals(listOf(pushDay.copy(latestWorkout = latest), legDay), repository.templates.first())
+    }
+
+    @Test
+    fun `a template whose only workout is deleted has no latest workout`() = runTest {
+        repository.refresh()
+
+        workoutDao.markDeleted(DeletedWorkoutEntity(testId(20)))
+
+        assertEquals(listOf(pushDay.copy(latestWorkout = null), legDay), repository.templates.first())
+    }
+
+    @Test
     fun `a new template with the name of one already fetched shows under that one`() = runTest {
         repository.refresh()
         val legs = pendingWorkout(testId(30), testId(12), "leg day", Instant.parse("2026-10-04T18:00:00Z"), templateIsNew = true)
@@ -244,15 +296,16 @@ class RoomTemplatesRepositoryTest {
         }
         val workoutsApi = object : WorkoutsApi {
             override suspend fun getWorkouts() = ApiResult.Success(emptyList<CompletedWorkout>())
+            override suspend fun deleteWorkout(workoutId: Uuid) = ApiResult.Success(Unit)
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
                 val latest = LatestWorkout(workoutId, workout.startedAt, workout.completedAt, workout.exercises)
                 templatesApi.templates = listOf(WorkoutTemplate(templateId, workout.name, latest)) + templatesApi.templates
                 return ApiResult.Success(Unit)
             }
         }
-        val templatesRepository = RoomTemplatesRepository(templatesApi, dao, pendingWorkoutsRepository)
+        val templatesRepository = RoomTemplatesRepository(templatesApi, dao, workoutDao, pendingWorkoutsRepository)
         val workoutsRepository =
-            ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, FakeWorkoutDao())
+            ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, workoutDao)
         val exercisesRepository = FakeExercisesRepository().apply {
             sendChangesResult.complete(SyncResult.Success)
             refreshResult.complete(RefreshResult.Success)

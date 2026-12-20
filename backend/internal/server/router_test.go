@@ -1644,3 +1644,48 @@ func TestIntegration_GetWorkoutsByTemplate_Errors(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegration_EditAndDeleteWorkout(t *testing.T) {
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "alice", "secret")
+
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	templateId, workoutPath := uuid.NewV7(), "/workouts/"+uuid.NewV7().String()
+	if rec := send(http.MethodPut, "/templates/"+templateId.String(), `{"template_name":"Edit day"}`); rec.Code >= 300 {
+		t.Fatalf("expected the template to be created, got %d: %s", rec.Code, rec.Body)
+	}
+	body := func(weightGrams int) string {
+		return fmt.Sprintf(`{"template_id":"%v","started_at":"2026-12-01T17:00:00Z","completed_at":"2026-12-01T18:00:00Z",
+			"exercises":[{"exercise_id":"%v","sets":[{"reps":5,"weight_grams":%d}]}]}`, templateId, benchPressId, weightGrams)
+	}
+
+	if rec := send(http.MethodPut, workoutPath, body(60000)); rec.Code != http.StatusCreated {
+		t.Fatalf("expected status 201, got %d: %s", rec.Code, rec.Body)
+	}
+	if rec := send(http.MethodPut, workoutPath, body(57500)); rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d: %s", rec.Code, rec.Body)
+	}
+	if got := send(http.MethodGet, workoutPath, "").Body.String(); !strings.Contains(got, "57500") || strings.Contains(got, "60000") {
+		t.Errorf("expected only the edited set, got %s", got)
+	}
+
+	// Deleting it again is fine, as when the first response never arrived.
+	for range 2 {
+		if rec := send(http.MethodDelete, workoutPath, ""); rec.Code != http.StatusNoContent {
+			t.Fatalf("expected status 204, got %d: %s", rec.Code, rec.Body)
+		}
+	}
+	if rec := send(http.MethodGet, workoutPath, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("expected status 404, got %d", rec.Code)
+	}
+	if got := send(http.MethodGet, "/templates", "").Body.String(); !strings.Contains(got, "Edit day") {
+		t.Errorf("expected the template to stay, got %s", got)
+	}
+}

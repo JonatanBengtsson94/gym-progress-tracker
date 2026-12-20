@@ -76,4 +76,24 @@ class WorkoutDaoTest {
         val workouts = dao.observeWorkouts().first().toSet()
         assertEquals(setOf(WorkoutWithSets(longer, pushDaySets.take(1)), WorkoutWithSets(legDay, listOf(legDaySet))), workouts)
     }
+
+    @Test
+    fun aWorkoutIsMarkedAsDeletedUntilUnmarked() = runTest {
+        dao.markDeleted(DeletedWorkoutEntity(testId(20)))
+        dao.markDeleted(DeletedWorkoutEntity(testId(20)))
+        assertEquals(listOf(DeletedWorkoutEntity(testId(20))), dao.observeDeletedWorkouts().first())
+
+        dao.unmarkDeleted(testId(20))
+        assertEquals(emptyList<DeletedWorkoutEntity>(), dao.observeDeletedWorkouts().first())
+    }
+
+    @Test
+    fun replacingTheWorkoutsUnmarksTheDeletedOnesNotAmongThem() = runTest {
+        dao.markDeleted(DeletedWorkoutEntity(testId(20)))
+        dao.markDeleted(DeletedWorkoutEntity(testId(21)))
+
+        dao.replaceWorkouts(listOf(legDay), listOf(legDaySet))
+
+        assertEquals(listOf(DeletedWorkoutEntity(testId(21))), dao.observeDeletedWorkouts().first())
+    }
 }

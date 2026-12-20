@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.Uuid
 
@@ -15,12 +16,23 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout")
     fun observeWorkouts(): Flow<List<WorkoutWithSets>>
 
-    /** Replaces every stored workout with [workouts] and their [sets]. */
+    /** The workouts marked as deleted, which may still be among the stored ones. */
+    @Query("SELECT * FROM deleted_workout")
+    fun observeDeletedWorkouts(): Flow<List<DeletedWorkoutEntity>>
+
+    @Upsert
+    suspend fun markDeleted(workout: DeletedWorkoutEntity)
+
+    @Query("DELETE FROM deleted_workout WHERE workout_id = :workoutId")
+    suspend fun unmarkDeleted(workoutId: Uuid)
+
+    /** Replaces every stored workout with [workouts] and their [sets], and unmarks the deleted ones not among them. */
     @Transaction
     suspend fun replaceWorkouts(workouts: List<WorkoutEntity>, sets: List<WorkoutSetEntity>) {
         deleteWorkouts()
         insertWorkouts(workouts)
         insertSets(sets)
+        unmarkDeletedNotStored()
     }
 
     /** Stores the workout and its sets, replacing any stored under the same id. */
@@ -30,6 +42,9 @@ interface WorkoutDao {
         insertWorkouts(listOf(workout))
         insertSets(sets)
     }
+
+    @Query("DELETE FROM deleted_workout WHERE workout_id NOT IN (SELECT workout_id FROM workout)")
+    suspend fun unmarkDeletedNotStored()
 
     /** Deletes their sets too. */
     @Query("DELETE FROM workout")

@@ -7,9 +7,10 @@
 - Adding an exercise to a workout fills in the sets, reps and weight from the last time you did it.
 - Records tab in the exercise history that shows the heaviest weight you've lifted for each number of reps, and when.
 - Create your own exercises when adding an exercise to a workout, and rename or delete them from the same list, also offline.
+- Edit the times, exercises and sets of a completed workout, or delete it, from its page in the history, also offline.
 - 5 more global exercises.
 - Friends on the user screen. Add someone by their username, and once they accept you can open each other's workouts, exercise history and records. Needs a connection.
-- API: `DELETE /exercises/{exerciseId}`.
+- API: `DELETE /exercises/{exerciseId}` and `DELETE /workouts/{workoutId}`.
 - API: `GET /friends`, `POST /friend-requests`, `PUT /friends/{userId}`, `DELETE /friends/{userId}` and `GET /users/{userId}/workouts`.
 
 ### Changed
@@ -18,7 +19,7 @@
 ### Upgrading
 1. Make sure `003_insert_global_exercises.sql` and `004_insert_global_exercises.sql` have been run, as for 0.2.0. The backend doesn't start otherwise.
 2. The backend's database user must be allowed to create tables, and own the ones that exist.
-3. Update the backend before the app. Friends don't load with the old backend, and it refuses to delete exercises.
+3. Update the backend before the app. Friends don't load with the old backend, and it refuses to delete exercises and workouts.
 
 ## 0.2.0 - 2026-12-15
 

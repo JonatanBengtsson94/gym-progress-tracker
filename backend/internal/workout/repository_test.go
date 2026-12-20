@@ -1094,3 +1094,45 @@ func TestWorkoutRepository_GetWorkoutsByTemplate_TemplateNotFound(t *testing.T) 
 		})
 	}
 }
+
+func TestWorkoutRepository_DeleteWorkout(t *testing.T) {
+	ctx := t.Context()
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+	deleted := createModifiableWorkout(t, repo)
+	kept := createModifiableWorkout(t, repo)
+
+	// Deleting it again does nothing.
+	for range 2 {
+		if err := repo.DeleteWorkout(ctx, 1, deleted.WorkoutId); err != nil {
+			t.Fatalf("DeleteWorkout returned error: %v", err)
+		}
+	}
+
+	if _, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, deleted.WorkoutId); !errors.Is(err, workout.ErrWorkoutNotFound) {
+		t.Errorf("expected ErrWorkoutNotFound, got %v", err)
+	}
+	var sets int
+	if err := testPool.QueryRow(ctx, `SELECT COUNT(*) FROM sets WHERE workout_id = $1`, deleted.WorkoutId).Scan(&sets); err != nil {
+		t.Fatalf("count sets: %v", err)
+	}
+	if sets != 0 {
+		t.Errorf("expected its sets to be deleted, got %d", sets)
+	}
+	if got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, kept.WorkoutId); err != nil || len(got.Sets) != 2 {
+		t.Errorf("expected the other workout to be kept, got %+v, %v", got, err)
+	}
+}
+
+func TestWorkoutRepository_DeleteWorkout_WrongUser(t *testing.T) {
+	ctx := t.Context()
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+	created := createModifiableWorkout(t, repo)
+
+	if err := repo.DeleteWorkout(ctx, 2, created.WorkoutId); err != nil {
+		t.Fatalf("DeleteWorkout returned error: %v", err)
+	}
+
+	if got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId); err != nil || len(got.Sets) != 2 {
+		t.Errorf("expected the workout to be kept, got %+v, %v", got, err)
+	}
+}

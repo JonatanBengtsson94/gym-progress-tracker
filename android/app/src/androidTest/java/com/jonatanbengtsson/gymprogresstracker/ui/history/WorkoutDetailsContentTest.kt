@@ -49,12 +49,18 @@ class WorkoutDetailsContentTest {
     private var backs = 0
     private val clickedExercises = mutableListOf<Uuid>()
 
-    private fun setContent(workout: CompletedWorkout?) {
+    private var edits = 0
+    private var deletes = 0
+
+    private fun setContent(workout: CompletedWorkout?, canChange: Boolean = true) {
         composeRule.setContent {
             GymProgressTrackerTheme {
                 WorkoutDetailsContent(
                     uiState = WorkoutDetailsUiState(workout),
+                    canChange = canChange,
                     onBack = { backs++ },
+                    onEdit = { edits++ },
+                    onDelete = { deletes++ },
                     onExerciseClick = { clickedExercises += it }
                 )
             }
@@ -107,5 +113,36 @@ class WorkoutDetailsContentTest {
         composeRule.onNodeWithContentDescription(context.getString(R.string.workout_details_back)).performClick()
 
         assertEquals(1, backs)
+    }
+
+    @Test
+    fun theWorkoutCanBeEdited() {
+        setContent(pushDay)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_details_edit)).performClick()
+
+        assertEquals(1, edits)
+    }
+
+    @Test
+    fun deletingTheWorkoutIsConfirmedFirst() {
+        setContent(pushDay)
+        val delete = composeRule.onNodeWithContentDescription(context.getString(R.string.workout_details_delete))
+
+        delete.performClick()
+        composeRule.onNodeWithText(context.getString(R.string.delete_workout_cancel)).performClick()
+        assertEquals(0, deletes)
+
+        delete.performClick()
+        composeRule.onNodeWithText(context.getString(R.string.delete_workout_confirm)).performClick()
+        assertEquals(1, deletes)
+    }
+
+    @Test
+    fun aFriendsWorkoutCantBeEditedOrDeleted() {
+        setContent(pushDay, canChange = false)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_details_edit)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_details_delete)).assertDoesNotExist()
     }
 }

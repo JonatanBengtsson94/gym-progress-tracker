@@ -365,14 +365,15 @@ private fun WorkoutNameField(name: String, onNameChange: (String) -> Unit, modif
     )
 }
 
+/** The sets of an exercise as text fields. They can't be completed if [onToggleCompleted] is null. */
 @Composable
-private fun WorkoutExerciseCard(
+internal fun WorkoutExerciseCard(
     entry: WorkoutExerciseEntry,
     onNameClick: () -> Unit,
     onRemove: () -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: (setIndex: Int) -> Unit,
-    onToggleCompleted: (setIndex: Int) -> Unit,
+    onToggleCompleted: ((setIndex: Int) -> Unit)?,
     onWeightChange: (setIndex: Int, weightKg: String) -> Unit,
     onRepsChange: (setIndex: Int, reps: String) -> Unit
 ) {
@@ -423,7 +424,7 @@ private fun WorkoutExerciseCard(
                     SetColumnHeader(stringResource(R.string.workout_set_number), Modifier.width(SET_NUMBER_WIDTH))
                     SetColumnHeader(stringResource(R.string.workout_set_weight), Modifier.weight(1f))
                     SetColumnHeader(stringResource(R.string.workout_set_reps), Modifier.weight(1f))
-                    Spacer(Modifier.width(96.dp))
+                    Spacer(Modifier.width(if (onToggleCompleted == null) 48.dp else 96.dp))
                 }
             }
             entry.sets.forEachIndexed { index, set ->
@@ -466,20 +467,22 @@ private fun WorkoutExerciseCard(
                                 modifier = Modifier.weight(1f)
                             )
                             Row {
-                                IconToggleButton(
-                                    checked = set.completed,
-                                    onCheckedChange = { onToggleCompleted(index) },
-                                    enabled = set.completed || set.canComplete,
-                                    colors = IconButtonDefaults.iconToggleButtonColors(
-                                        checkedContainerColor = Color.Transparent,
-                                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = stringResource(R.string.workout_complete_set, setNumber),
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                if (onToggleCompleted != null) {
+                                    IconToggleButton(
+                                        checked = set.completed,
+                                        onCheckedChange = { onToggleCompleted(index) },
+                                        enabled = set.completed || set.canComplete,
+                                        colors = IconButtonDefaults.iconToggleButtonColors(
+                                            checkedContainerColor = Color.Transparent,
+                                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = stringResource(R.string.workout_complete_set, setNumber),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                                 IconButton(onClick = { onRemoveSet(index) }) {
                                     Icon(
@@ -571,8 +574,9 @@ private fun SetField(
     )
 }
 
+/** Lists the exercises of [uiState] to pick one from. Its own exercises have a menu to rename and delete them. */
 @Composable
-private fun ExercisePicker(
+internal fun ExercisePicker(
     uiState: WorkoutUiState,
     onExerciseSelected: (Exercise) -> Unit,
     onCreateExercise: (name: String) -> Unit,

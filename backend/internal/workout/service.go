@@ -14,6 +14,7 @@ type WorkoutRepository interface {
 	GetWorkoutsByUserId(context.Context, uint32) ([]Workout, error)
 	GetWorkoutsByUserIdAndTemplateId(context.Context, uint32, uuid.UUID) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
+	DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
 
 type FriendRepository interface {
@@ -81,6 +82,11 @@ func (s *WorkoutServiceImpl) PutWorkout(ctx context.Context, userId uint32, work
 	}
 
 	return s.repo.PutWorkout(ctx, userId, workout)
+}
+
+// DeleteWorkout deletes the user's workout and its sets. It does nothing if they have no such workout.
+func (s *WorkoutServiceImpl) DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error {
+	return s.repo.DeleteWorkout(ctx, userId, workoutId)
 }
 
 func validateSets(sets []set.Set) error {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,13 +15,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,19 +50,30 @@ import java.time.format.FormatStyle
 import java.util.Date
 import kotlin.uuid.Uuid
 
-/** The workout [workoutId] of the friend [friendId], or the user's own if it's null. */
+/**
+ * The workout [workoutId] of the friend [friendId], or the user's own if it's null. Only the user's own can be
+ * edited and deleted. [onBack] is also called once it's deleted.
+ */
 @Composable
 fun WorkoutDetailsScreen(
     workoutId: Uuid,
     friendId: Int?,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
     onExerciseClick: (exerciseId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutDetailsViewModel = viewModel(factory = WorkoutDetailsViewModel.factory(workoutId, friendId))
 ) {
+    LaunchedEffect(viewModel.uiState.isDeleted) {
+        if (viewModel.uiState.isDeleted) onBack()
+    }
+
     WorkoutDetailsContent(
         uiState = viewModel.uiState,
+        canChange = friendId == null,
         onBack = onBack,
+        onEdit = onEdit,
+        onDelete = viewModel::delete,
         onExerciseClick = onExerciseClick,
         modifier = modifier
     )
@@ -63,16 +82,38 @@ fun WorkoutDetailsScreen(
 @Composable
 fun WorkoutDetailsContent(
     uiState: WorkoutDetailsUiState,
+    canChange: Boolean,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onExerciseClick: (exerciseId: Uuid) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = modifier.fillMaxSize()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.workout_details_back)
-            )
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.workout_details_back)
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (canChange && uiState.workout != null) {
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = stringResource(R.string.workout_details_edit)
+                    )
+                }
+                IconButton(onClick = { confirmDelete = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.workout_details_delete)
+                    )
+                }
+            }
         }
         val workout = uiState.workout ?: return@Column
         LazyColumn(
@@ -94,6 +135,17 @@ fun WorkoutDetailsContent(
                 ExerciseCard(exercise, onNameClick = { onExerciseClick(exercise.exerciseId) })
             }
         }
+    }
+
+    if (confirmDelete && uiState.workout != null) {
+        DeleteWorkoutDialog(
+            name = uiState.workout.name,
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
+            onDismiss = { confirmDelete = false }
+        )
     }
 }
 
@@ -170,7 +222,10 @@ fun WorkoutDetailsContentPreview() {
                     )
                 )
             ),
+            canChange = true,
             onBack = {},
+            onEdit = {},
+            onDelete = {},
             onExerciseClick = {}
         )
     }

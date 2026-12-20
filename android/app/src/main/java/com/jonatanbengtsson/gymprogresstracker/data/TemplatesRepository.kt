@@ -6,17 +6,18 @@ import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateLatestWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateRenameEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateSetEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.TemplateWithSets
+import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import java.time.Instant
+import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
 /** The user's templates, each with its latest workout, kept on the device so they're there offline too. */
 interface TemplatesRepository {
     /**
-     * Most recently performed first, including the workouts saved but not yet synced and the templates
-     * they create, under the names they were renamed to on the device. Holds only those until the
+     * Most recently performed first, including the workouts saved, edited and deleted but not yet synced
+     * and the templates they create, under the names they were renamed to on the device. Holds only those until the
      * templates have been fetched once.
      */
     val templates: Flow<List<WorkoutTemplate>>
@@ -41,13 +42,27 @@ interface TemplatesRepository {
 class RoomTemplatesRepository(
     private val api: TemplatesApi,
     private val dao: TemplateDao,
+    private val workoutDao: WorkoutDao,
     private val pendingWorkoutsRepository: PendingWorkoutsRepository
 ) : TemplatesRepository {
 
+    private val storedWorkouts: Flow<List<CompletedWorkout>> =
+        workoutDao.observeWorkouts().map { workouts -> workouts.map { it.toCompletedWorkout() } }
+
+    private val deletedWorkoutIds: Flow<Set<Uuid>> =
+        workoutDao.observeDeletedWorkouts().map { deleted -> deleted.map { it.workoutId }.toSet() }
+
     override val templates: Flow<List<WorkoutTemplate>> =
-        combine(dao.observeTemplates(), pendingWorkoutsRepository.workouts, dao.observeRenames()) { templates, pending, renames ->
+        combine(
+            dao.observeTemplates(),
+            pendingWorkoutsRepository.workouts,
+            dao.observeRenames(),
+            storedWorkouts,
+            deletedWorkoutIds
+        ) { templates, pending, renames, stored, deletedIds ->
             val names = renames.associate { it.templateId to it.name }
-            withPendingWorkouts(templates.map { it.toTemplate() }, pending)
+            val changedIds = deletedIds + pending.map { it.workoutId }
+            withPendingWorkouts(templates.map { it.toTemplate().withoutWorkouts(changedIds, stored) }, pending)
                 .map { template -> names[template.id]?.let { template.copy(name = it) } ?: template }
         }
 
@@ -89,6 +104,13 @@ class RoomTemplatesRepository(
         ApiResult.ServerError, is ApiResult.Rejected -> RefreshResult.ServerError
     }
 
+    /** If the latest workout is one of [workoutIds], the newest of the [stored] ones that isn't takes its place. */
+    private fun WorkoutTemplate.withoutWorkouts(workoutIds: Set<Uuid>, stored: List<CompletedWorkout>): WorkoutTemplate {
+        if (latestWorkout?.workoutId !in workoutIds) return this
+        val latest = stored.filter { it.templateId == id && it.id !in workoutIds }.maxByOrNull { it.completedAt }
+        return copy(latestWorkout = latest?.let { LatestWorkout(it.id, it.startedAt, it.completedAt, it.exercises) })
+    }
+
     /**
      * [templates] with each of the [pending] workouts as its template's latest workout when it's newer,
      * adding the templates they create, re-sorted most recently performed first. A template is matched
@@ -103,8 +125,11 @@ class RoomTemplatesRepository(
                 .takeIf { it >= 0 } ?: merged.indexOfFirst { it.name.equals(workout.name, ignoreCase = true) }
             if (index < 0) {
                 merged += WorkoutTemplate(templateId, workout.name, latest)
-            } else if ((merged[index].latestWorkout?.completedAt ?: Instant.MIN) < workout.completedAt) {
-                merged[index] = merged[index].copy(latestWorkout = latest)
+            } else {
+                val current = merged[index].latestWorkout
+                if (current == null || current.completedAt < workout.completedAt) {
+                    merged[index] = merged[index].copy(latestWorkout = latest)
+                }
             }
         }
         // Stable, so templates never performed keep the server's order.

@@ -19,6 +19,7 @@ type mockWorkoutRepository struct {
 	getWorkoutsFunc   func(ctx context.Context, userId uint32) ([]workout.Workout, error)
 	getByTemplateFunc func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error)
 	putWorkoutFunc    func(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error)
+	deleteWorkoutFunc func(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
 
 func (m *mockWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error) {
@@ -35,6 +36,10 @@ func (m *mockWorkoutRepository) GetWorkoutsByUserIdAndTemplateId(ctx context.Con
 
 func (m *mockWorkoutRepository) PutWorkout(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error) {
 	return m.putWorkoutFunc(ctx, userId, w)
+}
+
+func (m *mockWorkoutRepository) DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error {
+	return m.deleteWorkoutFunc(ctx, userId, workoutId)
 }
 
 func TestWorkoutService_GetWorkout(t *testing.T) {
@@ -397,5 +402,26 @@ func TestWorkoutService_GetWorkoutsOfUser(t *testing.T) {
 				t.Errorf("expected the owner's workout, got %+v", got)
 			}
 		})
+	}
+}
+
+func TestWorkoutService_DeleteWorkout(t *testing.T) {
+	wantErr := errors.New("database is down")
+	var gotUserId uint32
+	var gotWorkoutId uuid.UUID
+	repo := &mockWorkoutRepository{
+		deleteWorkoutFunc: func(ctx context.Context, userId uint32, workoutId uuid.UUID) error {
+			gotUserId, gotWorkoutId = userId, workoutId
+			return wantErr
+		},
+	}
+
+	err := workout.NewWorkoutService(repo, nil).DeleteWorkout(t.Context(), 1, testutil.Id(42))
+
+	if !errors.Is(err, wantErr) {
+		t.Errorf("expected the repository's error, got %v", err)
+	}
+	if gotUserId != 1 || gotWorkoutId != testutil.Id(42) {
+		t.Errorf("expected workout %v of user 1 to be deleted, got %v of user %d", testutil.Id(42), gotWorkoutId, gotUserId)
 	}
 }

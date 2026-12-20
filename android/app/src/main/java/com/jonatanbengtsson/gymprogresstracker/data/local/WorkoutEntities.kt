@@ -20,6 +20,12 @@ data class WorkoutEntity(
     @ColumnInfo(name = "completed_at") val completedAt: Instant
 )
 
+/** A workout the user deleted on the device that may still be on the server. */
+@Entity(tableName = "deleted_workout")
+data class DeletedWorkoutEntity(
+    @PrimaryKey @ColumnInfo(name = "workout_id") val workoutId: Uuid
+)
+
 @Entity(
     tableName = "workout_set",
     primaryKeys = ["workout_id", "position"],

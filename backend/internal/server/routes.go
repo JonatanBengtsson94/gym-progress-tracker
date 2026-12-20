@@ -35,6 +35,7 @@ func NewRouter(
 	mux.Handle("GET /workouts", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.GetWorkouts)))
 	mux.Handle("GET /workouts/{workoutId}", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.GetWorkout)))
 	mux.Handle("PUT /workouts/{workoutId}", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.PutWorkout)))
+	mux.Handle("DELETE /workouts/{workoutId}", authMiddleware.RequireAuth(http.HandlerFunc(workoutHandler.DeleteWorkout)))
 	mux.Handle("GET /templates", authMiddleware.RequireAuth(http.HandlerFunc(templateHandler.GetTemplates)))
 	mux.Handle("PUT /templates/{templateId}", authMiddleware.RequireAuth(http.HandlerFunc(templateHandler.PutTemplate)))
 	mux.Handle("GET /friends", authMiddleware.RequireAuth(http.HandlerFunc(friendHandler.GetFriends)))

@@ -1,5 +1,6 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import com.jonatanbengtsson.gymprogresstracker.data.local.DeletedWorkoutEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutDao
 import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutEntity
 import com.jonatanbengtsson.gymprogresstracker.data.local.WorkoutSetEntity
@@ -8,12 +9,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.net.HttpURLConnection
+import java.time.Instant
 import kotlin.uuid.Uuid
 
-/** The user's finished workouts, saved on the device and sent to the server by [send]. */
+/** The user's finished workouts, saved, edited and deleted on the device and sent to the server by [send]. */
 interface WorkoutsRepository {
-    /** How many saved workouts haven't been sent to the server yet. */
+    /** How many workouts were saved, edited or deleted on the device without the server having been told yet. */
     val pendingCount: Flow<Int>
 
     /**
@@ -31,10 +35,20 @@ interface WorkoutsRepository {
     suspend fun save(workoutId: Uuid, workout: FinishedWorkout)
 
     /**
-     * Sends the saved workouts to the server, oldest first, creating their templates first where needed,
+     * Replaces the times and exercises of the completed workout [workoutId] on the device. Its name stays.
+     * Does nothing if there's no such workout.
+     */
+    suspend fun edit(workoutId: Uuid, startedAt: Instant, completedAt: Instant, exercises: List<WorkoutExercise>)
+
+    /** Deletes the workout [workoutId] on the device. Its template stays. */
+    suspend fun delete(workoutId: Uuid)
+
+    /**
+     * Sends the saved and edited workouts to the server, oldest first, creating their templates first where needed,
      * and removes each one the server accepts. A workout whose new template has a name the server already
-     * has, ignoring case, goes under the server's template. Stops at the first network error, leaving the rest for
-     * next time. [SyncResult.ServerError] means the server rejected at least one; the others were sent.
+     * has, ignoring case, goes under the server's template. Then deletes the deleted ones from the server.
+     * Stops at the first network error, leaving the rest for next time. [SyncResult.ServerError] means the
+     * server rejected at least one; the others were sent.
      */
     suspend fun send(): SyncResult
 
@@ -50,22 +64,31 @@ class ApiWorkoutsRepository(
     private val workoutDao: WorkoutDao
 ) : WorkoutsRepository {
 
-    override val pendingCount: Flow<Int> = pendingWorkoutsRepository.workouts.map { it.size }
+    /** Held while a workout's place among the pending, stored and deleted ones changes. */
+    private val mutex = Mutex()
+
+    override val pendingCount: Flow<Int> =
+        combine(pendingWorkoutsRepository.workouts, workoutDao.observeDeletedWorkouts()) { pending, deleted ->
+            pending.size + deleted.size
+        }
 
     override val completedWorkouts: Flow<List<CompletedWorkout>> = combine(
         workoutDao.observeWorkouts(),
         pendingWorkoutsRepository.workouts,
+        workoutDao.observeDeletedWorkouts(),
         templatesRepository.templates
-    ) { stored, pending, templates ->
+    ) { stored, pending, deleted, templates ->
         val names = templates.associate { it.id to it.name }
-        // A workout is both stored and pending just after it's sent, or when it has been saved again since.
+        val deletedIds = deleted.map { it.workoutId }.toSet()
+        // A workout is both stored and pending just after it's sent, or when it has been saved again or edited since.
         (pending.map { it.workout.toCompletedWorkout(it.workoutId, it.templateId) } + stored.map { it.toCompletedWorkout() })
             .distinctBy { it.id }
+            .filter { it.id !in deletedIds }
             .map { workout -> names[workout.templateId]?.let { workout.copy(name = it) } ?: workout }
             .sortedWith(compareByDescending<CompletedWorkout> { it.completedAt }.thenByDescending { it.id.toString() })
     }
 
-    override suspend fun save(workoutId: Uuid, workout: FinishedWorkout) {
+    override suspend fun save(workoutId: Uuid, workout: FinishedWorkout) = mutex.withLock {
         // Template names are unique per user regardless of case, so the server rejects a new template
         // whose name only differs in case from an existing one.
         val existing = templatesRepository.templates.first().find { it.name.equals(workout.name, ignoreCase = true) }?.id
@@ -73,6 +96,31 @@ class ApiWorkoutsRepository(
         val templateIsNew = existing == null ||
             pendingWorkoutsRepository.workouts.first().any { it.templateIsNew && it.templateId == existing }
         pendingWorkoutsRepository.add(PendingWorkout(workoutId, existing ?: Uuid.random(), templateIsNew, workout))
+        workoutDao.unmarkDeleted(workoutId)
+    }
+
+    override suspend fun edit(
+        workoutId: Uuid,
+        startedAt: Instant,
+        completedAt: Instant,
+        exercises: List<WorkoutExercise>
+    ): Unit = mutex.withLock {
+        val workout = completedWorkouts.first().find { it.id == workoutId } ?: return
+        val pending = pendingWorkoutsRepository.workouts.first().find { it.workoutId == workoutId }
+        pendingWorkoutsRepository.add(
+            PendingWorkout(
+                workoutId = workoutId,
+                templateId = workout.templateId,
+                templateIsNew = pending?.templateIsNew ?: false,
+                workout = FinishedWorkout(workout.name, startedAt, completedAt, exercises)
+            )
+        )
+    }
+
+    override suspend fun delete(workoutId: Uuid) = mutex.withLock {
+        // A workout that was never synced is marked too, as the server may have it without its answer having arrived.
+        workoutDao.markDeleted(DeletedWorkoutEntity(workoutId))
+        pendingWorkoutsRepository.remove(workoutId)
     }
 
     override suspend fun send(): SyncResult {
@@ -92,12 +140,22 @@ class ApiWorkoutsRepository(
                 pending.templateId
             }
             when (workoutsApi.putWorkout(pending.workoutId, templateId, pending.workout)) {
-                is ApiResult.Success -> {
+                is ApiResult.Success -> mutex.withLock {
                     // Stored before it's removed, so it never goes missing from completedWorkouts.
                     val sent = pending.workout.toCompletedWorkout(pending.workoutId, templateId)
                     workoutDao.replaceWorkout(sent.toEntity(), sent.toSetEntities())
-                    pendingWorkoutsRepository.remove(pending.workoutId)
+                    // One changed while it was being sent stays, to be sent again.
+                    if (pending in pendingWorkoutsRepository.workouts.first()) pendingWorkoutsRepository.remove(pending.workoutId)
                 }
+                ApiResult.ServerError, is ApiResult.Rejected -> rejected = true
+                ApiResult.NetworkError -> return SyncResult.NetworkError
+                ApiResult.Unauthorized -> return SyncResult.NotLoggedIn
+            }
+        }
+        // They stay marked as deleted until a refresh shows that the server no longer has them.
+        for ((workoutId) in workoutDao.observeDeletedWorkouts().first()) {
+            when (workoutsApi.deleteWorkout(workoutId)) {
+                is ApiResult.Success -> {}
                 ApiResult.ServerError, is ApiResult.Rejected -> rejected = true
                 ApiResult.NetworkError -> return SyncResult.NetworkError
                 ApiResult.Unauthorized -> return SyncResult.NotLoggedIn
@@ -118,20 +176,6 @@ class ApiWorkoutsRepository(
 
     private fun FinishedWorkout.toCompletedWorkout(workoutId: Uuid, templateId: Uuid) =
         CompletedWorkout(workoutId, templateId, name, startedAt, completedAt, exercises)
-
-    /** Sets were stored in workout order, which is grouped by exercise. */
-    private fun WorkoutWithSets.toCompletedWorkout() = CompletedWorkout(
-        id = workout.workoutId,
-        templateId = workout.templateId,
-        name = workout.name,
-        startedAt = workout.startedAt,
-        completedAt = workout.completedAt,
-        exercises = sets.sortedBy { it.position }
-            .groupBy { it.exerciseId }
-            .map { (exerciseId, sets) ->
-                WorkoutExercise(exerciseId, sets.first().exerciseName, sets.map { WorkoutSet(it.reps, it.weightGrams) })
-            }
-    )
 
     private fun CompletedWorkout.toEntity() = WorkoutEntity(id, templateId, name, startedAt, completedAt)
 
@@ -162,3 +206,17 @@ class ApiWorkoutsRepository(
             ApiResult.Unauthorized -> ApiResult.Unauthorized
         }
 }
+
+/** Sets were stored in workout order, which is grouped by exercise. */
+internal fun WorkoutWithSets.toCompletedWorkout() = CompletedWorkout(
+    id = workout.workoutId,
+    templateId = workout.templateId,
+    name = workout.name,
+    startedAt = workout.startedAt,
+    completedAt = workout.completedAt,
+    exercises = sets.sortedBy { it.position }
+        .groupBy { it.exerciseId }
+        .map { (exerciseId, sets) ->
+            WorkoutExercise(exerciseId, sets.first().exerciseName, sets.map { WorkoutSet(it.reps, it.weightGrams) })
+        }
+)

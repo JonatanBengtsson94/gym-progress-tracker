@@ -22,6 +22,7 @@ type WorkoutService interface {
 	GetWorkoutsOfUser(ctx context.Context, userId uint32, ownerId uint32) ([]Workout, error)
 	GetWorkoutsByTemplate(context.Context, uint32, uuid.UUID) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
+	DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
 
 type WorkoutHandler struct {
@@ -265,4 +266,26 @@ func (h *WorkoutHandler) PutWorkout(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	httpx.WriteJSON(w, status, toWorkoutResponse(stored))
+}
+
+// DeleteWorkout deletes the user's workout with the workout_id in the path and responds
+// 204 No Content, also if they have no such workout. Its template stays.
+func (h *WorkoutHandler) DeleteWorkout(w http.ResponseWriter, r *http.Request) {
+	userId, ok := identity.RequireUserId(w, r)
+	if !ok {
+		return
+	}
+
+	workoutId, err := uuid.Parse(r.PathValue("workoutId"))
+	if err != nil {
+		http.Error(w, "Invalid workout_id", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.service.DeleteWorkout(r.Context(), userId, workoutId); err != nil {
+		httpx.InternalError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

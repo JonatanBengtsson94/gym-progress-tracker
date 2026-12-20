@@ -221,6 +221,42 @@ func (r *PostgresWorkoutRepository) putWorkout(ctx context.Context, userId uint3
 	return workout, created, nil
 }
 
+// DeleteWorkout deletes the user's workout and its sets. It does nothing if the user has no such workout.
+func (r *PostgresWorkoutRepository) DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("Begin transaction failed: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Locking the workout keeps a concurrent put from adding sets to it.
+	query := `
+		SELECT w.workout_id
+		FROM workouts AS w
+		JOIN templates AS t ON t.template_id = w.template_id
+		WHERE w.workout_id = $1 AND t.user_id = $2
+		FOR UPDATE OF w
+	`
+	err = tx.QueryRow(ctx, query, workoutId, userId).Scan(&workoutId)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("Get workout failed: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM sets WHERE workout_id = $1`, workoutId); err != nil {
+		return fmt.Errorf("Delete sets failed: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM workouts WHERE workout_id = $1`, workoutId); err != nil {
+		return fmt.Errorf("Delete workout failed: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("Commit transaction failed: %w", err)
+	}
+	return nil
+}
+
 // insertWorkout stores workout without its sets, under its template or, when
 // Template.TemplateId is unset, a new one named Template.TemplateName.
 func insertWorkout(ctx context.Context, tx pgx.Tx, userId uint32, workout *Workout) error {

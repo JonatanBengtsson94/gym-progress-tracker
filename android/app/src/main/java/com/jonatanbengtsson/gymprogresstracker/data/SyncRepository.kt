@@ -13,8 +13,8 @@ enum class SyncResult {
 /** Brings the device and the server up to date with each other. */
 interface SyncRepository {
     /**
-     * Sends the template renames, the changes to exercises and the saved workouts, then replaces the stored templates, workouts
-     * and exercises with the server's. Stops at a network error or a missing session, leaving the rest for next time.
+     * Sends the template renames, the changes to exercises and the changes to workouts, then replaces the stored
+     * templates, workouts and exercises with the server's. Stops at a network error or a missing session, leaving the rest for next time.
      */
     suspend fun sync(): SyncResult
 }

@@ -70,7 +70,12 @@ class AppContainer(context: Context) {
         pendingWorkoutsRepository
     )
 
-    val templatesRepository: TemplatesRepository = RoomTemplatesRepository(templatesApi, database.templateDao(), pendingWorkoutsRepository)
+    val templatesRepository: TemplatesRepository = RoomTemplatesRepository(
+        templatesApi,
+        database.templateDao(),
+        database.workoutDao(),
+        pendingWorkoutsRepository
+    )
 
     val workoutsRepository: WorkoutsRepository =
         ApiWorkoutsRepository(

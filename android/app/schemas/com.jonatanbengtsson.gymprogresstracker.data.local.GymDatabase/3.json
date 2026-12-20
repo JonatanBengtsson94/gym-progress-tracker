@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "50e1fe27cc748db5bb429a11aab00906",
+    "identityHash": "1d4ba1d42fc93b46c0d43b133a32b455",
     "entities": [
       {
         "tableName": "active_workout",
@@ -163,6 +163,24 @@
           "autoGenerate": false,
           "columnNames": [
             "exercise_id"
+          ]
+        }
+      },
+      {
+        "tableName": "deleted_workout",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`workout_id` TEXT NOT NULL, PRIMARY KEY(`workout_id`))",
+        "fields": [
+          {
+            "fieldPath": "workoutId",
+            "columnName": "workout_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "workout_id"
           ]
         }
       },
@@ -568,7 +586,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '50e1fe27cc748db5bb429a11aab00906')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1d4ba1d42fc93b46c0d43b133a32b455')"
     ]
   }
 }

@@ -84,4 +84,15 @@ class HttpWorkoutsApiTest {
 
         assertEquals(ApiResult.Rejected(400), api.putWorkout(workoutId, templateId, workout))
     }
+
+    @Test
+    fun `deleteWorkout deletes the workout`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        assertEquals(ApiResult.Success(Unit), api.deleteWorkout(workoutId))
+
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/workouts/$workoutId", request.path)
+    }
 }

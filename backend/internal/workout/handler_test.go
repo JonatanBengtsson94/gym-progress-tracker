@@ -28,6 +28,7 @@ type mockWorkoutService struct {
 	getOfUserFunc     func(ctx context.Context, userId uint32, ownerId uint32) ([]workout.Workout, error)
 	getByTemplateFunc func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error)
 	putWorkoutFunc    func(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error)
+	deleteWorkoutFunc func(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
 
 func (m *mockWorkoutService) GetWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error) {
@@ -48,6 +49,10 @@ func (m *mockWorkoutService) GetWorkoutsByTemplate(ctx context.Context, userId u
 
 func (m *mockWorkoutService) PutWorkout(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error) {
 	return m.putWorkoutFunc(ctx, userId, w)
+}
+
+func (m *mockWorkoutService) DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error {
+	return m.deleteWorkoutFunc(ctx, userId, workoutId)
 }
 
 func newGetWorkoutRequest(userId uint32, workoutId string, authenticated bool) *http.Request {
@@ -1061,6 +1066,52 @@ func TestWorkoutHandler_GetWorkoutsOfUser_Errors(t *testing.T) {
 
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("expected status %d, got %d", tt.wantStatus, rec.Code)
+			}
+		})
+	}
+}
+
+func TestWorkoutHandler_DeleteWorkout(t *testing.T) {
+	tests := []struct {
+		name          string
+		workoutId     string
+		authenticated bool
+		serviceErr    error
+		wantStatus    int
+		wantCalled    bool
+	}{
+		{"deleted", testutil.Id(1).String(), true, nil, http.StatusNoContent, true},
+		{"not logged in", testutil.Id(1).String(), false, nil, http.StatusUnauthorized, false},
+		{"invalid id", "abc", true, nil, http.StatusBadRequest, false},
+		{"service error", testutil.Id(1).String(), true, errors.New("database is down"), http.StatusInternalServerError, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			called := false
+			service := &mockWorkoutService{
+				deleteWorkoutFunc: func(ctx context.Context, userId uint32, workoutId uuid.UUID) error {
+					called = true
+					if userId != 7 || workoutId != testutil.Id(1) {
+						t.Errorf("expected workout %v of user 7, got %v of user %d", testutil.Id(1), workoutId, userId)
+					}
+					return tt.serviceErr
+				},
+			}
+			req := httptest.NewRequest(http.MethodDelete, "/workouts/"+tt.workoutId, nil)
+			req.SetPathValue("workoutId", tt.workoutId)
+			if tt.authenticated {
+				req = req.WithContext(identity.ContextWithUserId(req.Context(), 7))
+			}
+			rec := httptest.NewRecorder()
+
+			workout.NewWorkoutHandler(service).DeleteWorkout(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("expected status %d, got %d", tt.wantStatus, rec.Code)
+			}
+			if called != tt.wantCalled {
+				t.Errorf("expected service called to be %v, got %v", tt.wantCalled, called)
 			}
 		})
 	}

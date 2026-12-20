@@ -18,6 +18,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.data.SyncRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
@@ -26,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import kotlin.uuid.Uuid
 
 /** Exercises UserScreen wired to a real UserViewModel, with the session and syncing faked. */
@@ -49,6 +51,9 @@ class UserScreenTest {
         override val pendingCount = MutableStateFlow(1)
         override val completedWorkouts = MutableStateFlow(emptyList<CompletedWorkout>())
         override suspend fun save(workoutId: Uuid, workout: FinishedWorkout) = error("Not used on the user screen")
+        override suspend fun edit(workoutId: Uuid, startedAt: Instant, completedAt: Instant, exercises: List<WorkoutExercise>) =
+            error("Not used on the user screen")
+        override suspend fun delete(workoutId: Uuid) = error("Not used on the user screen")
         override suspend fun send() = error("Not used on the user screen")
         override suspend fun refresh() = error("Not used on the user screen")
     }

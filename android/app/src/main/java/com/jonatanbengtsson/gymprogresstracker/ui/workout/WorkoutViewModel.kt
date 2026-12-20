@@ -135,10 +135,7 @@ class WorkoutViewModel(
     }
 
     /** Adds an uncompleted set to the exercise, prefilled with its last set's weight and reps. */
-    fun addSet(exerciseId: Uuid) = updateSets(exerciseId) { sets ->
-        val id = (sets.maxOfOrNull { it.id } ?: -1) + 1
-        sets + (sets.lastOrNull()?.copy(completed = false, id = id) ?: SetEntry(id = id))
-    }
+    fun addSet(exerciseId: Uuid) = updateSets(exerciseId) { it.withAddedSet() }
 
     /** Toggles whether the set is completed. Ignored for a set that [SetEntry.canComplete] rules out. */
     fun toggleSetCompleted(exerciseId: Uuid, setIndex: Int) = updateSet(exerciseId, setIndex) { set ->
@@ -241,9 +238,17 @@ class WorkoutViewModel(
                 WorkoutViewModel(appContainer.exercisesRepository, appContainer.activeWorkoutRepository, appContainer.workoutsRepository)
             }
         }
-
-        private val WEIGHT_INPUT = Regex("""\d{0,4}([.,]\d{0,2})?""")
-        // The backend stores reps as a uint8, so three digits is the most it can take.
-        private val REPS_INPUT = Regex("""\d{0,3}""")
     }
+}
+
+/** What can be typed as a set's weight: kg with at most two decimals. */
+internal val WEIGHT_INPUT = Regex("""\d{0,4}([.,]\d{0,2})?""")
+
+/** What can be typed as a set's reps. The backend stores them as a uint8, so three digits is the most it can take. */
+internal val REPS_INPUT = Regex("""\d{0,3}""")
+
+/** The sets with an uncompleted one added, prefilled with the last set's weight and reps. */
+internal fun List<SetEntry>.withAddedSet(): List<SetEntry> {
+    val id = (maxOfOrNull { it.id } ?: -1) + 1
+    return this + (lastOrNull()?.copy(completed = false, id = id) ?: SetEntry(id = id))
 }

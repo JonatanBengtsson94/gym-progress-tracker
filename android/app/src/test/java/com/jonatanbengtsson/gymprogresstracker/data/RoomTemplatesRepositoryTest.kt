@@ -253,7 +253,10 @@ class RoomTemplatesRepositoryTest {
         val templatesRepository = RoomTemplatesRepository(templatesApi, dao, pendingWorkoutsRepository)
         val workoutsRepository =
             ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, FakeWorkoutDao())
-        val exercisesRepository = FakeExercisesRepository().apply { refreshResult.complete(RefreshResult.Success) }
+        val exercisesRepository = FakeExercisesRepository().apply {
+            sendChangesResult.complete(SyncResult.Success)
+            refreshResult.complete(RefreshResult.Success)
+        }
         val syncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
         templatesRepository.refresh()
         val chestDay = FinishedWorkout("Chest Day", Instant.parse("2026-10-04T17:00:00Z"), Instant.parse("2026-10-04T18:00:00Z"), listOf(squat))

@@ -107,6 +107,40 @@ class WorkoutViewModelTest {
     }
 
     @Test
+    fun `a created exercise is added to the workout and can be picked from then on`() {
+        viewModel.addExercise(squat)
+
+        viewModel.createExercise("Zercher Squat")
+
+        val created = Exercise(testId(100), "Zercher Squat")
+        assertEquals(listOf(squat, created), workoutExercises())
+        assertEquals(listOf(created), viewModel.uiState.exercises)
+        assertEquals(setOf(created.id), viewModel.uiState.ownExerciseIds)
+    }
+
+    @Test
+    fun `creating an exercise that already exists adds the existing one`() {
+        exercisesRepository.exercises.value = listOf(squat)
+
+        viewModel.createExercise("squat (barbell)")
+
+        assertEquals(listOf(squat), workoutExercises())
+    }
+
+    @Test
+    fun `exercises can be renamed, and deleted without leaving the workout`() {
+        viewModel.createExercise("Zerchr Squat")
+        val created = Exercise(testId(100), "Zerchr Squat")
+
+        viewModel.renameExercise(created.id, "Zercher Squat")
+        assertEquals(listOf(created.copy(name = "Zercher Squat")), viewModel.uiState.exercises)
+
+        viewModel.deleteExercise(created.id)
+        assertEquals(emptyList<Exercise>(), viewModel.uiState.exercises)
+        assertEquals(listOf(created.id), workoutExercises().map { it.id })
+    }
+
+    @Test
     fun `removing an exercise keeps the others in order`() {
         viewModel.addExercise(squat)
         viewModel.addExercise(benchPress)

@@ -53,7 +53,26 @@ data class ActiveWorkout(
     val exercises: List<WorkoutExerciseEntry> = emptyList(),
     /** The id the workout is saved to the server under, null until the first time it's saved. */
     val workoutId: Uuid? = null
-)
+) {
+    /**
+     * The workout with [replacement] in place of the exercise [exerciseId]. If it has both, their sets are
+     * put together where the first of them is.
+     */
+    fun replaceExercise(exerciseId: Uuid, replacement: Exercise): ActiveWorkout {
+        if (exercises.none { it.exercise.id == exerciseId }) return this
+        val replaced = exercises.filter { it.exercise.id == exerciseId || it.exercise.id == replacement.id }
+        val sets = replaced.flatMap { it.sets }.mapIndexed { index, set -> set.copy(id = index) }
+        return copy(
+            exercises = exercises.mapNotNull { entry ->
+                when (entry) {
+                    replaced.first() -> WorkoutExerciseEntry(replacement, sets)
+                    in replaced -> null
+                    else -> entry
+                }
+            }
+        )
+    }
+}
 
 /** The workout being logged, kept on the device so it outlives both the screen and the app's process. */
 interface ActiveWorkoutRepository {

@@ -207,3 +207,11 @@ fun FriendProfileContentPreview() {
         )
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun RemoveFriendDialogPreview() {
+    GymProgressTrackerTheme {
+        RemoveFriendDialog(name = "Bob Brown", onConfirm = {}, onDismiss = {})
+    }
+}

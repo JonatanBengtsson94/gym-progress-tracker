@@ -23,6 +23,17 @@ class FakePendingWorkoutsRepository(workouts: List<PendingWorkout> = emptyList()
         }
     }
 
+    override suspend fun replaceExercise(exerciseId: Uuid, replacement: Exercise) {
+        workouts.update { pending ->
+            pending.map { saved ->
+                val exercises = saved.workout.exercises.map {
+                    if (it.exerciseId == exerciseId) it.copy(exerciseId = replacement.id, name = replacement.name) else it
+                }
+                saved.copy(workout = saved.workout.copy(exercises = exercises))
+            }
+        }
+    }
+
     override suspend fun clear() {
         workouts.value = emptyList()
     }

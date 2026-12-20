@@ -576,3 +576,73 @@ func containsExerciseName(exercises []exercise.Exercise, name string) bool {
 	}
 	return false
 }
+
+func TestExerciseRepository_DeleteExercise(t *testing.T) {
+	ctx := t.Context()
+	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
+	if err != nil {
+		t.Fatalf("NewExerciseRepository returned error: %v", err)
+	}
+	created, _, err := repo.CreateExercise(ctx, exercise.Exercise{ExerciseId: uuid.NewV7(), ExerciseName: "Sissy Squat", UserId: 1})
+	if err != nil {
+		t.Fatalf("CreateExercise returned error: %v", err)
+	}
+
+	// Another user's delete changes nothing.
+	if err := repo.DeleteExercise(ctx, 2, created.ExerciseId); err != nil {
+		t.Fatalf("DeleteExercise returned error: %v", err)
+	}
+	exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	if err != nil {
+		t.Fatalf("GetExercises returned error: %v", err)
+	}
+	if !containsExercise(exercises, created.ExerciseId, "Sissy Squat") {
+		t.Fatalf("expected the exercise to be kept, got %+v", exercises)
+	}
+
+	// The second time there is nothing left to delete.
+	for range 2 {
+		if err := repo.DeleteExercise(ctx, 1, created.ExerciseId); err != nil {
+			t.Fatalf("DeleteExercise returned error: %v", err)
+		}
+	}
+	exercises, err = repo.GetExercisesByUserId(ctx, 1)
+	if err != nil {
+		t.Fatalf("GetExercises returned error: %v", err)
+	}
+	if containsExerciseName(exercises, "Sissy Squat") {
+		t.Errorf("expected the exercise to be gone, got %+v", exercises)
+	}
+	if !exerciseExists(t, created.ExerciseId) {
+		t.Error("expected the row to be kept for the workouts logged with it")
+	}
+
+	if _, err := repo.ModifyExercise(ctx, exercise.Exercise{ExerciseId: created.ExerciseId, ExerciseName: "Squat Sissy", UserId: 1}); !errors.Is(err, exercise.ErrExerciseNotFound) {
+		t.Errorf("expected ErrExerciseNotFound renaming a deleted exercise, got %v", err)
+	}
+
+	again := exercise.Exercise{ExerciseId: uuid.NewV7(), ExerciseName: "sissy squat", UserId: 1}
+	got, isNew, err := repo.CreateExercise(ctx, again)
+	if err != nil {
+		t.Fatalf("CreateExercise returned error: %v", err)
+	}
+	if !isNew || got != again {
+		t.Errorf("expected the name to be free for %+v, got %+v, created %v", again, got, isNew)
+	}
+}
+
+func TestExerciseRepository_DeleteExercise_GlobalExercise(t *testing.T) {
+	ctx := t.Context()
+	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
+	if err != nil {
+		t.Fatalf("NewExerciseRepository returned error: %v", err)
+	}
+	benchPressId, err := testutil.GlobalExerciseId(ctx, testPool, "Bench Press (Barbell)")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := repo.DeleteExercise(ctx, 1, benchPressId); !errors.Is(err, exercise.ErrCannotModifyGlobalExercise) {
+		t.Fatalf("expected ErrCannotModifyGlobalExercise, got %v", err)
+	}
+}

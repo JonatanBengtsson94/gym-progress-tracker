@@ -607,6 +607,41 @@ func TestIntegration_ModifyExercise_DuplicateName(t *testing.T) {
 	}
 }
 
+func TestIntegration_DeleteExercise_WorkoutsKeepIt(t *testing.T) {
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "alice", "secret")
+	created := mustCreateExercise(t, router, token, "Cable Kickback")
+
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if rec := send(http.MethodDelete, fmt.Sprintf("/exercises/%v", created.ExerciseId), ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("expected status 204, got %d", rec.Code)
+	}
+	if rec := send(http.MethodGet, "/exercises", ""); strings.Contains(rec.Body.String(), "Cable Kickback") {
+		t.Errorf("expected the exercise to be gone, got %s", rec.Body)
+	}
+
+	// A workout logged offline before the exercise was deleted can still be synced.
+	templateId, workoutPath := uuid.NewV7(), "/workouts/"+uuid.NewV7().String()
+	if rec := send(http.MethodPut, "/templates/"+templateId.String(), `{"template_name":"Kickback day"}`); rec.Code >= 300 {
+		t.Fatalf("expected the template to be created, got %d: %s", rec.Code, rec.Body)
+	}
+	workout := fmt.Sprintf(`{"template_id":"%v","started_at":"2026-12-01T17:00:00Z","completed_at":"2026-12-01T18:00:00Z",
+		"exercises":[{"exercise_id":"%v","sets":[{"reps":5,"weight_grams":20000}]}]}`, templateId, created.ExerciseId)
+	if rec := send(http.MethodPut, workoutPath, workout); rec.Code >= 300 {
+		t.Fatalf("expected the workout to be stored, got %d: %s", rec.Code, rec.Body)
+	}
+	if rec := send(http.MethodGet, workoutPath, ""); !strings.Contains(rec.Body.String(), "Cable Kickback") {
+		t.Errorf("expected the workout to keep the exercise, got %s", rec.Body)
+	}
+}
+
 func TestIntegration_GetWorkout(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")

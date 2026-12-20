@@ -110,4 +110,16 @@ class PendingWorkoutDaoTest {
 
         assertEquals(listOf(legDay, pushDay.copy(name = "Push")), dao.observeWorkouts().first().map { it.workout })
     }
+
+    @Test
+    fun replacingAnExerciseChangesOnlyItsSets() = runTest {
+        dao.replaceWorkout(pushDay, pushDaySets)
+
+        dao.replaceExercise(testId(2), newId = testId(9), newName = "Chest Press (Machine)")
+
+        assertEquals(
+            listOf(pushDaySets[0], pushDaySets[1].copy(exerciseId = testId(9), exerciseName = "Chest Press (Machine)")),
+            dao.observeWorkouts().first().single().sets.sortedBy { it.position }
+        )
+    }
 }

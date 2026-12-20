@@ -74,6 +74,9 @@ class WorkoutContentTest {
                         state = state.copy(name = it)
                     },
                     onExerciseSelected = { selectedExercises += it },
+                    onCreateExercise = { setEvents += "create $it" },
+                    onRenameExercise = { id, name -> setEvents += "rename $id $name" },
+                    onDeleteExercise = { setEvents += "delete $it" },
                     onRemoveExercise = { setEvents += "remove exercise $it" },
                     onAddSet = { setEvents += "add $it" },
                     onRemoveSet = { id, index -> setEvents += "remove $id $index" },
@@ -265,6 +268,79 @@ class WorkoutContentTest {
         openExercisePicker()
 
         composeRule.onNodeWithText("Bench Press (Barbell)").assertIsDisplayed()
+    }
+
+    private val nameDialogField = hasSetTextAction() and hasAnyAncestor(isDialog())
+
+    @Test
+    fun creatingAnExerciseStartsFromTheSearchAndClosesThePicker() {
+        setContent(WorkoutUiState(exercises = listOf(benchPress, squat)))
+        openExercisePicker()
+        composeRule.onNode(hasSetTextAction()).performTextInput("Zercher")
+
+        composeRule.onNodeWithText(str(R.string.workout_create_exercise)).performClick()
+        composeRule.onNode(nameDialogField).performTextInput(" Squat ")
+        composeRule.onNodeWithText(str(R.string.create_exercise_confirm)).performClick()
+
+        assertEquals(listOf("create Zercher Squat"), setEvents)
+        composeRule.onNodeWithText(str(R.string.workout_choose_exercise)).assertDoesNotExist()
+    }
+
+    @Test
+    fun anExerciseCannotBeCreatedWithoutANameOrWithOneThatIsTaken() {
+        setContent(WorkoutUiState(exercises = listOf(benchPress, squat)))
+        openExercisePicker()
+        composeRule.onNodeWithText(str(R.string.workout_create_exercise)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.create_exercise_confirm)).assertIsNotEnabled()
+
+        composeRule.onNode(nameDialogField).performTextInput("squat (barbell)")
+
+        composeRule.onNodeWithText(str(R.string.exercise_name_taken)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.create_exercise_confirm)).assertIsNotEnabled()
+    }
+
+    private fun openMenu(exercise: Exercise) =
+        composeRule.onNodeWithContentDescription(str(R.string.exercise_menu, exercise.name)).performClick()
+
+    @Test
+    fun onlyTheUsersOwnExercisesHaveAMenu() {
+        setContent(WorkoutUiState(exercises = listOf(benchPress, squat), ownExerciseIds = setOf(squat.id)))
+        openExercisePicker()
+
+        composeRule.onNodeWithContentDescription(str(R.string.exercise_menu, squat.name)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(str(R.string.exercise_menu, benchPress.name)).assertDoesNotExist()
+    }
+
+    @Test
+    fun renamingAnExerciseStartsFromItsNameAndReportsTheNewOne() {
+        setContent(WorkoutUiState(exercises = listOf(benchPress, squat), ownExerciseIds = setOf(squat.id)))
+        openExercisePicker()
+        openMenu(squat)
+
+        composeRule.onNodeWithText(str(R.string.exercise_menu_rename)).performClick()
+        composeRule.onNode(nameDialogField).performTextInput(" 2")
+        composeRule.onNodeWithText(str(R.string.rename_exercise_confirm)).performClick()
+
+        assertEquals(listOf("rename ${squat.id} Squat (Barbell) 2"), setEvents)
+        composeRule.onNodeWithText(str(R.string.workout_choose_exercise)).assertIsDisplayed()
+    }
+
+    @Test
+    fun deletingAnExerciseAsksFirst() {
+        setContent(WorkoutUiState(exercises = listOf(benchPress, squat), ownExerciseIds = setOf(squat.id)))
+        openExercisePicker()
+        openMenu(squat)
+
+        composeRule.onNodeWithText(str(R.string.exercise_menu_delete)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.delete_exercise_title, squat.name)).assertIsDisplayed()
+        assertEquals(emptyList<String>(), setEvents)
+
+        composeRule.onNode(hasText(str(R.string.delete_exercise_confirm)) and hasAnyAncestor(isDialog())).performClick()
+
+        assertEquals(listOf("delete ${squat.id}"), setEvents)
+        composeRule.onNodeWithText(str(R.string.delete_exercise_title, squat.name)).assertDoesNotExist()
     }
 
     @Test

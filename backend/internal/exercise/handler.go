@@ -15,6 +15,7 @@ type ExerciseService interface {
 	GetExercises(context.Context, uint32) ([]Exercise, error)
 	CreateExercise(context.Context, Exercise) (exercise Exercise, created bool, err error)
 	ModifyExercise(context.Context, Exercise) (Exercise, error)
+	DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error
 }
 
 type ExerciseHandler struct {
@@ -157,4 +158,32 @@ func (h *ExerciseHandler) ModifyExercise(w http.ResponseWriter, r *http.Request)
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, ExerciseResponse{ExerciseId: modifiedExercise.ExerciseId, ExerciseName: modifiedExercise.ExerciseName})
+}
+
+// DeleteExercise deletes the user's own exercise with the exercise_id in the path and responds
+// 204 No Content, also if there was nothing to delete. Workouts logged with it keep it. A global
+// exercise is 403 Forbidden.
+func (h *ExerciseHandler) DeleteExercise(w http.ResponseWriter, r *http.Request) {
+	userId, ok := identity.RequireUserId(w, r)
+	if !ok {
+		return
+	}
+
+	exerciseId, err := uuid.Parse(r.PathValue("exerciseId"))
+	if err != nil {
+		http.Error(w, "Invalid exercise_id", http.StatusBadRequest)
+		return
+	}
+
+	err = h.service.DeleteExercise(r.Context(), userId, exerciseId)
+	switch {
+	case errors.Is(err, ErrCannotModifyGlobalExercise):
+		http.Error(w, "Cannot delete a global exercise", http.StatusForbidden)
+		return
+	case err != nil:
+		httpx.InternalError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

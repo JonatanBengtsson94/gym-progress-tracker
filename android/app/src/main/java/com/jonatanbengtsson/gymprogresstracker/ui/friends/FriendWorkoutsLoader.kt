@@ -15,9 +15,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 
 /**
  * Shows [content] once the workouts of the friend [friendId] are in memory, and how fetching them goes
@@ -64,5 +66,21 @@ internal fun FriendWorkoutsStatus(errorMessage: Int?, onRetry: () -> Unit, modif
             )
             TextButton(onClick = onRetry) { Text(stringResource(R.string.friend_retry)) }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun FriendWorkoutsLoadingPreview() {
+    GymProgressTrackerTheme {
+        FriendWorkoutsLoading(errorMessage = null, onRetry = {}, onBack = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun FriendWorkoutsLoadingErrorPreview() {
+    GymProgressTrackerTheme {
+        FriendWorkoutsLoading(errorMessage = R.string.friends_error_network, onRetry = {}, onBack = {})
     }
 }

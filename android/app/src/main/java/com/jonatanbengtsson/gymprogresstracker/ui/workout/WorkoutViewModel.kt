@@ -40,6 +40,8 @@ data class WorkoutUiState(
     val workoutExercises: List<WorkoutExerciseEntry> = emptyList(),
     /** The exercises stored on the device, to pick from. */
     val exercises: List<Exercise> = emptyList(),
+    /** The ids of the [exercises] that are the user's own, which can be renamed and deleted. */
+    val ownExerciseIds: Set<Uuid> = emptySet(),
     /** True while the workout is being saved. */
     val isSaving: Boolean = false,
     /** Why the workout couldn't be saved last time. */
@@ -85,6 +87,9 @@ class WorkoutViewModel(
             exercisesRepository.exercises.collect { exercises -> uiState = uiState.copy(exercises = exercises) }
         }
         viewModelScope.launch {
+            exercisesRepository.ownExerciseIds.collect { ids -> uiState = uiState.copy(ownExerciseIds = ids) }
+        }
+        viewModelScope.launch {
             workoutsRepository.completedWorkouts.collect { completedWorkouts = it }
         }
         viewModelScope.launch { exercisesRepository.fetchGlobalIfNoneStored() }
@@ -108,6 +113,21 @@ class WorkoutViewModel(
         updateExercises { exercises ->
             if (exercises.any { it.exercise.id == exercise.id }) exercises else exercises + entry
         }
+    }
+
+    /** Creates one of the user's own exercises named [name], unless there's one with that name already, and adds it. */
+    fun createExercise(name: String) {
+        viewModelScope.launch { exercisesRepository.create(name)?.let(::addExercise) }
+    }
+
+    /** Renames the user's own exercise [exerciseId], unless another exercise has the name. */
+    fun renameExercise(exerciseId: Uuid, name: String) {
+        viewModelScope.launch { exercisesRepository.rename(exerciseId, name) }
+    }
+
+    /** Deletes the user's own exercise [exerciseId]. The workout in progress keeps it if it has it. */
+    fun deleteExercise(exerciseId: Uuid) {
+        viewModelScope.launch { exercisesRepository.delete(exerciseId) }
     }
 
     fun removeExercise(exerciseId: Uuid) = updateExercises { exercises ->

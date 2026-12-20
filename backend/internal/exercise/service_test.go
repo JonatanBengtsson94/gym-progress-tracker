@@ -15,6 +15,11 @@ type mockExerciseRepository struct {
 	getExerciseFunc    func(ctx context.Context, userId uint32) ([]exercise.Exercise, error)
 	createExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, bool, error)
 	modifyExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, error)
+	deleteExerciseFunc func(ctx context.Context, userId uint32, exerciseId uuid.UUID) error
+}
+
+func (m *mockExerciseRepository) DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error {
+	return m.deleteExerciseFunc(ctx, userId, exerciseId)
 }
 
 func (m *mockExerciseRepository) GetGlobalExercises(ctx context.Context) ([]exercise.Exercise, error) {

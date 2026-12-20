@@ -46,6 +46,10 @@ class RoomPendingWorkoutsRepositoryTest {
             workouts.value = workouts.value.map { if (it.templateId == templateId) it.copy(name = name) else it }
         }
 
+        override suspend fun replaceExercise(exerciseId: Uuid, newId: Uuid, newName: String) {
+            sets = sets.map { if (it.exerciseId == exerciseId) it.copy(exerciseId = newId, exerciseName = newName) else it }
+        }
+
         override suspend fun insertWorkout(workout: PendingWorkoutEntity) = error("Stored as a whole by replaceWorkout")
         override suspend fun insertSets(sets: List<PendingWorkoutSetEntity>) = error("Stored as a whole by replaceWorkout")
     }
@@ -144,6 +148,18 @@ class RoomPendingWorkoutsRepositoryTest {
         assertEquals(
             listOf(workout.copy(workout = workout.workout.copy(name = "Push")), other),
             repository.workouts.first()
+        )
+    }
+
+    @Test
+    fun `replacing an exercise with one the workout already has puts their sets together`() = runTest {
+        repository.add(workout)
+
+        repository.replaceExercise(testId(2), Exercise(testId(1), "Squat (Barbell)"))
+
+        assertEquals(
+            listOf(WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 100000), WorkoutSet(3, 102500), WorkoutSet(8, 60000)))),
+            repository.workouts.first().single().workout.exercises
         )
     }
 }

@@ -21,8 +21,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.tooling.preview.Preview
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.fitsTemplateName
+import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 
 /**
  * Asks for a new name for the template named [name], with the name selected so typing replaces it.
@@ -77,4 +79,20 @@ fun RenameTemplateDialog(
             }
         }
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun RenameTemplateDialogPreview() {
+    GymProgressTrackerTheme {
+        RenameTemplateDialog(name = "Push day", isTaken = { false }, onConfirm = {}, onDismiss = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun RenameTemplateDialogNameTakenPreview() {
+    GymProgressTrackerTheme {
+        RenameTemplateDialog(name = "Leg day", isTaken = { true }, onConfirm = {}, onDismiss = {})
+    }
 }

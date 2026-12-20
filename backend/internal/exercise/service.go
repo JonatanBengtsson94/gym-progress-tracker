@@ -13,6 +13,7 @@ type ExerciseRepository interface {
 	GetExercisesByUserId(context.Context, uint32) ([]Exercise, error)
 	CreateExercise(context.Context, Exercise) (exercise Exercise, created bool, err error)
 	ModifyExercise(context.Context, Exercise) (Exercise, error)
+	DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error
 }
 
 type ExerciseServiceImpl struct {
@@ -71,4 +72,9 @@ func (s *ExerciseServiceImpl) ModifyExercise(ctx context.Context, exercise Exerc
 		return Exercise{}, ErrExerciseNameRequired
 	}
 	return s.repo.ModifyExercise(ctx, exercise)
+}
+
+// DeleteExercise deletes the user's own exercise. Workouts logged with it keep it.
+func (s *ExerciseServiceImpl) DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error {
+	return s.repo.DeleteExercise(ctx, userId, exerciseId)
 }

@@ -19,7 +19,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.tooling.preview.Preview
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 
 /** Asks for the username of someone to be friends with. [onSend] gets it trimmed. */
 @Composable
@@ -64,4 +66,24 @@ fun AddFriendDialog(uiState: AddFriendUiState, onSend: (username: String) -> Uni
             }
         }
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AddFriendDialogPreview() {
+    GymProgressTrackerTheme {
+        AddFriendDialog(uiState = AddFriendUiState(), onSend = {}, onDismiss = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AddFriendDialogErrorPreview() {
+    GymProgressTrackerTheme {
+        AddFriendDialog(
+            uiState = AddFriendUiState(errorMessage = R.string.add_friend_error_unknown_user),
+            onSend = {},
+            onDismiss = {}
+        )
+    }
 }

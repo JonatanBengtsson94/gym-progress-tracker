@@ -34,6 +34,9 @@ interface PendingWorkoutDao {
     @Query("UPDATE pending_workout SET name = :name WHERE template_id = :templateId")
     suspend fun renameTemplate(templateId: Uuid, name: String)
 
+    @Query("UPDATE pending_workout_set SET exercise_id = :newId, exercise_name = :newName WHERE exercise_id = :exerciseId")
+    suspend fun replaceExercise(exerciseId: Uuid, newId: Uuid, newName: String)
+
     @Insert
     suspend fun insertWorkout(workout: PendingWorkoutEntity)
 

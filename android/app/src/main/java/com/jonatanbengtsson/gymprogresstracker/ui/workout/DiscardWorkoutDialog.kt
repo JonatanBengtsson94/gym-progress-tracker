@@ -5,7 +5,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 
 /** Asks before throwing away the workout in progress. */
 @Composable
@@ -25,4 +27,12 @@ fun DiscardWorkoutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
             }
         }
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DiscardWorkoutDialogPreview() {
+    GymProgressTrackerTheme {
+        DiscardWorkoutDialog(onConfirm = {}, onDismiss = {})
+    }
 }

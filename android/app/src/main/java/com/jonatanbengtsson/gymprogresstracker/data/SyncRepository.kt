@@ -13,7 +13,7 @@ enum class SyncResult {
 /** Brings the device and the server up to date with each other. */
 interface SyncRepository {
     /**
-     * Sends the template renames and the saved workouts, then replaces the stored templates, workouts
+     * Sends the template renames, the changes to exercises and the saved workouts, then replaces the stored templates, workouts
      * and exercises with the server's. Stops at a network error or a missing session, leaving the rest for next time.
      */
     suspend fun sync(): SyncResult
@@ -27,8 +27,9 @@ class DefaultSyncRepository(
 
     override suspend fun sync(): SyncResult {
         var rejected = false
-        // Renames go first, so a workout named like a template's old name doesn't get logged under it.
-        for (send in listOf(templatesRepository::sendRenames, workoutsRepository::send)) {
+        // Renames go before the workouts, so a workout named like a template's old name doesn't get logged
+        // under it, and so do the exercises, as the server rejects a workout with one it doesn't have.
+        for (send in listOf(templatesRepository::sendRenames, exercisesRepository::sendChanges, workoutsRepository::send)) {
             when (val sent = send()) {
                 SyncResult.Success -> {}
                 SyncResult.ServerError -> rejected = true

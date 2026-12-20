@@ -67,8 +67,8 @@ class UserViewModel(
     }
 
     /**
-     * Sends the saved workouts to the server and downloads the templates, workouts and exercises. Without a
-     * session, asks the user to log in and syncs once they have.
+     * Sends what was saved on the device to the server and downloads the templates, workouts and exercises.
+     * Without a session, asks the user to log in and syncs once they have.
      */
     fun sync() {
         if (uiState.isSyncing) return

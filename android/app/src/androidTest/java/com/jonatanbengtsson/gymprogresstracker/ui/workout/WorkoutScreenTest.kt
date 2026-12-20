@@ -30,6 +30,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.FinishedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.RefreshResult
 import com.jonatanbengtsson.gymprogresstracker.data.RoomPendingWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.RoomTemplatesRepository
+import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
 import com.jonatanbengtsson.gymprogresstracker.data.TemplatesApi
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsApi
 import com.jonatanbengtsson.gymprogresstracker.data.local.GymDatabase
@@ -89,6 +90,11 @@ class WorkoutScreenTest {
             ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, database.workoutDao())
         val exercisesRepository = object : ExercisesRepository {
             override val exercises = MutableStateFlow(emptyList<Exercise>())
+            override suspend fun create(name: String) = null
+            override val ownExerciseIds = MutableStateFlow(emptySet<Uuid>())
+            override suspend fun rename(exerciseId: Uuid, name: String) {}
+            override suspend fun delete(exerciseId: Uuid) {}
+            override suspend fun sendChanges() = SyncResult.Success
             override suspend fun fetchGlobalIfNoneStored() {}
             override suspend fun refresh() = RefreshResult.Success
         }

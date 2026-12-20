@@ -63,7 +63,12 @@ class AppContainer(context: Context) {
 
     private val templatesApi: TemplatesApi = HttpTemplatesApi(apiClient)
 
-    val exercisesRepository: ExercisesRepository = RoomExercisesRepository(HttpExercisesApi(apiClient), database.exerciseDao())
+    val exercisesRepository: ExercisesRepository = RoomExercisesRepository(
+        HttpExercisesApi(apiClient),
+        database.exerciseDao(),
+        activeWorkoutRepository,
+        pendingWorkoutsRepository
+    )
 
     val templatesRepository: TemplatesRepository = RoomTemplatesRepository(templatesApi, database.templateDao(), pendingWorkoutsRepository)
 

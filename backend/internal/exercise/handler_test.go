@@ -21,6 +21,11 @@ type mockExerciseService struct {
 	getExercisesFunc   func(ctx context.Context, userId uint32) ([]exercise.Exercise, error)
 	createExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, bool, error)
 	modifyExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, error)
+	deleteExerciseFunc func(ctx context.Context, userId uint32, exerciseId uuid.UUID) error
+}
+
+func (m *mockExerciseService) DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error {
+	return m.deleteExerciseFunc(ctx, userId, exerciseId)
 }
 
 func (m *mockExerciseService) GetGlobalExercises(ctx context.Context) ([]exercise.Exercise, error) {
@@ -792,5 +797,43 @@ func TestExerciseHandler_ModifyExercise_PathIdWinsOverBodyId(t *testing.T) {
 	}
 	if got.ExerciseId != testutil.Id(7) {
 		t.Errorf("expected service to receive exercise id %v from the path, got %v", testutil.Id(7), got.ExerciseId)
+	}
+}
+
+func TestExerciseHandler_DeleteExercise(t *testing.T) {
+	tests := []struct {
+		name          string
+		exerciseId    string
+		authenticated bool
+		err           error
+		wantStatus    int
+	}{
+		{"deleted", testutil.Id(7).String(), true, nil, http.StatusNoContent},
+		{"global exercise", testutil.Id(7).String(), true, exercise.ErrCannotModifyGlobalExercise, http.StatusForbidden},
+		{"service error", testutil.Id(7).String(), true, errors.New("database is down"), http.StatusInternalServerError},
+		{"invalid id", "abc", true, nil, http.StatusBadRequest},
+		{"unauthorized", testutil.Id(7).String(), false, nil, http.StatusUnauthorized},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &mockExerciseService{
+				deleteExerciseFunc: func(ctx context.Context, userId uint32, exerciseId uuid.UUID) error {
+					if userId != 1 || exerciseId != testutil.Id(7) {
+						t.Errorf("expected user 1 and exercise %v, got %d and %v", testutil.Id(7), userId, exerciseId)
+					}
+					return tt.err
+				},
+			}
+
+			req := newModifyExerciseRequest(1, tt.exerciseId, "", tt.authenticated)
+			rec := httptest.NewRecorder()
+
+			exercise.NewExerciseHandler(service).DeleteExercise(rec, req)
+
+			if rec.Result().StatusCode != tt.wantStatus {
+				t.Fatalf("expected status %d, got %d", tt.wantStatus, rec.Result().StatusCode)
+			}
+		})
 	}
 }

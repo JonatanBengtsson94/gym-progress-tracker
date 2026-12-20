@@ -32,6 +32,9 @@ interface PendingWorkoutsRepository {
     /** Names the workouts logged under the template [templateId] [name], as they're named after it. */
     suspend fun renameTemplate(templateId: Uuid, name: String)
 
+    /** Moves the sets logged for the exercise [exerciseId] to [replacement], in every workout. */
+    suspend fun replaceExercise(exerciseId: Uuid, replacement: Exercise)
+
     suspend fun clear()
 }
 
@@ -54,6 +57,9 @@ class RoomPendingWorkoutsRepository(private val dao: PendingWorkoutDao) : Pendin
     override suspend fun remove(workoutId: Uuid) = dao.deleteWorkout(workoutId)
 
     override suspend fun renameTemplate(templateId: Uuid, name: String) = dao.renameTemplate(templateId, name)
+
+    override suspend fun replaceExercise(exerciseId: Uuid, replacement: Exercise) =
+        dao.replaceExercise(exerciseId, replacement.id, replacement.name)
 
     override suspend fun clear() = dao.deleteWorkouts()
 

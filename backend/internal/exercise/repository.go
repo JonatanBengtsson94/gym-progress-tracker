@@ -31,12 +31,12 @@ func (r *PostgresExerciseRepository) GetGlobalExercises(ctx context.Context) ([]
 	return slices.Clone(r.globalExercises), nil
 }
 
-// GetExercisesByUserId returns the user's own exercises, without the global ones.
+// GetExercisesByUserId returns the user's own exercises, without the global and the deleted ones.
 func (r *PostgresExerciseRepository) GetExercisesByUserId(ctx context.Context, userId uint32) ([]Exercise, error) {
 	query := `
 		SELECT exercise_id, exercise_name
 		FROM exercises
-		WHERE user_id = $1
+		WHERE user_id = $1 AND deleted_at IS NULL
 	`
 	rows, err := r.db.Query(ctx, query, userId)
 	if err != nil {
@@ -99,7 +99,7 @@ func (r *PostgresExerciseRepository) findMatchingExercise(ctx context.Context, e
 		SELECT exercise_id, COALESCE(user_id, 0), exercise_name
 		FROM exercises
 		WHERE exercise_id = $1
-			OR (lower(exercise_name) = lower($3) AND (user_id = $2 OR user_id IS NULL))
+			OR (lower(exercise_name) = lower($3) AND (user_id = $2 OR user_id IS NULL) AND deleted_at IS NULL)
 		ORDER BY exercise_id = $1 DESC, user_id NULLS LAST
 	`
 	rows, err := r.db.Query(ctx, query, exercise.ExerciseId, exercise.UserId, exercise.ExerciseName)
@@ -143,7 +143,7 @@ func (r *PostgresExerciseRepository) ModifyExercise(ctx context.Context, exercis
 	query := `
 		UPDATE exercises
 		SET exercise_name = $1
-		WHERE exercise_id = $2 AND user_id = $3
+		WHERE exercise_id = $2 AND user_id = $3 AND deleted_at IS NULL
 		RETURNING exercise_id
 	`
 	err := r.db.QueryRow(ctx, query, exercise.ExerciseName, exercise.ExerciseId, exercise.UserId).Scan(&exercise.ExerciseId)
@@ -158,6 +158,24 @@ func (r *PostgresExerciseRepository) ModifyExercise(ctx context.Context, exercis
 	}
 
 	return exercise, nil
+}
+
+// DeleteExercise marks the user's own exercise as deleted, which frees its name. It does nothing if
+// the user has no such exercise.
+func (r *PostgresExerciseRepository) DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error {
+	if r.isGlobalExerciseId(exerciseId) {
+		return ErrCannotModifyGlobalExercise
+	}
+
+	query := `
+		UPDATE exercises
+		SET deleted_at = CURRENT_TIMESTAMP
+		WHERE exercise_id = $1 AND user_id = $2 AND deleted_at IS NULL
+	`
+	if _, err := r.db.Exec(ctx, query, exerciseId, userId); err != nil {
+		return fmt.Errorf("Delete exercise failed: %w", err)
+	}
+	return nil
 }
 
 func getGlobalExercisesCache(ctx context.Context, db *pgxpool.Pool) ([]Exercise, error) {

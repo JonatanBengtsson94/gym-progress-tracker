@@ -1,5 +1,6 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -16,9 +17,11 @@ class DefaultSyncRepositoryTest {
         templates: RefreshResult = RefreshResult.Success,
         exercises: RefreshResult = RefreshResult.Success,
         renames: SyncResult = SyncResult.Success,
+        changes: SyncResult = SyncResult.Success,
         workouts: RefreshResult = RefreshResult.Success
     ) {
         templatesRepository.sendRenamesResult.complete(renames)
+        exercisesRepository.sendChangesResult.complete(changes)
         workoutsRepository.sendResult.complete(sent)
         templatesRepository.refreshResult.complete(templates)
         workoutsRepository.refreshResult.complete(workouts)
@@ -26,12 +29,13 @@ class DefaultSyncRepositoryTest {
     }
 
     @Test
-    fun `sends the renames and workouts, then downloads the templates, workouts and exercises`() = runTest {
+    fun `sends the renames, exercise changes and workouts, then downloads the templates, workouts and exercises`() = runTest {
         given(sent = SyncResult.Success)
 
         assertEquals(SyncResult.Success, repository.sync())
 
         assertEquals(1, templatesRepository.renameSends)
+        assertEquals(1, exercisesRepository.changeSends)
         assertEquals(1, workoutsRepository.sends)
         assertEquals(1, templatesRepository.refreshes)
         assertEquals(1, workoutsRepository.refreshes)
@@ -57,6 +61,29 @@ class DefaultSyncRepositoryTest {
         assertEquals(1, workoutsRepository.sends)
         assertEquals(1, templatesRepository.refreshes)
         assertEquals(1, exercisesRepository.refreshes)
+    }
+
+    @Test
+    fun `a rejected exercise change still sends the workouts and downloads the rest, and reports a server error`() = runTest {
+        given(sent = SyncResult.Success, changes = SyncResult.ServerError)
+
+        assertEquals(SyncResult.ServerError, repository.sync())
+
+        assertEquals(1, workoutsRepository.sends)
+        assertEquals(1, exercisesRepository.refreshes)
+    }
+
+    @Test
+    fun `a network error or missing session sending the exercise changes stops before the workouts`() = runTest {
+        for (result in listOf(SyncResult.NetworkError, SyncResult.NotLoggedIn)) {
+            exercisesRepository.sendChangesResult = CompletableDeferred()
+            given(sent = SyncResult.Success, changes = result)
+
+            assertEquals(result, repository.sync())
+        }
+
+        assertEquals(0, workoutsRepository.sends)
+        assertEquals(0, exercisesRepository.refreshes)
     }
 
     @Test

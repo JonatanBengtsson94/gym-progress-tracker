@@ -92,3 +92,11 @@ From `android/`, unit tests:
 UI tests, on a connected device or a running emulator:
 
     ./gradlew connectedDebugAndroidTest
+
+#### Releases
+Pushing a `v*` tag makes CI build a signed release APK and attach it to a GitHub release for the tag, with that version's section of `CHANGELOG.md` as the notes. It signs with the keystore in these repository secrets:
+
+- `RELEASE_KEYSTORE_BASE64`: the keystore, from `base64 -w0 release.jks`
+- `RELEASE_KEYSTORE_PASSWORD`: its password, which the key `release` shares
+
+To build one locally, point `RELEASE_KEYSTORE` at the keystore and set `RELEASE_KEYSTORE_PASSWORD`, then run `./gradlew assembleRelease`. Without them the release build is unsigned.

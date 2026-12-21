@@ -11,6 +11,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.ApiFriendsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiClient
 import com.jonatanbengtsson.gymprogresstracker.data.AuthApi
+import com.jonatanbengtsson.gymprogresstracker.data.AutoSync
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.DataStoreSessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.DefaultSyncRepository
@@ -87,6 +88,8 @@ class AppContainer(context: Context) {
         )
 
     val syncRepository: SyncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
+
+    val autoSync = AutoSync(syncRepository, sessionRepository.session, applicationScope)
 
     val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient))
 

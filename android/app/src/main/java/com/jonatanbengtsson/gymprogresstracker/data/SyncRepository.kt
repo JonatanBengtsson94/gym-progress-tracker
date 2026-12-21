@@ -1,5 +1,8 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
 /** How bringing the device and the server up to date went. */
 enum class SyncResult {
     Success,
@@ -12,6 +15,9 @@ enum class SyncResult {
 
 /** Brings the device and the server up to date with each other. */
 interface SyncRepository {
+    /** How many workouts, template renames and exercise changes on the device the server hasn't been told about yet. */
+    val pendingCount: Flow<Int>
+
     /**
      * Sends the template renames, the changes to exercises and the changes to workouts, then replaces the stored
      * templates, workouts and exercises with the server's. Stops at a network error or a missing session, leaving the rest for next time.
@@ -24,6 +30,12 @@ class DefaultSyncRepository(
     private val templatesRepository: TemplatesRepository,
     private val exercisesRepository: ExercisesRepository
 ) : SyncRepository {
+
+    override val pendingCount: Flow<Int> = combine(
+        workoutsRepository.pendingCount,
+        templatesRepository.pendingCount,
+        exercisesRepository.pendingCount
+    ) { workouts, renames, exercises -> workouts + renames + exercises }
 
     override suspend fun sync(): SyncResult {
         var rejected = false

@@ -115,14 +115,14 @@
     <string name="user_logged_out">Logged out</string>
     <string name="user_not_logged_in">Not logged in</string>
     <plurals name="user_pending">
-        <item quantity="one">%1$d workout waiting to sync</item>
-        <item quantity="other">%1$d workouts waiting to sync</item>
+        <item quantity="one">%1$d change waiting to sync</item>
+        <item quantity="other">%1$d changes waiting to sync</item>
     </plurals>
-    <string name="user_all_synced">All workouts are synced</string>
-    <string name="user_sync">Sync</string>
+    <string name="user_all_synced">Everything is synced</string>
+    <string name="user_syncing">Syncing…</string>
     <string name="user_log_in_to_sync">Log in to sync</string>
-    <string name="user_sync_error_network">Could not sync. Check your connection and try again.</string>
-    <string name="user_sync_error_server">Something went wrong while syncing.</string>
+    <string name="user_sync_error_network">Could not reach the server. Your changes are kept on the phone and sync later.</string>
+    <string name="user_sync_error_server">Something went wrong while syncing. It will be tried again later.</string>
     <string name="friends_title">Friends</string>
     <string name="friends_add">Add friend</string>
     <string name="friends_not_logged_in">Log in to see your friends.</string>

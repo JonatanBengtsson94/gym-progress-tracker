@@ -1,16 +1,14 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.user
 
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.AutoSyncState
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FakeSessionRepository
-import com.jonatanbengtsson.gymprogresstracker.data.FakeSyncRepository
-import com.jonatanbengtsson.gymprogresstracker.data.FakeWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
 import com.jonatanbengtsson.gymprogresstracker.ui.login.MainDispatcherRule
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,11 +24,12 @@ class UserViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", "alice"))
-    private val workoutsRepository = FakeWorkoutsRepository()
-    private val syncRepository = FakeSyncRepository()
+    private val completedWorkouts = MutableStateFlow(emptyList<CompletedWorkout>())
+    private val pendingChanges = MutableStateFlow(0)
+    private val syncState = MutableStateFlow(AutoSyncState())
 
     // Created lazily so each test can set up the fakes first.
-    private val viewModel by lazy { UserViewModel(sessionRepository, workoutsRepository, syncRepository) }
+    private val viewModel by lazy { UserViewModel(sessionRepository, completedWorkouts, pendingChanges, syncState) }
 
     @Test
     fun `shows who is logged in`() {
@@ -52,22 +51,21 @@ class UserViewModelTest {
     }
 
     @Test
-    fun `syncing before anyone has logged in asks to log in`() {
-        sessionRepository.session.value = SessionState.LoggedOut(null)
+    fun `shows when the session ends`() {
+        viewModel
 
-        viewModel.sync()
+        sessionRepository.session.value = SessionState.LoggedOut("alice")
 
-        assertEquals(0, syncRepository.syncs)
-        assertTrue(viewModel.uiState.logInRequested)
+        assertEquals(UserUiState(username = "alice"), viewModel.uiState)
     }
 
     @Test
-    fun `shows how many saved workouts are waiting to sync`() {
+    fun `shows how many changes are waiting to sync`() {
         viewModel
 
-        workoutsRepository.pendingCount.value = 2
+        pendingChanges.value = 2
 
-        assertEquals(2, viewModel.uiState.pendingWorkouts)
+        assertEquals(2, viewModel.uiState.pendingChanges)
     }
 
     @Test
@@ -77,7 +75,7 @@ class UserViewModelTest {
         val sameAfternoon = workoutCompletedAt(LocalDateTime.of(2026, 10, 5, 16, 0))
         viewModel
 
-        workoutsRepository.completedWorkouts.value = listOf(earlyMorning, lateEvening, sameAfternoon)
+        completedWorkouts.value = listOf(earlyMorning, lateEvening, sameAfternoon)
 
         assertEquals(
             mapOf(
@@ -89,25 +87,12 @@ class UserViewModelTest {
     }
 
     @Test
-    fun `syncing shows progress until it's done`() {
-        viewModel.sync()
+    fun `shows a sync in progress`() {
+        viewModel
 
-        assertEquals(1, syncRepository.syncs)
+        syncState.value = AutoSyncState(isSyncing = true)
+
         assertTrue(viewModel.uiState.isSyncing)
-
-        syncRepository.syncResult.complete(SyncResult.Success)
-
-        assertFalse(viewModel.uiState.isSyncing)
-        assertNull(viewModel.uiState.syncErrorMessage)
-    }
-
-    @Test
-    fun `syncing is ignored while a sync is in flight`() {
-        viewModel.sync()
-
-        viewModel.sync()
-
-        assertEquals(1, syncRepository.syncs)
     }
 
     @Test
@@ -121,101 +106,15 @@ class UserViewModelTest {
     }
 
     @Test
-    fun `syncing again clears the last error`() {
-        viewModel.sync()
-        syncRepository.syncResult.complete(SyncResult.NetworkError)
-        syncRepository.syncResult = CompletableDeferred()
+    fun `a sync without a session or a successful one shows no error`() {
+        for (result in listOf(SyncResult.NotLoggedIn, SyncResult.Success)) {
+            syncState.value = AutoSyncState(lastResult = SyncResult.NetworkError)
+            viewModel
 
-        viewModel.sync()
+            syncState.value = AutoSyncState(lastResult = result)
 
-        assertNull(viewModel.uiState.syncErrorMessage)
-        assertEquals(2, syncRepository.syncs)
-    }
-
-    @Test
-    fun `syncing without a session asks to log in instead`() {
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-
-        viewModel.sync()
-
-        assertEquals(0, syncRepository.syncs)
-        assertTrue(viewModel.uiState.logInRequested)
-    }
-
-    @Test
-    fun `a session the server ended asks to log in without an error`() {
-        viewModel.sync()
-        syncRepository.syncResult.complete(SyncResult.NotLoggedIn)
-
-        assertTrue(viewModel.uiState.logInRequested)
-        assertNull(viewModel.uiState.syncErrorMessage)
-    }
-
-    @Test
-    fun `showing the login clears the request`() {
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-        viewModel.sync()
-
-        viewModel.onLogInShown()
-
-        assertFalse(viewModel.uiState.logInRequested)
-    }
-
-    @Test
-    fun `syncs once the user has logged in`() {
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-        viewModel.sync()
-        viewModel.onLogInShown()
-
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
-
-        assertEquals(1, syncRepository.syncs)
-        assertTrue(viewModel.uiState.isSyncing)
-    }
-
-    @Test
-    fun `syncs again once the user has logged in after the server ended the session`() {
-        viewModel.sync()
-        syncRepository.syncResult.complete(SyncResult.NotLoggedIn)
-        syncRepository.syncResult = CompletableDeferred()
-        viewModel.onLogInShown()
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-
-        sessionRepository.session.value = SessionState.LoggedIn("session-456", "alice")
-
-        assertEquals(2, syncRepository.syncs)
-        assertTrue(viewModel.uiState.isSyncing)
-    }
-
-    @Test
-    fun `a sync waiting for a login still runs if the login is left and done later`() {
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-        viewModel.sync()
-        viewModel.onLogInShown()
-
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
-
-        assertEquals(1, syncRepository.syncs)
-    }
-
-    @Test
-    fun `shows when the session ends`() {
-        viewModel
-
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-
-        assertEquals(UserUiState(username = "alice"), viewModel.uiState)
-    }
-
-    @Test
-    fun `logging in without a sync waiting doesn't sync`() {
-        sessionRepository.session.value = SessionState.LoggedOut("alice")
-        viewModel
-
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
-
-        assertEquals(0, syncRepository.syncs)
+            assertNull(viewModel.uiState.syncErrorMessage)
+        }
     }
 
     private fun workoutCompletedAt(localTime: LocalDateTime): CompletedWorkout {
@@ -224,10 +123,10 @@ class UserViewModelTest {
     }
 
     private fun assertSyncErrorFor(result: SyncResult, expectedMessage: Int) {
-        viewModel.sync()
-        syncRepository.syncResult.complete(result)
+        viewModel
+
+        syncState.value = AutoSyncState(lastResult = result)
 
         assertEquals(expectedMessage, viewModel.uiState.syncErrorMessage)
-        assertFalse(viewModel.uiState.logInRequested)
     }
 }

@@ -2,15 +2,11 @@ package com.jonatanbengtsson.gymprogresstracker.ui.user
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,13 +32,13 @@ class UserContentTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private var syncClicks = 0
+    private var logInClicks = 0
     private val openedWorkouts = mutableListOf<Uuid>()
 
     private fun setContent(uiState: UserUiState) {
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserContent(uiState = uiState, today = LocalDate.of(2026, 10, 16), onSync = { syncClicks++ }, onWorkoutClick = { openedWorkouts += it })
+                UserContent(uiState = uiState, today = LocalDate.of(2026, 10, 16), onLogIn = { logInClicks++ }, onWorkoutClick = { openedWorkouts += it })
             }
         }
     }
@@ -76,40 +72,35 @@ class UserContentTest {
     }
 
     @Test
-    fun beforeAnyoneHasLoggedInWaitingWorkoutsStillShow() {
-        setContent(UserUiState(pendingWorkouts = 2))
+    fun beforeAnyoneHasLoggedInWaitingChangesStillShow() {
+        setContent(UserUiState(pendingChanges = 2))
 
         composeRule.onNodeWithText(waitingToSync(2)).assertIsDisplayed()
     }
 
     @Test
-    fun beforeAnyoneHasLoggedInTheButtonLogsInToSync() {
+    fun beforeAnyoneHasLoggedInTheButtonLogsIn() {
         setContent(UserUiState())
 
-        composeRule.onNodeWithText(str(R.string.user_sync)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.user_log_in_to_sync)).performClick()
 
-        assertEquals(1, syncClicks)
+        assertEquals(1, logInClicks)
     }
 
     @Test
-    fun loggedOutTheButtonLogsInToSync() {
+    fun loggedOutTheButtonLogsIn() {
         setContent(UserUiState(username = "alice"))
 
-        composeRule.onNodeWithText(str(R.string.user_sync)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.user_log_in_to_sync)).performClick()
 
-        assertEquals(1, syncClicks)
+        assertEquals(1, logInClicks)
     }
 
     @Test
-    fun loggedInTheButtonSyncs() {
+    fun loggedInThereIsNoButton() {
         setContent(UserUiState(username = "alice", isLoggedIn = true))
 
         composeRule.onNodeWithText(str(R.string.user_log_in_to_sync)).assertDoesNotExist()
-        composeRule.onNodeWithText(str(R.string.user_sync)).performClick()
-
-        assertEquals(1, syncClicks)
     }
 
     @Test
@@ -122,37 +113,42 @@ class UserContentTest {
     }
 
     @Test
-    fun workoutsWaitingToSyncShowHowMany() {
-        setContent(UserUiState(username = "alice", pendingWorkouts = 2))
+    fun changesWaitingToSyncShowHowMany() {
+        setContent(UserUiState(username = "alice", isLoggedIn = true, pendingChanges = 2))
 
         composeRule.onNodeWithText(waitingToSync(2)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.user_all_synced)).assertDoesNotExist()
     }
 
     @Test
-    fun nothingWaitingSaysEverythingIsSyncedAndCanStillSync() {
+    fun nothingWaitingSaysEverythingIsSynced() {
         setContent(UserUiState(username = "alice", isLoggedIn = true))
 
         composeRule.onNodeWithText(str(R.string.user_all_synced)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.user_sync)).performClick()
-
-        assertEquals(1, syncClicks)
     }
 
     @Test
-    fun syncingShowsProgressAndCantBePressedAgain() {
-        setContent(UserUiState(username = "alice", pendingWorkouts = 1, isSyncing = true))
+    fun syncingShowsProgress() {
+        setContent(UserUiState(username = "alice", isLoggedIn = true, pendingChanges = 1, isSyncing = true))
 
-        composeRule.onNodeWithText(str(R.string.user_sync)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.user_syncing)).assertIsDisplayed()
         composeRule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
-        composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).onFirst().assertIsNotEnabled()
+        composeRule.onNodeWithText(waitingToSync(1)).assertDoesNotExist()
     }
 
     @Test
     fun aFailedSyncShowsWhy() {
-        setContent(UserUiState(username = "alice", pendingWorkouts = 1, syncErrorMessage = R.string.user_sync_error_network))
+        setContent(UserUiState(username = "alice", isLoggedIn = true, pendingChanges = 1, syncErrorMessage = R.string.user_sync_error_network))
 
         composeRule.onNodeWithText(str(R.string.user_sync_error_network)).assertIsDisplayed()
+    }
+
+    @Test
+    fun loggedOutAnEarlierFailedSyncIsntShown() {
+        setContent(UserUiState(username = "alice", pendingChanges = 1, syncErrorMessage = R.string.user_sync_error_network))
+
+        composeRule.onNodeWithText(str(R.string.user_sync_error_network)).assertDoesNotExist()
+        composeRule.onNodeWithText(waitingToSync(1)).assertIsDisplayed()
     }
 
     private fun describe(day: LocalDate, @StringRes vararg labels: Int) =

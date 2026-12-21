@@ -338,6 +338,20 @@ class RoomTemplatesRepositoryTest {
     }
 
     @Test
+    fun `renames count as pending until they're sent`() = runTest {
+        repository.refresh()
+
+        repository.rename(legDay.id, "Legs")
+        repository.rename(pushDay.id, "Push")
+
+        assertEquals(2, repository.pendingCount.first())
+
+        repository.sendRenames()
+
+        assertEquals(0, repository.pendingCount.first())
+    }
+
+    @Test
     fun `renaming again replaces the rename not yet sent`() = runTest {
         repository.refresh()
 

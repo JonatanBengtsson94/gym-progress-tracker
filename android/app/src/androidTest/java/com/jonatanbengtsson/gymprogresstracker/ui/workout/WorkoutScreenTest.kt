@@ -93,6 +93,7 @@ class WorkoutScreenTest {
             override val exercises = MutableStateFlow(emptyList<Exercise>())
             override suspend fun create(name: String) = null
             override val ownExerciseIds = MutableStateFlow(emptySet<Uuid>())
+            override val pendingCount = MutableStateFlow(0)
             override suspend fun rename(exerciseId: Uuid, name: String) {}
             override suspend fun delete(exerciseId: Uuid) {}
             override suspend fun sendChanges() = SyncResult.Success

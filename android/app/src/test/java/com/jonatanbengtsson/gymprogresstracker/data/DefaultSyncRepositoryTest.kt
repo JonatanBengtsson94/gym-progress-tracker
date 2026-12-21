@@ -1,6 +1,7 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -40,6 +41,15 @@ class DefaultSyncRepositoryTest {
         assertEquals(1, templatesRepository.refreshes)
         assertEquals(1, workoutsRepository.refreshes)
         assertEquals(1, exercisesRepository.refreshes)
+    }
+
+    @Test
+    fun `counts the pending workouts, renames and exercise changes together`() = runTest {
+        workoutsRepository.pendingCount.value = 2
+        templatesRepository.pendingCount.value = 1
+        exercisesRepository.pendingCount.value = 3
+
+        assertEquals(6, repository.pendingCount.first())
     }
 
     @Test

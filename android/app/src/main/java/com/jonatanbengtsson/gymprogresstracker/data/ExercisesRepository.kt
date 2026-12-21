@@ -23,6 +23,9 @@ interface ExercisesRepository {
     /** The ids of the [exercises] that are the user's own, which can be renamed and deleted. */
     val ownExerciseIds: Flow<Set<Uuid>>
 
+    /** How many exercises were created, renamed or deleted on the device without the server having been told yet. */
+    val pendingCount: Flow<Int>
+
     /**
      * Creates one of the user's own exercises named [name], trimmed, on the device until [sendChanges]
      * sends it. Returns it, or the exercise that already has the name, ignoring case, which is restored if
@@ -94,6 +97,11 @@ class RoomExercisesRepository(
 
     override val ownExerciseIds: Flow<Set<Uuid>> =
         deviceExercises.map { all -> all.filter { it.isOwn && !it.isDeleted }.map { it.exercise.id }.toSet() }
+
+    override val pendingCount: Flow<Int> =
+        combine(dao.observeCreatedExercises(), dao.observeRenames(), dao.observeDeletedExercises()) { created, renames, deleted ->
+            created.size + renames.size + deleted.size
+        }
 
     override suspend fun create(name: String): Exercise? {
         val trimmed = name.trim()

@@ -2,6 +2,7 @@ package com.jonatanbengtsson.gymprogresstracker.ui.user
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,12 +15,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,17 +41,10 @@ fun UserScreen(
     modifier: Modifier = Modifier,
     viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory)
 ) {
-    LaunchedEffect(viewModel.uiState.logInRequested) {
-        if (viewModel.uiState.logInRequested) {
-            viewModel.onLogInShown()
-            onLogIn()
-        }
-    }
-
     UserContent(
         uiState = viewModel.uiState,
         today = rememberToday(),
-        onSync = viewModel::sync,
+        onLogIn = onLogIn,
         onWorkoutClick = onWorkoutClick,
         modifier = modifier
     )
@@ -60,7 +54,7 @@ fun UserScreen(
 fun UserContent(
     uiState: UserUiState,
     today: LocalDate,
-    onSync: () -> Unit,
+    onLogIn: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -71,10 +65,10 @@ fun UserContent(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (uiState.username == null) {
-            Text(text = stringResource(R.string.user_not_logged_in), style = MaterialTheme.typography.headlineMedium)
-        } else {
-            Column {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (uiState.username == null) {
+                Text(text = stringResource(R.string.user_not_logged_in), style = MaterialTheme.typography.headlineMedium)
+            } else {
                 Text(
                     text = stringResource(if (uiState.isLoggedIn) R.string.user_logged_in_as else R.string.user_logged_out),
                     style = MaterialTheme.typography.labelMedium,
@@ -82,9 +76,13 @@ fun UserContent(
                 )
                 Text(text = uiState.username, style = MaterialTheme.typography.headlineMedium)
             }
+            SyncStatus(uiState)
         }
-        HorizontalDivider()
-        SyncSection(uiState = uiState, onSync = onSync)
+        if (!uiState.isLoggedIn) {
+            Button(onClick = onLogIn, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.user_log_in_to_sync))
+            }
+        }
         HorizontalDivider()
         WorkoutsByDay(workoutsByDay = uiState.workoutsByDay, today = today, onWorkoutClick = onWorkoutClick)
     }
@@ -113,33 +111,22 @@ private fun WorkoutsByDay(
     }
 }
 
+/** How syncing is going, or how many changes are waiting for it. */
 @Composable
-private fun SyncSection(uiState: UserUiState, onSync: () -> Unit) {
-    val pendingWorkouts = uiState.pendingWorkouts
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (pendingWorkouts > 0) {
-            StatusText(pluralStringResource(R.plurals.user_pending, pendingWorkouts, pendingWorkouts))
-        } else if (uiState.username != null) {
-            StatusText(stringResource(R.string.user_all_synced))
+private fun SyncStatus(uiState: UserUiState) {
+    when {
+        uiState.isSyncing -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            StatusText(stringResource(R.string.user_syncing))
         }
-        Button(
-            onClick = onSync,
-            enabled = !uiState.isSyncing,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (uiState.isSyncing) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Text(stringResource(if (uiState.isLoggedIn) R.string.user_sync else R.string.user_log_in_to_sync))
-            }
-        }
-        if (uiState.syncErrorMessage != null) {
-            Text(
-                text = stringResource(uiState.syncErrorMessage),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
+        uiState.isLoggedIn && uiState.syncErrorMessage != null -> Text(
+            text = stringResource(uiState.syncErrorMessage),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        uiState.pendingChanges > 0 ->
+            StatusText(pluralStringResource(R.plurals.user_pending, uiState.pendingChanges, uiState.pendingChanges))
+        uiState.isLoggedIn -> StatusText(stringResource(R.string.user_all_synced))
     }
 }
 
@@ -156,11 +143,11 @@ fun UserContentPreview() {
             uiState = UserUiState(
                 username = "alice",
                 isLoggedIn = true,
-                pendingWorkouts = 2,
+                pendingChanges = 2,
                 workoutsByDay = mapOf(LocalDate.of(2026, 10, 5) to emptyList(), LocalDate.of(2026, 10, 9) to emptyList())
             ),
             today = LocalDate.of(2026, 10, 16),
-            onSync = {},
+            onLogIn = {},
             onWorkoutClick = {}
         )
     }
@@ -170,7 +157,7 @@ fun UserContentPreview() {
 @Composable
 fun UserContentNotLoggedInPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(pendingWorkouts = 1), today = LocalDate.of(2026, 10, 16), onSync = {}, onWorkoutClick = {})
+        UserContent(uiState = UserUiState(pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {})
     }
 }
 
@@ -178,6 +165,6 @@ fun UserContentNotLoggedInPreview() {
 @Composable
 fun UserContentLoggedOutPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(username = "alice", pendingWorkouts = 1), today = LocalDate.of(2026, 10, 16), onSync = {}, onWorkoutClick = {})
+        UserContent(uiState = UserUiState(username = "alice", pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {})
     }
 }

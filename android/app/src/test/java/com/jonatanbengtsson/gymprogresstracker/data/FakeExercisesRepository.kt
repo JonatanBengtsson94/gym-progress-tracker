@@ -13,6 +13,7 @@ class FakeExercisesRepository(exercises: List<Exercise> = emptyList()) : Exercis
 
     override val exercises = MutableStateFlow(exercises)
     override val ownExerciseIds = MutableStateFlow(emptySet<Uuid>())
+    override val pendingCount = MutableStateFlow(0)
     var refreshResult = CompletableDeferred<RefreshResult>()
     var refreshes = 0
     var sendChangesResult = CompletableDeferred<SyncResult>()

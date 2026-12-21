@@ -432,6 +432,27 @@ class RoomExercisesRepositoryTest {
     }
 
     @Test
+    fun `created, renamed and deleted exercises count as pending until they're sent`() = runTest {
+        repository.refresh()
+        assertEquals(0, repository.pendingCount.first())
+
+        val created = repository.create("Cable Fly")!!
+        repository.rename(landminePress.id, "Landmine Row")
+        repository.delete(created.id)
+        repository.create("Hip Thrust")
+
+        assertEquals(2, repository.pendingCount.first())
+
+        repository.delete(landminePress.id)
+
+        assertEquals(3, repository.pendingCount.first())
+
+        repository.sendChanges()
+
+        assertEquals(0, repository.pendingCount.first())
+    }
+
+    @Test
     fun `a deleted exercise is gone at once and stays gone, and is sent`() = runTest {
         repository.refresh()
 

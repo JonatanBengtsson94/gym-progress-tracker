@@ -22,6 +22,9 @@ interface TemplatesRepository {
      */
     val templates: Flow<List<WorkoutTemplate>>
 
+    /** How many templates were renamed on the device without the server having been told yet. */
+    val pendingCount: Flow<Int>
+
     /**
      * Names the template [templateId] [name], trimmed, on the device until [sendRenames] sends it. Does
      * nothing if the name is blank, too long, or another template has it, ignoring case.
@@ -65,6 +68,8 @@ class RoomTemplatesRepository(
             withPendingWorkouts(templates.map { it.toTemplate().withoutWorkouts(changedIds, stored) }, pending)
                 .map { template -> names[template.id]?.let { template.copy(name = it) } ?: template }
         }
+
+    override val pendingCount: Flow<Int> = dao.observeRenames().map { it.size }
 
     override suspend fun rename(templateId: Uuid, name: String) {
         val trimmed = name.trim()

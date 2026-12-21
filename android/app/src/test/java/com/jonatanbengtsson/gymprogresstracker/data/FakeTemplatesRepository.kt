@@ -12,6 +12,7 @@ import kotlin.uuid.Uuid
 class FakeTemplatesRepository(templates: List<WorkoutTemplate> = emptyList()) : TemplatesRepository {
 
     override val templates = MutableStateFlow(templates)
+    override val pendingCount = MutableStateFlow(0)
     var refreshResult = CompletableDeferred<RefreshResult>()
     var refreshes = 0
     var sendRenamesResult = CompletableDeferred<SyncResult>()

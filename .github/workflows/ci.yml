@@ -72,12 +72,36 @@ jobs:
           name: android-reports
           path: android/app/build/reports/
 
-  publish-android:
+  build-backend-binaries:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Build
+        run: |
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$GITHUB_REF_NAME" \
+              -o "dist/gym-progress-tracker-server-linux-$arch" ./cmd
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+              -o "dist/gym-progress-tracker-createuser-linux-$arch" ./cmd/createuser
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-binaries
+          path: backend/dist/
+
+  build-android-release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: android
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: android
@@ -99,16 +123,36 @@ jobs:
         env:
           RELEASE_KEYSTORE: ${{ runner.temp }}/release.jks
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-        run: ./gradlew :app:assembleRelease
+        run: |
+          ./gradlew :app:assembleRelease
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/gym-progress-tracker-$GITHUB_REF_NAME.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-release
+          path: android/dist/
+
+  release:
+    needs: [build-backend-binaries, build-android-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="gym-progress-tracker-$GITHUB_REF_NAME.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$apk"
-          awk -v version="${GITHUB_REF_NAME#v}" '$1 == "##" { if (found) exit; found = ($2 == version); next } found' ../CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          awk -v version="${GITHUB_REF_NAME#v}" '$1 == "##" { if (found) exit; found = ($2 == version); next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$apk" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           fi

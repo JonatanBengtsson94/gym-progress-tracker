@@ -96,7 +96,15 @@ UI tests, on a connected device or a running emulator:
     ./gradlew connectedDebugAndroidTest
 
 #### Releases
-Pushing a `v*` tag makes CI build a signed release APK and attach it to a GitHub release for the tag, with that version's section of `CHANGELOG.md` as the notes. It signs with the keystore in these repository secrets:
+Pushing a `v*` tag makes CI publish a GitHub release for the tag, with that version's section of `CHANGELOG.md` as the notes. It holds:
+
+- the signed APK, `gym-progress-tracker-vX.Y.Z.apk`
+- the backend and the `createuser` tool as static Linux binaries for amd64 and arm64, such as `gym-progress-tracker-server-linux-amd64`, which need nothing else installed; the migrations are built in
+- `SHA256SUMS`, to check the downloads with `sha256sum -c SHA256SUMS --ignore-missing`
+
+The backend is also pushed as the image `ghcr.io/jonatanbengtsson94/gym-progress-tracker-backend:vX.Y.Z`.
+
+The APK is signed with the keystore in these repository secrets:
 
 - `RELEASE_KEYSTORE_BASE64`: the keystore, from `base64 -w0 release.jks`
 - `RELEASE_KEYSTORE_PASSWORD`: its password, which the key `release` shares

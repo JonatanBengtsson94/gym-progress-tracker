@@ -20,6 +20,8 @@ Create `docker/.env`:
 
 `SESSION_DURATION` is how long a session may go unused before it expires; each request renews it. Sessions are kept in memory, so restarting the backend logs everyone out.
 
+The backend listens on `:8080`, every interface, unless `LISTEN_ADDR` says otherwise. Running the binary directly on a server, set `LISTEN_ADDR=127.0.0.1:8080` so only a reverse proxy on the same machine can reach it. In Docker the default is fine, as the compose files decide which host addresses the port is published on.
+
 Then, from the `docker/` directory:
 
     VERSION=$(git describe --tags --always --dirty) docker compose up -d --build

@@ -7,9 +7,14 @@ import (
 )
 
 type Config struct {
-	DB      PostgresConfig
-	Session SessionConfig
+	// ListenAddr is the address the server listens on, such as 127.0.0.1:8080
+	// to accept connections from the same machine only.
+	ListenAddr string
+	DB         PostgresConfig
+	Session    SessionConfig
 }
+
+const defaultListenAddr = ":8080"
 
 type PostgresConfig struct {
 	DBName   string
@@ -39,8 +44,14 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 
+	listenAddr := os.Getenv("LISTEN_ADDR")
+	if listenAddr == "" {
+		listenAddr = defaultListenAddr
+	}
+
 	cfg := &Config{
-		DB: db,
+		ListenAddr: listenAddr,
+		DB:         db,
 		Session: SessionConfig{
 			SessionDuration: sessionDuration,
 		},

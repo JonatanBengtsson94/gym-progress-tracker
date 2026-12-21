@@ -81,8 +81,8 @@ func main() {
 
 	router := server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, authHandler, authMiddleware, healthHandler)
 
-	slog.Info("Listening on port 8080")
-	if err := http.ListenAndServe(":8080", router); err != nil {
+	slog.Info("Listening", "address", cfg.ListenAddr)
+	if err := http.ListenAndServe(cfg.ListenAddr, router); err != nil {
 		slog.Error("Server stopped", "error", err)
 		os.Exit(1)
 	}

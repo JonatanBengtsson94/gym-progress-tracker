@@ -29,12 +29,12 @@ func (m *mockUserRepository) GetUserByUsername(ctx context.Context, username str
 }
 
 type mockSessionRepository struct {
-	getSessionFunc    func(sessionId uuid.UUID) (auth.Session, error)
+	renewSessionFunc  func(sessionId uuid.UUID) (auth.Session, error)
 	createSessionFunc func(userId uint32) auth.Session
 }
 
-func (m *mockSessionRepository) GetSessionBySessionId(sessionId uuid.UUID) (auth.Session, error) {
-	return m.getSessionFunc(sessionId)
+func (m *mockSessionRepository) RenewSession(sessionId uuid.UUID) (auth.Session, error) {
+	return m.renewSessionFunc(sessionId)
 }
 
 func (m *mockSessionRepository) CreateSession(userId uint32) auth.Session {
@@ -168,7 +168,7 @@ func TestAuthService_ValidateSession_Success(t *testing.T) {
 	wantUserId := uint32(7)
 
 	sessionRepo := &mockSessionRepository{
-		getSessionFunc: func(sessionId uuid.UUID) (auth.Session, error) {
+		renewSessionFunc: func(sessionId uuid.UUID) (auth.Session, error) {
 			if sessionId != wantSessionId {
 				t.Errorf("expected sessionId %v, got %v", wantSessionId, sessionId)
 			}
@@ -189,7 +189,7 @@ func TestAuthService_ValidateSession_Success(t *testing.T) {
 
 func TestAuthService_ValidateSession_NotFound(t *testing.T) {
 	sessionRepo := &mockSessionRepository{
-		getSessionFunc: func(sessionId uuid.UUID) (auth.Session, error) {
+		renewSessionFunc: func(sessionId uuid.UUID) (auth.Session, error) {
 			return auth.Session{}, auth.ErrSessionNotFound
 		},
 	}

@@ -16,7 +16,9 @@ Create `docker/.env`:
     DB_USER=gym
     DB_PWD=gym
     DB_NAME=gym
-    SESSION_DURATION=24h
+    SESSION_DURATION=2160h
+
+`SESSION_DURATION` is how long a session may go unused before it expires; each request renews it. Sessions are kept in memory, so restarting the backend logs everyone out.
 
 Then, from the `docker/` directory:
 

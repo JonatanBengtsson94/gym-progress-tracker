@@ -26,7 +26,7 @@ type UserRepository interface {
 }
 
 type SessionRepository interface {
-	GetSessionBySessionId(uuid.UUID) (Session, error)
+	RenewSession(uuid.UUID) (Session, error)
 	CreateSession(uint32) Session
 }
 
@@ -58,8 +58,10 @@ func (s *AuthServiceImpl) Login(ctx context.Context, username string, plainPassw
 	return session, nil
 }
 
+// ValidateSession returns the user the session belongs to and keeps the
+// session from expiring for another session duration.
 func (s *AuthServiceImpl) ValidateSession(sessionId uuid.UUID) (uint32, error) {
-	session, err := s.sessionRepo.GetSessionBySessionId(sessionId)
+	session, err := s.sessionRepo.RenewSession(sessionId)
 	if err != nil {
 		return 0, err
 	}

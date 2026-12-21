@@ -16,6 +16,7 @@ class BackStackTest {
     fun `the navigation bar shows on the screens it switches between`() {
         assertTrue(backStack(Screen.StartWorkout).showsNavigationBar)
         assertTrue(backStack(Screen.StartWorkout, Screen.History).showsNavigationBar)
+        assertTrue(backStack(Screen.StartWorkout, Screen.Friends).showsNavigationBar)
         assertTrue(backStack(Screen.StartWorkout, Screen.User).showsNavigationBar)
     }
 
@@ -24,7 +25,7 @@ class BackStackTest {
         assertFalse(backStack(Screen.StartWorkout, Screen.Workout).showsNavigationBar)
         assertFalse(backStack(Screen.StartWorkout, Screen.History, Screen.WorkoutDetails(testId(20))).showsNavigationBar)
         assertFalse(backStack(Screen.StartWorkout, Screen.History, Screen.ExerciseHistory(testId(1))).showsNavigationBar)
-        assertFalse(backStack(Screen.StartWorkout, Screen.User, Screen.FriendProfile(Friend(2, "bob", "Bob", "Brown"))).showsNavigationBar)
+        assertFalse(backStack(Screen.StartWorkout, Screen.Friends, Screen.FriendProfile(Friend(2, "bob", "Bob", "Brown"))).showsNavigationBar)
         assertFalse(backStack(Screen.StartWorkout, Screen.User, Screen.Login).showsNavigationBar)
         assertFalse(backStack(Screen.Login).showsNavigationBar)
     }

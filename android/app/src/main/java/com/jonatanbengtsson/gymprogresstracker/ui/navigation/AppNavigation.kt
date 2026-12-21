@@ -23,6 +23,7 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendProfileScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendWorkoutsLoader
+import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.ExerciseHistoryScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.HistoryScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutDetailsScreen
@@ -64,9 +65,12 @@ sealed interface Screen : NavKey {
     data class ExerciseHistory(val exerciseId: Uuid, val friendId: Int? = null) : Screen
 
     @Serializable
+    data object Friends : Screen
+
+    @Serializable
     data object User : Screen
 
-    /** The workouts of [friend], opened from [User]. */
+    /** The workouts of [friend], opened from [Friends]. */
     @Serializable
     data class FriendProfile(val friend: Friend) : Screen
 
@@ -76,7 +80,7 @@ sealed interface Screen : NavKey {
 
 /**
  * Navigates between the app's screens, starting at [Screen.StartWorkout]. A navigation bar switches
- * between the start screen, [Screen.History] and [Screen.User], and is hidden on the other screens.
+ * between the start screen, [Screen.History], [Screen.Friends] and [Screen.User], and is hidden on the other screens.
  * [Screen.Login] opens over the screen that needs a session and closes once the user has logged in. Each screen gets its own
  * view models, cleared when the screen is popped or this leaves the composition.
  */
@@ -101,6 +105,12 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onClick = { backStack.selectTab(Screen.History) },
                         icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
                         label = { Text(stringResource(R.string.navigation_history)) }
+                    )
+                    NavigationBarItem(
+                        selected = currentScreen == Screen.Friends,
+                        onClick = { backStack.selectTab(Screen.Friends) },
+                        icon = { Icon(painterResource(R.drawable.ic_group), contentDescription = null) },
+                        label = { Text(stringResource(R.string.navigation_friends)) }
                     )
                     NavigationBarItem(
                         selected = currentScreen == Screen.User,
@@ -167,9 +177,11 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.User> {
                     UserScreen(
                         onLogIn = { backStack.navigateTo(Screen.Login) },
-                        onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) },
-                        onFriendClick = { backStack.navigateTo(Screen.FriendProfile(it)) }
+                        onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) }
                     )
+                }
+                entry<Screen.Friends> {
+                    FriendsScreen(onFriendClick = { backStack.navigateTo(Screen.FriendProfile(it)) })
                 }
                 entry<Screen.FriendProfile> { screen ->
                     FriendProfileScreen(

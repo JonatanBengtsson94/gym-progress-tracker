@@ -28,9 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
-import com.jonatanbengtsson.gymprogresstracker.data.Friend
-import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsSection
-import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.LocalDate
@@ -40,10 +37,8 @@ import kotlin.uuid.Uuid
 fun UserScreen(
     onLogIn: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
-    onFriendClick: (Friend) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory),
-    friendsViewModel: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory)
+    viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory)
 ) {
     LaunchedEffect(viewModel.uiState.logInRequested) {
         if (viewModel.uiState.logInRequested) {
@@ -57,8 +52,7 @@ fun UserScreen(
         today = rememberToday(),
         onSync = viewModel::sync,
         onWorkoutClick = onWorkoutClick,
-        modifier = modifier,
-        friendsSection = { FriendsSection(onFriendClick = onFriendClick, viewModel = friendsViewModel) }
+        modifier = modifier
     )
 }
 
@@ -68,8 +62,7 @@ fun UserContent(
     today: LocalDate,
     onSync: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
-    modifier: Modifier = Modifier,
-    friendsSection: @Composable () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
@@ -92,8 +85,6 @@ fun UserContent(
         }
         HorizontalDivider()
         SyncSection(uiState = uiState, onSync = onSync)
-        HorizontalDivider()
-        friendsSection()
         HorizontalDivider()
         WorkoutsByDay(workoutsByDay = uiState.workoutsByDay, today = today, onWorkoutClick = onWorkoutClick)
     }

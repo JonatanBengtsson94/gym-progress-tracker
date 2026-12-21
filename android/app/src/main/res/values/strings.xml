@@ -158,5 +158,6 @@
     <string name="calendar_no_workout">No workout</string>
     <string name="navigation_workout">Workout</string>
     <string name="navigation_history">History</string>
+    <string name="navigation_friends">Friends</string>
     <string name="navigation_user">User</string>
 </resources>

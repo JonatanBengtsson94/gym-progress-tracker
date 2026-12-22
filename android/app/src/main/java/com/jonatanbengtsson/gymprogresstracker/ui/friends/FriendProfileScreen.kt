@@ -36,6 +36,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import com.jonatanbengtsson.gymprogresstracker.ui.user.EmptyDayText
 import com.jonatanbengtsson.gymprogresstracker.ui.user.WorkoutCalendar
 import com.jonatanbengtsson.gymprogresstracker.ui.user.rememberToday
 import java.time.Instant
@@ -126,7 +127,14 @@ fun FriendProfileContent(
                         onSelectDay = { selectedDay = it }
                     )
                 }
-                if (uiState.workouts.isEmpty()) {
+                val day = selectedDay
+                val shownWorkouts = if (day == null) uiState.workouts else uiState.workoutsByDay[day].orEmpty()
+                if (day != null && shownWorkouts.isEmpty()) {
+                    item {
+                        HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
+                        EmptyDayText(day, today)
+                    }
+                } else if (shownWorkouts.isEmpty()) {
                     item {
                         Text(
                             text = stringResource(R.string.friend_no_workouts),
@@ -135,7 +143,6 @@ fun FriendProfileContent(
                         )
                     }
                 }
-                val shownWorkouts = selectedDay?.let { uiState.workoutsByDay[it].orEmpty() } ?: uiState.workouts
                 // Keys must be saveable in instance state, which a Uuid isn't.
                 items(shownWorkouts, key = { it.id.toString() }) { workout ->
                     Column {

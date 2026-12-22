@@ -209,6 +209,32 @@ class UserContentTest {
     }
 
     @Test
+    fun tappingADayWithoutWorkoutsSaysSoUntilItsTappedAgain() {
+        setContent(UserUiState(username = "alice", workoutsByDay = mapOf(LocalDate.of(2026, 10, 5) to listOf(workout("Push Day")))))
+        val day = composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 6), R.string.calendar_no_workout))
+
+        day.performScrollTo().performClick()
+
+        composeRule.onNodeWithText(str(R.string.calendar_day_empty)).assertExists()
+
+        day.performScrollTo().performClick()
+
+        composeRule.onNodeWithText(str(R.string.calendar_day_empty)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingTodayOrAFutureDayTellsThemApart() {
+        setContent(UserUiState(username = "alice"))
+
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 16), R.string.calendar_today)).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.calendar_day_today_empty)).assertExists()
+
+        composeRule.onNodeWithContentDescription(describe(LocalDate.of(2026, 10, 17))).performScrollTo().performClick()
+        composeRule.onNodeWithText(str(R.string.calendar_day_in_future)).assertExists()
+        composeRule.onNodeWithText(str(R.string.calendar_day_today_empty)).assertDoesNotExist()
+    }
+
+    @Test
     fun tappingAWorkoutOfTheDayOpensIt() {
         val day = LocalDate.of(2026, 10, 5)
         val pushDay = workout("Push Day")

@@ -1,5 +1,6 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.user
 
+import com.jonatanbengtsson.gymprogresstracker.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.DayOfWeek
@@ -36,6 +37,13 @@ class WorkoutCalendarTest {
     fun `today without a workout and the days after it are unmarked`() {
         assertEquals(DayStatus.Unmarked, statusOf(16))
         assertEquals(DayStatus.Unmarked, statusOf(17))
+    }
+
+    @Test
+    fun `an empty day's message depends on whether it's past, today or in the future`() {
+        assertEquals(R.string.calendar_day_empty, emptyDayMessage(today.minusDays(1), today))
+        assertEquals(R.string.calendar_day_today_empty, emptyDayMessage(today, today))
+        assertEquals(R.string.calendar_day_in_future, emptyDayMessage(today.plusDays(1), today))
     }
 
     @Test

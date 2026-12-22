@@ -93,6 +93,18 @@ class FriendProfileContentTest {
     }
 
     @Test
+    fun tappingADayWithoutWorkoutsSaysSoInsteadOfListingThem() {
+        setContent(FriendProfileUiState(workouts = listOf(pushDay, legDay)))
+        val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(LocalDate.of(2026, 10, 6))
+
+        composeRule.onNodeWithContentDescription("$day, ${str(R.string.calendar_no_workout)}").performClick()
+
+        scrollTo(str(R.string.calendar_day_empty))
+        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+        composeRule.onNodeWithText("Leg Day").assertDoesNotExist()
+    }
+
+    @Test
     fun aFriendWithoutWorkoutsSaysSo() {
         setContent(FriendProfileUiState(workouts = emptyList()))
 

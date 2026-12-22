@@ -156,6 +156,9 @@
     <string name="calendar_today">Today</string>
     <string name="calendar_workout">Workout</string>
     <string name="calendar_no_workout">No workout</string>
+    <string name="calendar_day_empty">No workout on this day.</string>
+    <string name="calendar_day_today_empty">No workout yet today.</string>
+    <string name="calendar_day_in_future">This day hasn\'t happened yet.</string>
     <string name="navigation_workout">Workout</string>
     <string name="navigation_history">History</string>
     <string name="navigation_friends">Friends</string>

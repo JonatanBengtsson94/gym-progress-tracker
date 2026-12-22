@@ -103,7 +103,14 @@ private fun WorkoutsByDay(
         selectedDay = selectedDay,
         onSelectDay = { selectedDay = it }
     )
-    workoutsByDay[selectedDay].orEmpty().forEach { workout ->
+    val shownWorkouts = workoutsByDay[selectedDay].orEmpty()
+    selectedDay?.let { day ->
+        if (shownWorkouts.isEmpty()) {
+            HorizontalDivider()
+            EmptyDayText(day, today)
+        }
+    }
+    shownWorkouts.forEach { workout ->
         key(workout.id) {
             HorizontalDivider()
             WorkoutRow(workout, onClick = { onWorkoutClick(workout.id) })

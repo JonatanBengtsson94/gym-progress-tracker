@@ -90,6 +90,25 @@ internal fun dayStatus(day: LocalDate, workoutDays: Set<LocalDate>, today: Local
     }
 }
 
+/** What to say about a [day] without workouts when it's selected. */
+@StringRes
+internal fun emptyDayMessage(day: LocalDate, today: LocalDate): Int = when {
+    day > today -> R.string.calendar_day_in_future
+    day == today -> R.string.calendar_day_today_empty
+    else -> R.string.calendar_day_empty
+}
+
+/** Shown in place of the workouts of a selected [day] that has none. */
+@Composable
+internal fun EmptyDayText(day: LocalDate, today: LocalDate, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(emptyDayMessage(day, today)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
 /** The weeks of [month], each starting on [firstDayOfWeek], with null for the days outside the month. */
 internal fun weeksOf(month: YearMonth, firstDayOfWeek: DayOfWeek): List<List<LocalDate?>> {
     val daysBefore = Math.floorMod(month.atDay(1).dayOfWeek.value - firstDayOfWeek.value, DAYS_IN_WEEK)
@@ -100,7 +119,7 @@ internal fun weeksOf(month: YearMonth, firstDayOfWeek: DayOfWeek): List<List<Loc
 /**
  * One month at a time, starting at the current one, with the days in [workoutDays] marked apart from the
  * days without a workout. Goes back as far as the month of the first workout. [onSelectDay] is called with
- * the tapped day if it has a workout, and with null when [selectedDay] is tapped again or the month changes.
+ * the tapped day, and with null when [selectedDay] is tapped again or the month changes.
  */
 @Composable
 fun WorkoutCalendar(
@@ -208,13 +227,7 @@ private fun Day(
         size = 36.dp,
         modifier = Modifier
             .clip(CircleShape)
-            .then(
-                if (status == DayStatus.Workout) {
-                    Modifier.selectable(selected = isSelected, role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                }
-            )
+            .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
             .border(2.dp, borderColor, CircleShape)
             .clearAndSetSemantics { contentDescription = description }
     ) {

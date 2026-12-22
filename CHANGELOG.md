@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Every day in the calendar can be tapped. A day without a workout says so, and a day in the future says it hasn't happened yet.
+
 ## 0.4.0 - 2026-12-22
 
 ### Added

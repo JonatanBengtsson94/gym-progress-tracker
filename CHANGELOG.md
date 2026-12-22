@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 - 2026-12-22
+
+### Added
+- Each GitHub release has the signed APK, the backend and `createuser` as static Linux binaries for amd64 and arm64, and a `SHA256SUMS` file.
+- `LISTEN_ADDR` sets the address the backend listens on. It defaults to `:8080`.
+
+### Changed
+- The app syncs by itself when it opens, when you log in and when something changes on the device, instead of with a button. A line under your name on the user screen shows whether it's syncing, how many changes are waiting, or why the last sync failed.
+- The count of changes waiting to sync includes renamed templates and created, renamed or deleted exercises, not just workouts.
+- Friends have their own tab, between History and User.
+- Sessions are renewed on each request, so they only expire after going unused for `SESSION_DURATION`. The suggested value is now `2160h` (90 days).
+
+### Upgrading
+1. Set `SESSION_DURATION=2160h` in `docker/.env`. With the old `24h`, a session still expires after a day without use.
+
 ## 0.3.0 - 2026-12-20
 
 ### Added

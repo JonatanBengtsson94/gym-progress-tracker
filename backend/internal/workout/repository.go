@@ -163,6 +163,10 @@ var errWorkoutCreatedConcurrently = errors.New("workout created concurrently")
 // none, in one transaction either way. created reports which happened. An id
 // taken by another user's workout is ErrWorkoutIdTaken.
 func (r *PostgresWorkoutRepository) PutWorkout(ctx context.Context, userId uint32, workout Workout) (Workout, bool, error) {
+	// The columns have no time zone, and pgx would store the times as they read in the one they're in.
+	workout.StartedAt = workout.StartedAt.UTC()
+	workout.CompletedAt = workout.CompletedAt.UTC()
+
 	stored, created, err := r.putWorkout(ctx, userId, workout)
 	if errors.Is(err, errWorkoutCreatedConcurrently) {
 		// The workout exists now, so this attempt replaces it.

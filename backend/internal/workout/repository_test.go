@@ -646,6 +646,40 @@ func TestWorkoutRepository_PutWorkout_ReplacesExistingWorkout(t *testing.T) {
 	}
 }
 
+func TestWorkoutRepository_PutWorkout_StoresTimesFromOtherTimeZones(t *testing.T) {
+	ctx := t.Context()
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+	zone := time.FixedZone("", 2*60*60)
+	workoutId := uuid.NewV7()
+
+	// The first put creates the workout and the second replaces it.
+	for day := 1; day <= 2; day++ {
+		startedAt := time.Date(2024, 3, day, 18, 0, 0, 0, zone)
+		completedAt := time.Date(2024, 3, day, 19, 0, 0, 0, zone)
+		_, created, err := repo.PutWorkout(ctx, 1, workout.Workout{
+			WorkoutId:   workoutId,
+			StartedAt:   startedAt,
+			CompletedAt: completedAt,
+			Template:    template.Template{TemplateId: testutil.Id(1)},
+			Sets:        []set.Set{{Exercise: exercise.Exercise{ExerciseId: benchPressId}, Reps: 8, WeightGrams: 60000}},
+		})
+		if err != nil {
+			t.Fatalf("PutWorkout returned error: %v", err)
+		}
+		if created != (day == 1) {
+			t.Fatalf("put %d: got created %v", day, created)
+		}
+
+		got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, workoutId)
+		if err != nil {
+			t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		}
+		if !got.StartedAt.Equal(startedAt) || !got.CompletedAt.Equal(completedAt) {
+			t.Errorf("put %d: expected %v to %v, got %v to %v", day, startedAt, completedAt, got.StartedAt, got.CompletedAt)
+		}
+	}
+}
+
 func TestWorkoutRepository_PutWorkout_ReplacingIsIdempotent(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)

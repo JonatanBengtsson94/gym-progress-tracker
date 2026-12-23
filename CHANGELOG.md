@@ -12,6 +12,9 @@
 ### Changed
 - Every day in the calendar can be tapped. A day without a workout says so, and a day in the future says it hasn't happened yet.
 
+### Fixed
+- API: workout times sent with a UTC offset, such as `2026-12-24T20:00:00+02:00`, are converted to UTC instead of saved as if they already were. The app always sends UTC, so its workouts aren't affected.
+
 ### Upgrading
 1. Update the backend before the app. Measurements don't sync with the old backend, and the app says that syncing went wrong.
 

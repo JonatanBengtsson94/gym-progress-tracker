@@ -132,7 +132,11 @@ fun WorkoutDetailsContent(
                 }
             }
             items(workout.exercises) { exercise ->
-                ExerciseCard(exercise, onNameClick = { onExerciseClick(exercise.exerciseId) })
+                ExerciseCard(
+                    exercise = exercise,
+                    recordIndexes = uiState.recordIndexes[exercise.exerciseId].orEmpty(),
+                    onNameClick = { onExerciseClick(exercise.exerciseId) }
+                )
             }
         }
     }
@@ -180,7 +184,7 @@ private fun WorkoutSummary(workout: CompletedWorkout) {
 
 /** The exercise's name, which opens its history when tapped, above a table of its sets. */
 @Composable
-private fun ExerciseCard(exercise: WorkoutExercise, onNameClick: () -> Unit) {
+private fun ExerciseCard(exercise: WorkoutExercise, recordIndexes: Set<Int>, onNameClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -196,7 +200,11 @@ private fun ExerciseCard(exercise: WorkoutExercise, onNameClick: () -> Unit) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        SetTable(exercise.sets, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+        SetTable(
+            sets = exercise.sets,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            recordIndexes = recordIndexes
+        )
     }
 }
 
@@ -220,7 +228,8 @@ fun WorkoutDetailsContentPreview() {
                         ),
                         WorkoutExercise(Uuid.fromLongs(0, 21), "Dips", listOf(WorkoutSet(reps = 12, weightGrams = 0)))
                     )
-                )
+                ),
+                recordIndexes = mapOf(Uuid.fromLongs(0, 20) to setOf(1))
             ),
             canChange = true,
             onBack = {},

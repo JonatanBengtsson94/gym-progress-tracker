@@ -11,18 +11,20 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
+import com.jonatanbengtsson.gymprogresstracker.data.recordIndexes
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
 data class WorkoutDetailsUiState(
     /** Null until it has been read from disk. Stays as last read if the workout is removed from the device. */
     val workout: CompletedWorkout? = null,
+    /** The indexes of the sets that beat a record from before the workout, by exercise id. Has only exercises with such sets. */
+    val recordIndexes: Map<Uuid, Set<Int>> = emptyMap(),
     val isDeleted: Boolean = false
 )
 
-/** Shows the workout [workoutId] of [completedWorkouts], and deletes it if it's the user's own. */
+/** Shows the workout [workoutId] of [completedWorkouts], which are newest first, and deletes it if it's the user's own. */
 class WorkoutDetailsViewModel(
     private val workoutId: Uuid,
     completedWorkouts: Flow<List<CompletedWorkout>>,
@@ -34,11 +36,19 @@ class WorkoutDetailsViewModel(
 
     init {
         viewModelScope.launch {
-            completedWorkouts
-                .mapNotNull { workouts -> workouts.find { it.id == workoutId } }
-                .collect { workout -> uiState = uiState.copy(workout = workout) }
+            completedWorkouts.collect { workouts ->
+                val index = workouts.indexOfFirst { it.id == workoutId }
+                if (index == -1) return@collect
+                val workout = workouts[index]
+                uiState = uiState.copy(workout = workout, recordIndexes = recordIndexes(workout, workouts.drop(index + 1)))
+            }
         }
     }
+
+    private fun recordIndexes(workout: CompletedWorkout, earlierWorkouts: List<CompletedWorkout>): Map<Uuid, Set<Int>> =
+        workout.exercises
+            .associate { it.exerciseId to it.sets.recordIndexes(it.exerciseId, earlierWorkouts) }
+            .filterValues { it.isNotEmpty() }
 
     fun delete() {
         viewModelScope.launch {

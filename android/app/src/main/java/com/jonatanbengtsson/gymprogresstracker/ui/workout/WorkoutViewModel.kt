@@ -12,6 +12,7 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkoutRepository
+import com.jonatanbengtsson.gymprogresstracker.data.BeatenRecord
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
@@ -21,6 +22,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
+import com.jonatanbengtsson.gymprogresstracker.data.beatenRecords
 import com.jonatanbengtsson.gymprogresstracker.data.fitsTemplateName
 import com.jonatanbengtsson.gymprogresstracker.data.toUncompletedEntries
 import kotlinx.coroutines.flow.filterNotNull
@@ -47,7 +49,9 @@ data class WorkoutUiState(
     /** Why the workout couldn't be saved last time. */
     @StringRes val saveErrorMessage: Int? = null,
     /** True once the workout has been saved and cleared to make way for the next one. */
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
+    /** The records the saved workout beat, until the user has dismissed them. */
+    val beatenRecords: List<BeatenRecord> = emptyList()
 ) {
     /** How many sets saving would leave out for not being completed, or 0 when it would leave out every set. */
     val uncompletedSetsLeftOut: Int
@@ -224,12 +228,22 @@ class WorkoutViewModel(
             completedAt = completedAt,
             exercises = exercises
         )
+        // The workout itself is among the completed ones if it has been saved before.
+        val beatenRecords = exercises.beatenRecords(completedWorkouts.filter { it.id != workoutId })
         viewModelScope.launch {
             workoutsRepository.save(workoutId, finished)
             val cleared = activeWorkoutRepository.workout.value == workout
             if (cleared) activeWorkoutRepository.update { ActiveWorkout() }
-            uiState = uiState.copy(isSaving = false, isSaved = cleared)
+            uiState = uiState.copy(
+                isSaving = false,
+                isSaved = cleared,
+                beatenRecords = if (cleared) beatenRecords else emptyList()
+            )
         }
+    }
+
+    fun dismissBeatenRecords() {
+        uiState = uiState.copy(beatenRecords = emptyList())
     }
 
     companion object {

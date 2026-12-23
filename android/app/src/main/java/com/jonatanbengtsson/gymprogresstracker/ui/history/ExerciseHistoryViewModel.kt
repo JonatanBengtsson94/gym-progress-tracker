@@ -9,9 +9,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.appContainer
+import com.jonatanbengtsson.gymprogresstracker.data.AchievedSet
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
+import com.jonatanbengtsson.gymprogresstracker.data.recordFor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -41,13 +43,10 @@ data class ExerciseHistoryUiState(
 
 /** A set counts towards every number of reps up to its own, so 120 kg for 3 reps is also 120 kg for 1 and 2. */
 private fun repRecords(performances: List<ExercisePerformance>): List<RepRecord> {
-    val sets = performances.flatMap { performance -> performance.sets.map { it to performance.completedAt } }
-    val maxReps = sets.maxOfOrNull { (set, _) -> set.reps } ?: return emptyList()
-    val heaviestThenOldest = compareByDescending<Pair<WorkoutSet, Instant>> { (set, _) -> set.weightGrams }
-        .thenBy { (_, completedAt) -> completedAt }
-    return (1..maxReps).map { reps ->
-        val (set, achievedAt) = sets.filter { (set, _) -> set.reps >= reps }.minWith(heaviestThenOldest)
-        RepRecord(reps, set, achievedAt)
+    val sets = performances.flatMap { performance -> performance.sets.map { AchievedSet(it, performance.completedAt) } }
+    val maxReps = sets.maxOfOrNull { it.set.reps } ?: return emptyList()
+    return (1..maxReps).mapNotNull { reps ->
+        sets.recordFor(reps)?.let { (set, achievedAt) -> RepRecord(reps, set, achievedAt) }
     }
 }
 

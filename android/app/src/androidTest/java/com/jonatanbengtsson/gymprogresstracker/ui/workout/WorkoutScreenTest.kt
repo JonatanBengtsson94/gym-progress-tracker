@@ -32,7 +32,10 @@ import com.jonatanbengtsson.gymprogresstracker.data.RoomPendingWorkoutsRepositor
 import com.jonatanbengtsson.gymprogresstracker.data.RoomTemplatesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
 import com.jonatanbengtsson.gymprogresstracker.data.TemplatesApi
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsApi
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.local.GymDatabase
 import com.jonatanbengtsson.gymprogresstracker.data.testId
 import com.jonatanbengtsson.gymprogresstracker.ui.navigation.Screen
@@ -41,11 +44,16 @@ import com.jonatanbengtsson.gymprogresstracker.ui.start.StartWorkoutViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.uuid.Uuid
 
 /**
@@ -69,6 +77,7 @@ class WorkoutScreenTest {
     private val squat = Exercise(testId(1), "Squat (Barbell)")
 
     private lateinit var database: GymDatabase
+    private lateinit var workoutsRepository: WorkoutsRepository
     private lateinit var workoutViewModel: WorkoutViewModel
 
     @Before
@@ -87,7 +96,7 @@ class WorkoutScreenTest {
             override suspend fun deleteWorkout(workoutId: Uuid) = ApiResult.NetworkError
         }
         val templatesRepository = RoomTemplatesRepository(templatesApi, database.templateDao(), database.workoutDao(), pendingWorkoutsRepository)
-        val workoutsRepository =
+        workoutsRepository =
             ApiWorkoutsRepository(workoutsApi, templatesApi, pendingWorkoutsRepository, templatesRepository, database.workoutDao())
         val exercisesRepository = object : ExercisesRepository {
             override val exercises = MutableStateFlow(emptyList<Exercise>())
@@ -161,6 +170,39 @@ class WorkoutScreenTest {
         composeRule.waitUntil { composeRule.onAllNodesWithText(str(R.string.start_workout_new)).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText(str(R.string.start_workout_new)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.start_workout_continue)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSavedWorkoutThatBeatARecordCongratulatesBeforeReturningToTheStartScreen() {
+        val completedAt = Instant.parse("2026-10-04T12:00:00Z")
+        val oldSquats = WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(reps = 3, weightGrams = 100_000)))
+        runBlocking {
+            workoutsRepository.save(testId(20), FinishedWorkout("Leg day", completedAt.minusSeconds(3600), completedAt, listOf(oldSquats)))
+        }
+        // An added exercise gets the sets of the last workout with it once the view model has read that from Room.
+        composeRule.waitUntil {
+            composeRule.runOnIdle {
+                workoutViewModel.removeExercise(squat.id)
+                workoutViewModel.addExercise(squat)
+                workoutViewModel.uiState.workoutExercises.single().sets.single().reps == "3"
+            }
+        }
+        composeRule.runOnIdle {
+            workoutViewModel.updateName("Leg day")
+            workoutViewModel.updateWeight(squat.id, 0, "110")
+            workoutViewModel.toggleSetCompleted(squat.id, 0)
+        }
+
+        composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
+
+        composeRule.waitUntil { composeRule.onAllNodesWithText(str(R.string.beaten_records_title)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("110 kg × 3").assertIsDisplayed()
+        val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(completedAt)
+        composeRule.onNodeWithText("Old record: 100 kg × 3, $date").assertIsDisplayed()
+
+        composeRule.onNodeWithText(str(R.string.beaten_records_close)).performClick()
+        composeRule.onNodeWithText(str(R.string.start_workout_new)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.beaten_records_title)).assertDoesNotExist()
     }
 
     @Test

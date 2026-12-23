@@ -52,11 +52,11 @@ class WorkoutDetailsContentTest {
     private var edits = 0
     private var deletes = 0
 
-    private fun setContent(workout: CompletedWorkout?, canChange: Boolean = true) {
+    private fun setContent(workout: CompletedWorkout?, canChange: Boolean = true, recordIndexes: Map<Uuid, Set<Int>> = emptyMap()) {
         composeRule.setContent {
             GymProgressTrackerTheme {
                 WorkoutDetailsContent(
-                    uiState = WorkoutDetailsUiState(workout),
+                    uiState = WorkoutDetailsUiState(workout, recordIndexes),
                     canChange = canChange,
                     onBack = { backs++ },
                     onEdit = { edits++ },
@@ -88,6 +88,16 @@ class WorkoutDetailsContentTest {
             composeRule.onNodeWithText(text).assertIsDisplayed()
         }
         composeRule.onNodeWithText(noExercisesText).assertDoesNotExist()
+    }
+
+    @Test
+    fun onlySetsThatBeatARecordAreMarked() {
+        val sets = listOf(WorkoutSet(reps = 8, weightGrams = 60_000), WorkoutSet(reps = 8, weightGrams = 62_500))
+        val workout = pushDay.copy(exercises = listOf(WorkoutExercise(testId(1), "Bench Press", sets)))
+        setContent(workout, recordIndexes = mapOf(testId(1) to setOf(1)))
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_set_record, 2)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_set_record, 1)).assertDoesNotExist()
     }
 
     @Test

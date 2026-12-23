@@ -65,6 +65,7 @@
     <string name="workout_set_reps_description" tools:ignore="PluralsCandidate">Set %1$d reps</string>
     <string name="workout_add_set">Add set</string>
     <string name="workout_complete_set" tools:ignore="PluralsCandidate">Set %1$d completed</string>
+    <string name="workout_set_record" tools:ignore="PluralsCandidate">Set %1$d beat a record</string>
     <string name="workout_remove_set">Remove set %1$d</string>
     <string name="workout_search_no_results">No exercises match \"%1$s\"</string>
     <string name="workout_no_exercises">No exercises yet. They\'re downloaded once you\'re online.</string>
@@ -78,6 +79,14 @@
     <string name="workout_save_incomplete_cancel">Cancel</string>
     <string name="workout_save_error_name">Name the workout to save it.</string>
     <string name="workout_save_error_no_sets">Complete at least one set to save the workout.</string>
+    <string name="beaten_records_title">Congratulations!</string>
+    <plurals name="beaten_records_text">
+        <item quantity="one">You beat a record.</item>
+        <item quantity="other">You beat %1$d records.</item>
+    </plurals>
+    <string name="beaten_records_set">%1$s kg × %2$d</string>
+    <string name="beaten_records_previous">Old record: %1$s, %2$s</string>
+    <string name="beaten_records_close">OK</string>
     <string name="history_title">History</string>
     <string name="history_empty">No completed workouts yet. Workouts from your account show up here once you\'ve synced.</string>
     <string name="history_date_and_duration">%1$s · %2$s</string>

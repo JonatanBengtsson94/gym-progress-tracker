@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- Saving a workout that beats your record for a number of reps congratulates you, and shows the old record and when you set it. The first time you do a number of reps doesn't count.
+- A trophy in the completed workout marks each set that beat a record when you did it.
+
 ### Changed
 - Every day in the calendar can be tapped. A day without a workout says so, and a day in the future says it hasn't happened yet.
 

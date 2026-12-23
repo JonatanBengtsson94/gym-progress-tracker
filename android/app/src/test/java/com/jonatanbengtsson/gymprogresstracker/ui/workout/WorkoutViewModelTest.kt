@@ -1,7 +1,9 @@
 package com.jonatanbengtsson.gymprogresstracker.ui.workout
 
 import com.jonatanbengtsson.gymprogresstracker.R
+import com.jonatanbengtsson.gymprogresstracker.data.AchievedSet
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.BeatenRecord
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.FakeActiveWorkoutRepository
@@ -519,6 +521,40 @@ class WorkoutViewModelTest {
         assertEquals(ActiveWorkout(), activeWorkoutRepository.workout.value)
         assertTrue(viewModel.uiState.isSaved)
         assertFalse(viewModel.uiState.isSaving)
+    }
+
+    @Test
+    fun `a saved workout that beat a record shows it until it's dismissed`() {
+        val old = WorkoutSet(reps = 5, weightGrams = 100_000)
+        workoutsRepository.completedWorkouts.value =
+            listOf(completedWorkout(20, startedAt, WorkoutExercise(squat.id, squat.name, listOf(old))))
+        givenWorkoutToSave()
+        viewModel.saveWorkout()
+        assertEquals(emptyList<BeatenRecord>(), viewModel.uiState.beatenRecords)
+
+        workoutsRepository.saveDone.complete(Unit)
+        assertEquals(
+            listOf(BeatenRecord(squat.name, WorkoutSet(reps = 5, weightGrams = 102_500), AchievedSet(old, startedAt))),
+            viewModel.uiState.beatenRecords
+        )
+
+        viewModel.dismissBeatenRecords()
+        assertEquals(emptyList<BeatenRecord>(), viewModel.uiState.beatenRecords)
+        assertTrue(viewModel.uiState.isSaved)
+    }
+
+    @Test
+    fun `a workout saved again doesn't compete with what was saved of it before`() {
+        fun squats(weightGrams: Int) = WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(reps = 5, weightGrams = weightGrams)))
+        givenWorkoutToSave()
+        activeWorkoutRepository.update { it.copy(workoutId = testId(21)) }
+        workoutsRepository.completedWorkouts.value =
+            listOf(completedWorkout(21, now, squats(102_500)), completedWorkout(20, startedAt, squats(100_000)))
+        viewModel.saveWorkout()
+
+        workoutsRepository.saveDone.complete(Unit)
+
+        assertEquals(listOf(100_000), viewModel.uiState.beatenRecords.map { it.previous.set.weightGrams })
     }
 
     @Test

@@ -2,12 +2,15 @@ package com.jonatanbengtsson.gymprogresstracker.ui.history
 
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FakeWorkoutsRepository
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.testId
 import com.jonatanbengtsson.gymprogresstracker.ui.login.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
+import kotlin.uuid.Uuid
 
 class WorkoutDetailsViewModelTest {
 
@@ -37,6 +40,20 @@ class WorkoutDetailsViewModelTest {
         val renamed = pushDay.copy(name = "Chest Day")
         workoutsRepository.completedWorkouts.value = listOf(legDay, renamed)
         assertEquals(WorkoutDetailsUiState(workout = renamed), viewModel.uiState)
+    }
+
+    @Test
+    fun `marks the sets that beat a record from before the workout`() {
+        fun squats(weightGrams: Int) = listOf(WorkoutExercise(testId(1), "Squat", listOf(WorkoutSet(3, weightGrams))))
+        val newer = legDay.copy(id = testId(22), exercises = squats(120_000))
+        val shown = legDay.copy(exercises = squats(110_000))
+        val older = legDay.copy(id = testId(20), exercises = squats(100_000))
+        workoutsRepository.completedWorkouts.value = listOf(newer, shown, older)
+        val viewModel = WorkoutDetailsViewModel(shown.id, workoutsRepository.completedWorkouts, workoutsRepository)
+        assertEquals(mapOf(testId(1) to setOf(0)), viewModel.uiState.recordIndexes)
+
+        workoutsRepository.completedWorkouts.value = listOf(newer, shown)
+        assertEquals(emptyMap<Uuid, Set<Int>>(), viewModel.uiState.recordIndexes)
     }
 
     @Test

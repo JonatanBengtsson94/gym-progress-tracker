@@ -100,8 +100,10 @@ fun WorkoutScreen(
     modifier: Modifier = Modifier,
     viewModel: WorkoutViewModel = viewModel(factory = WorkoutViewModel.Factory)
 ) {
-    LaunchedEffect(viewModel.uiState.isSaved) {
-        if (viewModel.uiState.isSaved) onWorkoutSaved()
+    val beatenRecords = viewModel.uiState.beatenRecords
+    val isDone = viewModel.uiState.isSaved && beatenRecords.isEmpty()
+    LaunchedEffect(isDone) {
+        if (isDone) onWorkoutSaved()
     }
 
     WorkoutContent(
@@ -125,6 +127,10 @@ fun WorkoutScreen(
         onExerciseClick = onExerciseClick,
         modifier = modifier
     )
+
+    if (beatenRecords.isNotEmpty()) {
+        BeatenRecordsDialog(records = beatenRecords, onDismiss = viewModel::dismissBeatenRecords)
+    }
 }
 
 @Composable

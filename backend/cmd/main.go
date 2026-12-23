@@ -13,6 +13,7 @@ import (
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/measurement"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/server"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
@@ -72,6 +73,10 @@ func main() {
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
 
+	measurementRepo := measurement.NewPostgresMeasurementRepository(pool)
+	measurementService := measurement.NewMeasurementService(measurementRepo)
+	measurementHandler := measurement.NewMeasurementHandler(measurementService)
+
 	sessionRepo := auth.NewInMemorySessionRepository(cfg.Session.SessionDuration)
 	authService := auth.NewAuthService(userRepo, sessionRepo)
 	authHandler := auth.NewAuthHandler(authService)
@@ -79,7 +84,7 @@ func main() {
 
 	healthHandler := health.NewHealthHandler(pool)
 
-	router := server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, authHandler, authMiddleware, healthHandler)
+	router := server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
 
 	slog.Info("Listening", "address", cfg.ListenAddr)
 	if err := http.ListenAndServe(cfg.ListenAddr, router); err != nil {

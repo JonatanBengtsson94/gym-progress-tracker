@@ -11,7 +11,9 @@ class DefaultSyncRepositoryTest {
     private val workoutsRepository = FakeWorkoutsRepository()
     private val templatesRepository = FakeTemplatesRepository()
     private val exercisesRepository = FakeExercisesRepository()
-    private val repository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
+    private val measurementsRepository = FakeMeasurementsRepository()
+    private val repository =
+        DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository, measurementsRepository)
 
     private fun given(
         sent: SyncResult,
@@ -30,7 +32,7 @@ class DefaultSyncRepositoryTest {
     }
 
     @Test
-    fun `sends the renames, exercise changes and workouts, then downloads the templates, workouts and exercises`() = runTest {
+    fun `sends the renames, exercise changes, workouts and measurements, then downloads everything`() = runTest {
         given(sent = SyncResult.Success)
 
         assertEquals(SyncResult.Success, repository.sync())
@@ -38,18 +40,21 @@ class DefaultSyncRepositoryTest {
         assertEquals(1, templatesRepository.renameSends)
         assertEquals(1, exercisesRepository.changeSends)
         assertEquals(1, workoutsRepository.sends)
+        assertEquals(1, measurementsRepository.sends)
         assertEquals(1, templatesRepository.refreshes)
         assertEquals(1, workoutsRepository.refreshes)
         assertEquals(1, exercisesRepository.refreshes)
+        assertEquals(1, measurementsRepository.refreshes)
     }
 
     @Test
-    fun `counts the pending workouts, renames and exercise changes together`() = runTest {
+    fun `counts the pending workouts, renames, exercise changes and measurements together`() = runTest {
         workoutsRepository.pendingCount.value = 2
         templatesRepository.pendingCount.value = 1
         exercisesRepository.pendingCount.value = 3
+        measurementsRepository.pendingCount.value = 4
 
-        assertEquals(6, repository.pendingCount.first())
+        assertEquals(10, repository.pendingCount.first())
     }
 
     @Test
@@ -180,6 +185,18 @@ class DefaultSyncRepositoryTest {
         given(sent = SyncResult.Success, exercises = RefreshResult.NotLoggedIn)
 
         assertEquals(SyncResult.NotLoggedIn, repository.sync())
+    }
+
+    @Test
+    fun `measurements that can't be synced are reported`() = runTest {
+        given(sent = SyncResult.Success)
+
+        measurementsRepository.sendResult = SyncResult.ServerError
+        assertEquals(SyncResult.ServerError, repository.sync())
+
+        measurementsRepository.sendResult = SyncResult.Success
+        measurementsRepository.refreshResult = RefreshResult.NetworkError
+        assertEquals(SyncResult.NetworkError, repository.sync())
     }
 
     private suspend fun assertStopsAfterRenames(result: SyncResult) {

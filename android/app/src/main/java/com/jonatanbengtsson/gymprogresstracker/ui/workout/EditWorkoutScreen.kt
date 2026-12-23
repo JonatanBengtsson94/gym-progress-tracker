@@ -44,6 +44,7 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.SetEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
+import com.jonatanbengtsson.gymprogresstracker.ui.DiscardChangesDialog
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.Duration
 import java.time.Instant
@@ -270,22 +271,6 @@ private fun PickTimeDialog(title: String, initialTime: LocalTime, onConfirm: (Lo
     )
 }
 
-/** Asks before leaving a workout without saving the changes to it. */
-@Composable
-private fun DiscardChangesDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.discard_changes_title)) },
-        text = { Text(stringResource(R.string.discard_changes_text)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.discard_changes_confirm)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.discard_changes_cancel)) }
-        }
-    )
-}
-
 @Preview(showBackground = true)
 @Composable
 fun EditWorkoutContentPreview() {
@@ -328,13 +313,5 @@ fun EditWorkoutContentPreview() {
 fun PickTimeDialogPreview() {
     GymProgressTrackerTheme {
         PickTimeDialog(title = "End", initialTime = LocalTime.of(18, 5), onConfirm = {}, onDismiss = {})
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun DiscardChangesDialogPreview() {
-    GymProgressTrackerTheme {
-        DiscardChangesDialog(onConfirm = {}, onDismiss = {})
     }
 }

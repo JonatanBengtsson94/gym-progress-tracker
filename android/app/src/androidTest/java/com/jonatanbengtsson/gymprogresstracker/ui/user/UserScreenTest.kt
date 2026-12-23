@@ -9,7 +9,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.AutoSyncState
-import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
@@ -44,7 +43,7 @@ class UserScreenTest {
         sessionRepository = FakeSessionRepository(session)
         // On the main thread, like viewModel() would, since it updates its state as it starts.
         val viewModel = composeRule.runOnUiThread {
-            UserViewModel(sessionRepository, MutableStateFlow(emptyList<CompletedWorkout>()), MutableStateFlow(1), syncState)
+            UserViewModel(sessionRepository, MutableStateFlow(emptyList()), MutableStateFlow(emptyList()), MutableStateFlow(1), syncState)
         }
         composeRule.setContent {
             GymProgressTrackerTheme {

@@ -29,7 +29,7 @@ data class SetEntry(
     val canComplete: Boolean get() = (reps.toIntOrNull() ?: 0) > 0
 
     /** The weight in grams, 0 when none has been entered. */
-    val weightGrams: Int get() = weightKg.replace(',', '.').toBigDecimalOrNull()?.movePointRight(3)?.toInt() ?: 0
+    val weightGrams: Int get() = MeasurementUnit.Kilograms.parse(weightKg) ?: 0
 }
 
 /** The sets as they would have been typed, uncompleted and with no weight left empty. */

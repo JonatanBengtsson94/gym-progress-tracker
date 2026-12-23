@@ -4,6 +4,8 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.AutoSyncState
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FakeSessionRepository
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
+import com.jonatanbengtsson.gymprogresstracker.data.MeasurementType
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
 import com.jonatanbengtsson.gymprogresstracker.ui.login.MainDispatcherRule
@@ -25,11 +27,12 @@ class UserViewModelTest {
 
     private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", "alice"))
     private val completedWorkouts = MutableStateFlow(emptyList<CompletedWorkout>())
+    private val measurements = MutableStateFlow(emptyList<Measurement>())
     private val pendingChanges = MutableStateFlow(0)
     private val syncState = MutableStateFlow(AutoSyncState())
 
     // Created lazily so each test can set up the fakes first.
-    private val viewModel by lazy { UserViewModel(sessionRepository, completedWorkouts, pendingChanges, syncState) }
+    private val viewModel by lazy { UserViewModel(sessionRepository, completedWorkouts, measurements, pendingChanges, syncState) }
 
     @Test
     fun `shows who is logged in`() {
@@ -83,6 +86,26 @@ class UserViewModelTest {
                 LocalDate.of(2026, 10, 5) to listOf(lateEvening, sameAfternoon)
             ),
             viewModel.uiState.workoutsByDay
+        )
+    }
+
+    @Test
+    fun `groups measurements by the day they were taken in the device's time zone`() {
+        fun measuredAt(localTime: LocalDateTime) =
+            Measurement(Uuid.random(), localTime.atZone(ZoneId.systemDefault()).toInstant(), mapOf(MeasurementType.Weight to 82500))
+        val earlyMorning = measuredAt(LocalDateTime.of(2026, 10, 9, 0, 10))
+        val lateEvening = measuredAt(LocalDateTime.of(2026, 10, 5, 23, 50))
+        val sameMorning = measuredAt(LocalDateTime.of(2026, 10, 5, 7, 0))
+        viewModel
+
+        measurements.value = listOf(earlyMorning, lateEvening, sameMorning)
+
+        assertEquals(
+            mapOf(
+                LocalDate.of(2026, 10, 9) to listOf(earlyMorning),
+                LocalDate.of(2026, 10, 5) to listOf(lateEvening, sameMorning)
+            ),
+            viewModel.uiState.measurementsByDay
         )
     }
 

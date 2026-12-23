@@ -310,7 +310,7 @@ class RoomTemplatesRepositoryTest {
             sendChangesResult.complete(SyncResult.Success)
             refreshResult.complete(RefreshResult.Success)
         }
-        val syncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
+        val syncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository, FakeMeasurementsRepository())
         templatesRepository.refresh()
         val chestDay = FinishedWorkout("Chest Day", Instant.parse("2026-10-04T17:00:00Z"), Instant.parse("2026-10-04T18:00:00Z"), listOf(squat))
 

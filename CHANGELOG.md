@@ -3,12 +3,17 @@
 ## Unreleased
 
 ### Added
+- Measurements tab where you log your weight and the size of your shoulders, chest, waist, hips, arms, forearms, thighs and calves, and edit or delete what you've logged, also offline. The calendar on the user screen has a dot on days with measurements, and tapping a day shows them together with its workouts.
+- API: `GET /measurements`, `PUT /measurements/{measurementId}` and `DELETE /measurements/{measurementId}`.
 - Exercises tab that lists every exercise. Open one to see its history and records, or create, rename and delete your own, without starting a workout.
 - Saving a workout that beats your record for a number of reps congratulates you, and shows the old record and when you set it. The first time you do a number of reps doesn't count.
 - A trophy in the completed workout marks each set that beat a record when you did it.
 
 ### Changed
 - Every day in the calendar can be tapped. A day without a workout says so, and a day in the future says it hasn't happened yet.
+
+### Upgrading
+1. Update the backend before the app. Measurements don't sync with the old backend, and the app says that syncing went wrong.
 
 ## 0.4.0 - 2026-12-22
 

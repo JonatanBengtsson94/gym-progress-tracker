@@ -15,6 +15,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
+import com.jonatanbengtsson.gymprogresstracker.data.MeasurementType
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -244,5 +246,41 @@ class UserContentTest {
         composeRule.onNodeWithText("Push Day").performScrollTo().performClick()
 
         assertEquals(listOf(pushDay.id), openedWorkouts)
+    }
+
+    private fun measurement(vararg values: Pair<MeasurementType, Int>) =
+        Measurement(Uuid.random(), Instant.parse("2026-10-05T06:30:00Z"), mapOf(*values))
+
+    @Test
+    fun tappingADayShowsItsWorkoutsAndMeasurements() {
+        val day = LocalDate.of(2026, 10, 5)
+        setContent(
+            UserUiState(
+                username = "alice",
+                workoutsByDay = mapOf(day to listOf(workout("Push Day"))),
+                measurementsByDay = mapOf(
+                    day to listOf(measurement(MeasurementType.Weight to 82500, MeasurementType.Shoulders to 1205)),
+                    day.plusDays(1) to listOf(measurement(MeasurementType.Waist to 850))
+                )
+            )
+        )
+
+        composeRule.onNodeWithContentDescription(describe(day, R.string.calendar_workout, R.string.calendar_measurements))
+            .performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Push Day").assertExists()
+        composeRule.onNodeWithText("82.5 kg").assertExists()
+        composeRule.onNodeWithText("120.5 cm").assertExists()
+        composeRule.onNodeWithText("85 cm").assertDoesNotExist()
+    }
+
+    @Test
+    fun theCalendarGoesBackToTheMonthOfTheFirstMeasurements() {
+        val day = LocalDate.of(2026, 9, 30)
+        setContent(UserUiState(username = "alice", measurementsByDay = mapOf(day to listOf(measurement(MeasurementType.Weight to 82500)))))
+
+        composeRule.onNodeWithContentDescription(str(R.string.calendar_previous_month)).performClick()
+
+        composeRule.onNodeWithContentDescription(describe(day, R.string.calendar_measurements)).assertExists()
     }
 }

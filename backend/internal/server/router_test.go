@@ -19,6 +19,7 @@ import (
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/measurement"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/server"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/testutil"
@@ -85,6 +86,10 @@ func newTestRouter(t *testing.T) http.Handler {
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
 
+	measurementRepo := measurement.NewPostgresMeasurementRepository(testPool)
+	measurementService := measurement.NewMeasurementService(measurementRepo)
+	measurementHandler := measurement.NewMeasurementHandler(measurementService)
+
 	sessionRepo := auth.NewInMemorySessionRepository(time.Hour)
 	authService := auth.NewAuthService(userRepo, sessionRepo)
 	authHandler := auth.NewAuthHandler(authService)
@@ -92,7 +97,7 @@ func newTestRouter(t *testing.T) http.Handler {
 
 	healthHandler := health.NewHealthHandler(testPool)
 
-	return server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, authHandler, authMiddleware, healthHandler)
+	return server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
 }
 
 func TestIntegration_LoginAndAccessProtectedRoute(t *testing.T) {
@@ -1687,5 +1692,36 @@ func TestIntegration_EditAndDeleteWorkout(t *testing.T) {
 	}
 	if got := send(http.MethodGet, "/templates", "").Body.String(); !strings.Contains(got, "Edit day") {
 		t.Errorf("expected the template to stay, got %s", got)
+	}
+}
+
+func TestIntegration_EditAndDeleteMeasurement(t *testing.T) {
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "alice", "secret")
+
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	path := "/measurements/" + uuid.NewV7().String()
+	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","weight_grams":82500,"hips_millimeters":980}`); rec.Code != http.StatusCreated {
+		t.Fatalf("expected status 201, got %d: %s", rec.Code, rec.Body)
+	}
+	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","weight_grams":82000}`); rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d: %s", rec.Code, rec.Body)
+	}
+	if got := send(http.MethodGet, "/measurements", "").Body.String(); !strings.Contains(got, `"weight_grams":82000`) || strings.Contains(got, "hips") {
+		t.Errorf("expected only the edited measurement, got %s", got)
+	}
+
+	if rec := send(http.MethodDelete, path, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("expected status 204, got %d: %s", rec.Code, rec.Body)
+	}
+	if got := decodeBody[measurement.MeasurementsResponse](t, send(http.MethodGet, "/measurements", "")).Measurements; len(got) != 0 {
+		t.Errorf("expected no measurements, got %+v", got)
 	}
 }

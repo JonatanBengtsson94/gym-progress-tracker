@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
+import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementDetails
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.LocalDate
 import kotlin.uuid.Uuid
@@ -84,14 +86,15 @@ fun UserContent(
             }
         }
         HorizontalDivider()
-        WorkoutsByDay(workoutsByDay = uiState.workoutsByDay, today = today, onWorkoutClick = onWorkoutClick)
+        Days(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick)
     }
 }
 
-/** The calendar above the workouts of the day selected in it. */
+/** The calendar above the workouts and measurements of the day selected in it. */
 @Composable
-private fun WorkoutsByDay(
+private fun Days(
     workoutsByDay: Map<LocalDate, List<CompletedWorkout>>,
+    measurementsByDay: Map<LocalDate, List<Measurement>>,
     today: LocalDate,
     onWorkoutClick: (workoutId: Uuid) -> Unit
 ) {
@@ -101,7 +104,8 @@ private fun WorkoutsByDay(
         workoutDays = workoutsByDay.keys,
         today = today,
         selectedDay = selectedDay,
-        onSelectDay = { selectedDay = it }
+        onSelectDay = { selectedDay = it },
+        measurementDays = measurementsByDay.keys
     )
     val shownWorkouts = workoutsByDay[selectedDay].orEmpty()
     selectedDay?.let { day ->
@@ -114,6 +118,12 @@ private fun WorkoutsByDay(
         key(workout.id) {
             HorizontalDivider()
             WorkoutRow(workout, onClick = { onWorkoutClick(workout.id) })
+        }
+    }
+    measurementsByDay[selectedDay].orEmpty().forEach { measurement ->
+        key(measurement.id) {
+            HorizontalDivider()
+            MeasurementDetails(measurement)
         }
     }
 }

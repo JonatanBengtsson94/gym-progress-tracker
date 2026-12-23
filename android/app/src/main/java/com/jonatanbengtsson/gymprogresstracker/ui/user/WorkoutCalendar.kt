@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -118,8 +119,9 @@ internal fun weeksOf(month: YearMonth, firstDayOfWeek: DayOfWeek): List<List<Loc
 
 /**
  * One month at a time, starting at the current one, with the days in [workoutDays] marked apart from the
- * days without a workout. Goes back as far as the month of the first workout. [onSelectDay] is called with
- * the tapped day, and with null when [selectedDay] is tapped again or the month changes.
+ * days without a workout, and the days in [measurementDays] marked with a dot. Goes back as far as the month
+ * of the first of them. [onSelectDay] is called with the tapped day, and with null when [selectedDay] is
+ * tapped again or the month changes.
  */
 @Composable
 fun WorkoutCalendar(
@@ -127,14 +129,15 @@ fun WorkoutCalendar(
     today: LocalDate,
     selectedDay: LocalDate?,
     onSelectDay: (LocalDate?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    measurementDays: Set<LocalDate> = emptySet()
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val firstDayOfWeek = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
     val dateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
 
     val currentMonth = YearMonth.from(today)
-    val firstMonth = workoutDays.minOrNull()?.let { YearMonth.from(it) } ?: currentMonth
+    val firstMonth = (workoutDays + measurementDays).minOrNull()?.let { YearMonth.from(it) } ?: currentMonth
     var monthsBack by rememberSaveable { mutableLongStateOf(0L) }
     val month = currentMonth.minusMonths(monthsBack)
 
@@ -183,6 +186,7 @@ fun WorkoutCalendar(
                             Day(
                                 day = day,
                                 status = dayStatus(day, workoutDays, today),
+                                hasMeasurements = day in measurementDays,
                                 isToday = day == today,
                                 isSelected = day == selectedDay,
                                 onClick = { onSelectDay(if (day == selectedDay) null else day) },
@@ -197,8 +201,11 @@ fun WorkoutCalendar(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(top = 4.dp)
         ) {
-            LegendItem(DayStatus.Workout)
-            LegendItem(DayStatus.NoWorkout)
+            LegendItem(R.string.calendar_workout) { StatusCircle(DayStatus.Workout, size = 12.dp) }
+            LegendItem(R.string.calendar_no_workout) { StatusCircle(DayStatus.NoWorkout, size = 12.dp) }
+            if (measurementDays.isNotEmpty()) {
+                LegendItem(R.string.calendar_measurements) { MeasurementDot(MaterialTheme.colorScheme.onSurface) }
+            }
         }
     }
 }
@@ -207,6 +214,7 @@ fun WorkoutCalendar(
 private fun Day(
     day: LocalDate,
     status: DayStatus,
+    hasMeasurements: Boolean,
     isToday: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -215,8 +223,14 @@ private fun Day(
     val description = listOfNotNull(
         dateFormatter.format(day),
         if (isToday) stringResource(R.string.calendar_today) else null,
-        status.label?.let { stringResource(it) }
+        status.label?.let { stringResource(it) },
+        if (hasMeasurements) stringResource(R.string.calendar_measurements) else null
     ).joinToString()
+    val contentColor = when (status) {
+        DayStatus.Workout -> MaterialTheme.colorScheme.onPrimary
+        DayStatus.NoWorkout -> MaterialTheme.colorScheme.onSurfaceVariant
+        DayStatus.Unmarked -> MaterialTheme.colorScheme.onSurface
+    }
     val borderColor = when {
         isSelected -> MaterialTheme.colorScheme.onSurface
         isToday -> MaterialTheme.colorScheme.primary
@@ -235,27 +249,28 @@ private fun Day(
             text = day.dayOfMonth.toString(),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isToday || status == DayStatus.Workout) FontWeight.Bold else null,
-            color = when (status) {
-                DayStatus.Workout -> MaterialTheme.colorScheme.onPrimary
-                DayStatus.NoWorkout -> MaterialTheme.colorScheme.onSurfaceVariant
-                DayStatus.Unmarked -> MaterialTheme.colorScheme.onSurface
-            }
+            color = contentColor
         )
+        if (hasMeasurements) MeasurementDot(contentColor, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
     }
 }
 
 @Composable
-private fun LegendItem(status: DayStatus) {
+private fun LegendItem(@StringRes label: Int, mark: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        StatusCircle(status = status, size = 12.dp)
-        status.label?.let {
-            Text(
-                text = stringResource(it),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        mark()
+        Text(
+            text = stringResource(label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
+}
+
+/** Marks a day with measurements. */
+@Composable
+private fun MeasurementDot(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(4.dp).background(color, CircleShape))
 }
 
 @Composable
@@ -263,7 +278,7 @@ private fun StatusCircle(
     status: DayStatus,
     size: Dp,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit = {}
+    content: @Composable BoxScope.() -> Unit = {}
 ) {
     val color = when (status) {
         DayStatus.Workout -> MaterialTheme.colorScheme.primary
@@ -286,7 +301,8 @@ fun WorkoutCalendarPreview() {
             workoutDays = setOf(2, 4, 7, 9, 14).map { LocalDate.of(2026, 10, it) }.toSet(),
             today = LocalDate.of(2026, 10, 16),
             selectedDay = LocalDate.of(2026, 10, 9),
-            onSelectDay = {}
+            onSelectDay = {},
+            measurementDays = setOf(3, 7, 14, 16).map { LocalDate.of(2026, 10, it) }.toSet()
         )
     }
 }

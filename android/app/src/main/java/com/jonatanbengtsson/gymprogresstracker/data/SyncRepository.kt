@@ -15,12 +15,13 @@ enum class SyncResult {
 
 /** Brings the device and the server up to date with each other. */
 interface SyncRepository {
-    /** How many workouts, template renames and exercise changes on the device the server hasn't been told about yet. */
+    /** How many workouts, template renames, exercise changes and measurements on the device the server hasn't been told about yet. */
     val pendingCount: Flow<Int>
 
     /**
-     * Sends the template renames, the changes to exercises and the changes to workouts, then replaces the stored
-     * templates, workouts and exercises with the server's. Stops at a network error or a missing session, leaving the rest for next time.
+     * Sends the template renames and the changes to exercises, workouts and measurements, then replaces the stored
+     * templates, workouts, exercises and measurements with the server's. Stops at a network error or a missing
+     * session, leaving the rest for next time.
      */
     suspend fun sync(): SyncResult
 }
@@ -28,27 +29,41 @@ interface SyncRepository {
 class DefaultSyncRepository(
     private val workoutsRepository: WorkoutsRepository,
     private val templatesRepository: TemplatesRepository,
-    private val exercisesRepository: ExercisesRepository
+    private val exercisesRepository: ExercisesRepository,
+    private val measurementsRepository: MeasurementsRepository
 ) : SyncRepository {
 
     override val pendingCount: Flow<Int> = combine(
         workoutsRepository.pendingCount,
         templatesRepository.pendingCount,
-        exercisesRepository.pendingCount
-    ) { workouts, renames, exercises -> workouts + renames + exercises }
+        exercisesRepository.pendingCount,
+        measurementsRepository.pendingCount
+    ) { counts -> counts.sum() }
 
     override suspend fun sync(): SyncResult {
         var rejected = false
         // Renames go before the workouts, so a workout named like a template's old name doesn't get logged
         // under it, and so do the exercises, as the server rejects a workout with one it doesn't have.
-        for (send in listOf(templatesRepository::sendRenames, exercisesRepository::sendChanges, workoutsRepository::send)) {
+        val sends = listOf(
+            templatesRepository::sendRenames,
+            exercisesRepository::sendChanges,
+            workoutsRepository::send,
+            measurementsRepository::sendChanges
+        )
+        for (send in sends) {
             when (val sent = send()) {
                 SyncResult.Success -> {}
                 SyncResult.ServerError -> rejected = true
                 SyncResult.NetworkError, SyncResult.NotLoggedIn -> return sent
             }
         }
-        for (refresh in listOf(templatesRepository::refresh, workoutsRepository::refresh, exercisesRepository::refresh)) {
+        val refreshes = listOf(
+            templatesRepository::refresh,
+            workoutsRepository::refresh,
+            exercisesRepository::refresh,
+            measurementsRepository::refresh
+        )
+        for (refresh in refreshes) {
             when (refresh()) {
                 RefreshResult.Success -> {}
                 RefreshResult.ServerError -> rejected = true

@@ -8,6 +8,7 @@ import (
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/httpx"
+	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/measurement"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
 	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/workout"
@@ -19,6 +20,7 @@ func NewRouter(
 	workoutHandler *workout.WorkoutHandler,
 	templateHandler *template.TemplateHandler,
 	friendHandler *friend.FriendHandler,
+	measurementHandler *measurement.MeasurementHandler,
 	authHandler *auth.AuthHandler,
 	authMiddleware *auth.AuthMiddleware,
 	healthHandler *health.HealthHandler,
@@ -42,6 +44,9 @@ func NewRouter(
 	mux.Handle("PUT /friends/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(friendHandler.AcceptRequest)))
 	mux.Handle("DELETE /friends/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(friendHandler.RemoveFriend)))
 	mux.Handle("POST /friend-requests", authMiddleware.RequireAuth(http.HandlerFunc(friendHandler.SendRequest)))
+	mux.Handle("GET /measurements", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.GetMeasurements)))
+	mux.Handle("PUT /measurements/{measurementId}", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.PutMeasurement)))
+	mux.Handle("DELETE /measurements/{measurementId}", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.DeleteMeasurement)))
 	mux.HandleFunc("POST /login", authHandler.Login)
 	return httpx.LoggingMiddleware(mux)
 }

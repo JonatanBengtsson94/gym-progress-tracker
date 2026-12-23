@@ -12,6 +12,7 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.AutoSyncState
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionState
 import com.jonatanbengtsson.gymprogresstracker.data.SyncResult
@@ -19,6 +20,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.owner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
 
 data class UserUiState(
     /** Who the device belongs to, or null if nobody has logged in on it yet. */
@@ -28,15 +30,18 @@ data class UserUiState(
     val pendingChanges: Int = 0,
     /** The completed workouts by the day they were completed on in the device's time zone, newest first. */
     val workoutsByDay: Map<LocalDate, List<CompletedWorkout>> = emptyMap(),
+    /** The measurements by the day they were taken in the device's time zone, newest first. */
+    val measurementsByDay: Map<LocalDate, List<Measurement>> = emptyMap(),
     val isSyncing: Boolean = false,
     /** Why the last sync failed, or null if it didn't. */
     @StringRes val syncErrorMessage: Int? = null
 )
 
-/** Who is logged in, how syncing is going, and the completed workouts. Syncing itself happens on its own. */
+/** Who is logged in, how syncing is going, and the completed workouts and measurements. Syncing itself happens on its own. */
 class UserViewModel(
     sessionRepository: SessionRepository,
     completedWorkouts: Flow<List<CompletedWorkout>>,
+    measurements: Flow<List<Measurement>>,
     pendingChanges: Flow<Int>,
     syncState: Flow<AutoSyncState>
 ) : ViewModel() {
@@ -55,6 +60,12 @@ class UserViewModel(
         }
         viewModelScope.launch {
             completedWorkouts.collect { workouts -> uiState = uiState.copy(workoutsByDay = workouts.byCompletedDay()) }
+        }
+        viewModelScope.launch {
+            measurements.collect { all ->
+                val zone = ZoneId.systemDefault()
+                uiState = uiState.copy(measurementsByDay = all.groupBy { it.measuredAt.atZone(zone).toLocalDate() })
+            }
         }
         viewModelScope.launch {
             syncState.collect { state ->
@@ -76,6 +87,7 @@ class UserViewModel(
                 UserViewModel(
                     appContainer.sessionRepository,
                     appContainer.workoutsRepository.completedWorkouts,
+                    appContainer.measurementsRepository.measurements,
                     appContainer.syncRepository.pendingCount,
                     appContainer.autoSync.state
                 )

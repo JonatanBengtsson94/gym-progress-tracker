@@ -20,11 +20,14 @@ import com.jonatanbengtsson.gymprogresstracker.data.FriendsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.HttpAuthApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpExercisesApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpFriendsApi
+import com.jonatanbengtsson.gymprogresstracker.data.HttpMeasurementsApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpTemplatesApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpWorkoutsApi
+import com.jonatanbengtsson.gymprogresstracker.data.MeasurementsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.PendingWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.RoomActiveWorkoutRepository
 import com.jonatanbengtsson.gymprogresstracker.data.RoomExercisesRepository
+import com.jonatanbengtsson.gymprogresstracker.data.RoomMeasurementsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.RoomPendingWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.RoomTemplatesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
@@ -87,7 +90,11 @@ class AppContainer(context: Context) {
             database.workoutDao()
         )
 
-    val syncRepository: SyncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository)
+    val measurementsRepository: MeasurementsRepository =
+        RoomMeasurementsRepository(HttpMeasurementsApi(apiClient), database.measurementDao())
+
+    val syncRepository: SyncRepository =
+        DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository, measurementsRepository)
 
     val autoSync = AutoSync(syncRepository, sessionRepository.session, applicationScope)
 

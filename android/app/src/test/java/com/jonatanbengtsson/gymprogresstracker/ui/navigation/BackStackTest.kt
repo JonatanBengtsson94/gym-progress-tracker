@@ -16,6 +16,7 @@ class BackStackTest {
     fun `the navigation bar shows on the screens it switches between`() {
         assertTrue(backStack(Screen.StartWorkout).showsNavigationBar)
         assertTrue(backStack(Screen.StartWorkout, Screen.History).showsNavigationBar)
+        assertTrue(backStack(Screen.StartWorkout, Screen.Exercises).showsNavigationBar)
         assertTrue(backStack(Screen.StartWorkout, Screen.Friends).showsNavigationBar)
         assertTrue(backStack(Screen.StartWorkout, Screen.User).showsNavigationBar)
     }

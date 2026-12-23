@@ -1,4 +1,4 @@
-package com.jonatanbengtsson.gymprogresstracker.ui.workout
+package com.jonatanbengtsson.gymprogresstracker.ui.exercises
 
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.testId

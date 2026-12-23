@@ -115,7 +115,9 @@
     <string name="discard_changes_text">The changes you\'ve made to the workout won\'t be saved.</string>
     <string name="discard_changes_confirm">Discard</string>
     <string name="discard_changes_cancel">Keep editing</string>
-    <string name="exercise_history_back">Back to workout</string>
+    <string name="exercises_title">Exercises</string>
+    <string name="exercises_create_confirm">Create</string>
+    <string name="exercise_history_back">Back</string>
     <string name="exercise_history_tab_history">History</string>
     <string name="exercise_history_tab_records">Records</string>
     <string name="exercise_history_record_date">Date</string>
@@ -170,6 +172,7 @@
     <string name="calendar_day_in_future">This day hasn\'t happened yet.</string>
     <string name="navigation_workout">Workout</string>
     <string name="navigation_history">History</string>
+    <string name="navigation_exercises">Exercises</string>
     <string name="navigation_friends">Friends</string>
     <string name="navigation_user">User</string>
 </resources>

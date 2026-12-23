@@ -31,27 +31,20 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +63,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +80,8 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.SetEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
+import com.jonatanbengtsson.gymprogresstracker.ui.exercises.CreateExerciseButton
+import com.jonatanbengtsson.gymprogresstracker.ui.exercises.ExerciseList
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.Instant
 import kotlin.uuid.Uuid
@@ -592,14 +586,6 @@ internal fun ExercisePicker(
     modifier: Modifier = Modifier
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    // Kept as text, since a Uuid can't be saved in instance state.
-    var exerciseIdToRename by rememberSaveable { mutableStateOf<String?>(null) }
-    var exerciseIdToDelete by rememberSaveable { mutableStateOf<String?>(null) }
-    val matchingExercises = remember(uiState.exercises, query) {
-        uiState.exercises.filter { it.matches(query) }
-    }
-    val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -617,197 +603,24 @@ internal fun ExercisePicker(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { showCreateDialog = true }) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = stringResource(R.string.workout_create_exercise),
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
-            placeholder = { Text(stringResource(R.string.workout_search_exercises)) },
-            leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(
-                            imageVector = Icons.Filled.Clear,
-                            contentDescription = stringResource(R.string.workout_search_clear)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() })
-        )
-        HorizontalDivider()
-
-        LazyColumn(
-            modifier = Modifier.weight(1f).imePadding(),
-            contentPadding = PaddingValues(vertical = 8.dp)
-        ) {
-                when {
-                uiState.exercises.isEmpty() -> item {
-                    Text(
-                        text = stringResource(R.string.workout_no_exercises),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
-                }
-                matchingExercises.isEmpty() && query.isNotBlank() -> item {
-                    Text(
-                        text = stringResource(R.string.workout_search_no_results, query.trim()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
-                }
-                else -> items(matchingExercises, key = { it.id.toString() }) { exercise ->
-                    ExercisePickerRow(
-                        exercise = exercise,
-                        added = uiState.workoutExercises.any { it.exercise.id == exercise.id },
-                        isOwn = exercise.id in uiState.ownExerciseIds,
-                        onClick = { onExerciseSelected(exercise) },
-                        onRename = { exerciseIdToRename = exercise.id.toString() },
-                        onDelete = { exerciseIdToDelete = exercise.id.toString() }
-                    )
-                }
-            }
-        }
-    }
-
-    if (showCreateDialog) {
-        ExerciseNameDialog(
-            title = stringResource(R.string.create_exercise_title),
-            confirmText = stringResource(R.string.create_exercise_confirm),
-            initialName = query.trim(),
-            isTaken = { name -> uiState.exercises.any { it.name.equals(name, ignoreCase = true) } },
-            onConfirm = onCreateExercise,
-            onDismiss = { showCreateDialog = false }
-        )
-    }
-
-    uiState.exercises.find { it.id.toString() == exerciseIdToRename }?.let { exercise ->
-        ExerciseNameDialog(
-            title = stringResource(R.string.rename_exercise_title),
-            confirmText = stringResource(R.string.rename_exercise_confirm),
-            initialName = exercise.name,
-            isTaken = { name -> uiState.exercises.any { it.id != exercise.id && it.name.equals(name, ignoreCase = true) } },
-            onConfirm = {
-                exerciseIdToRename = null
-                onRenameExercise(exercise.id, it)
-            },
-            onDismiss = { exerciseIdToRename = null }
-        )
-    }
-
-    uiState.exercises.find { it.id.toString() == exerciseIdToDelete }?.let { exercise ->
-        AlertDialog(
-            onDismissRequest = { exerciseIdToDelete = null },
-            title = { Text(stringResource(R.string.delete_exercise_title, exercise.name)) },
-            text = { Text(stringResource(R.string.delete_exercise_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    exerciseIdToDelete = null
-                    onDeleteExercise(exercise.id)
-                }) {
-                    Text(stringResource(R.string.delete_exercise_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { exerciseIdToDelete = null }) {
-                    Text(stringResource(R.string.delete_exercise_cancel))
-                }
-            }
-        )
-    }
-}
-
-/** True when every word of [query] appears in the name, ignoring case and word order. */
-internal fun Exercise.matches(query: String): Boolean =
-    query.split(' ').filter { it.isNotBlank() }.all { name.contains(it, ignoreCase = true) }
-
-/**
- * An exercise already in the workout is greyed out and can't be picked again. One of the user's own has a
- * menu to rename and delete it.
- */
-@Composable
-private fun ExercisePickerRow(
-    exercise: Exercise,
-    added: Boolean,
-    isOwn: Boolean,
-    onClick: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit
-) {
-    // Material's standard opacity for disabled content.
-    val contentColor = if (added) {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = !added, onClick = onClick)
-            .padding(start = 24.dp, end = if (isOwn) 8.dp else 24.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = exercise.name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = contentColor,
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp)
-        )
-        if (added) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = stringResource(R.string.workout_exercise_added),
-                tint = contentColor,
-                modifier = Modifier.size(20.dp)
+            CreateExerciseButton(
+                exercises = uiState.exercises,
+                initialName = query.trim(),
+                confirmText = stringResource(R.string.create_exercise_confirm),
+                onCreateExercise = onCreateExercise
             )
         }
-        if (isOwn) ExerciseMenu(exerciseName = exercise.name, onRename = onRename, onDelete = onDelete)
-    }
-}
-
-@Composable
-private fun ExerciseMenu(exerciseName: String, onRename: () -> Unit, onDelete: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.exercise_menu, exerciseName)
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.exercise_menu_rename)) },
-                onClick = {
-                    expanded = false
-                    onRename()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.exercise_menu_delete)) },
-                onClick = {
-                    expanded = false
-                    onDelete()
-                }
-            )
-        }
+        ExerciseList(
+            exercises = uiState.exercises,
+            ownExerciseIds = uiState.ownExerciseIds,
+            query = query,
+            onQueryChange = { query = it },
+            onExerciseClick = onExerciseSelected,
+            onRenameExercise = onRenameExercise,
+            onDeleteExercise = onDeleteExercise,
+            modifier = Modifier.weight(1f),
+            addedExerciseIds = uiState.workoutExercises.map { it.exercise.id }.toSet()
+        )
     }
 }
 

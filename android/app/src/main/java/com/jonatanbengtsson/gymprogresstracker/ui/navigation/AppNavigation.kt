@@ -3,6 +3,7 @@ package com.jonatanbengtsson.gymprogresstracker.ui.navigation
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -21,6 +22,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
+import com.jonatanbengtsson.gymprogresstracker.ui.exercises.ExercisesScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendProfileScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendWorkoutsLoader
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsScreen
@@ -57,9 +59,12 @@ sealed interface Screen : NavKey {
     @Serializable
     data class EditWorkout(val workoutId: Uuid) : Screen
 
+    @Serializable
+    data object Exercises : Screen
+
     /**
      * Every completed set of the exercise [exerciseId] by the friend [friendId], or the user if it's null,
-     * opened from [WorkoutDetails], [EditWorkout] and [Workout].
+     * opened from [Exercises], [WorkoutDetails], [EditWorkout] and [Workout].
      */
     @Serializable
     data class ExerciseHistory(val exerciseId: Uuid, val friendId: Int? = null) : Screen
@@ -80,7 +85,8 @@ sealed interface Screen : NavKey {
 
 /**
  * Navigates between the app's screens, starting at [Screen.StartWorkout]. A navigation bar switches
- * between the start screen, [Screen.History], [Screen.Friends] and [Screen.User], and is hidden on the other screens.
+ * between the start screen, [Screen.History], [Screen.Exercises], [Screen.Friends] and [Screen.User], and is hidden on
+ * the other screens.
  * [Screen.Login] opens over the screen that needs a session and closes once the user has logged in. Each screen gets its own
  * view models, cleared when the screen is popped or this leaves the composition.
  */
@@ -105,6 +111,12 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onClick = { backStack.selectTab(Screen.History) },
                         icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
                         label = { Text(stringResource(R.string.navigation_history)) }
+                    )
+                    NavigationBarItem(
+                        selected = currentScreen == Screen.Exercises,
+                        onClick = { backStack.selectTab(Screen.Exercises) },
+                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                        label = { Text(stringResource(R.string.navigation_exercises)) }
                     )
                     NavigationBarItem(
                         selected = currentScreen == Screen.Friends,
@@ -164,6 +176,9 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onClose = { backStack.remove(screen) },
                         onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
                     )
+                }
+                entry<Screen.Exercises> {
+                    ExercisesScreen(onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) })
                 }
                 entry<Screen.ExerciseHistory> { screen ->
                     FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.remove(screen) }) {

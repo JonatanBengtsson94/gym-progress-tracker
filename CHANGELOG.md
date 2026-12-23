@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Exercises tab that lists every exercise. Open one to see its history and records, or create, rename and delete your own, without starting a workout.
 - Saving a workout that beats your record for a number of reps congratulates you, and shows the old record and when you set it. The first time you do a number of reps doesn't count.
 - A trophy in the completed workout marks each set that beat a record when you did it.
 

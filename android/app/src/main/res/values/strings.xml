@@ -6,7 +6,9 @@
     <string name="login_error_invalid_credentials">Wrong username or password</string>
     <string name="login_error_network">Could not reach the server. Check your connection and try again.</string>
     <string name="login_error_server">Something went wrong. Please try again.</string>
-    <string name="start_workout_title">Start a workout</string>
+    <string name="workouts_title">Workouts</string>
+    <string name="workouts_tab_start">Start</string>
+    <string name="workouts_tab_history">History</string>
     <string name="start_workout_new">Start without a template</string>
     <string name="start_workout_in_progress">Workout in progress</string>
     <string name="start_workout_continue">Continue</string>
@@ -87,7 +89,6 @@
     <string name="beaten_records_set">%1$s kg × %2$d</string>
     <string name="beaten_records_previous">Old record: %1$s, %2$s</string>
     <string name="beaten_records_close">OK</string>
-    <string name="history_title">History</string>
     <string name="history_empty">No completed workouts yet. Workouts from your account show up here once you\'ve synced.</string>
     <string name="history_date_and_duration">%1$s · %2$s</string>
     <string name="workout_details_back">Back</string>
@@ -172,7 +173,6 @@
     <string name="calendar_day_today_empty">No workout yet today.</string>
     <string name="calendar_day_in_future">This day hasn\'t happened yet.</string>
     <string name="navigation_workout">Workout</string>
-    <string name="navigation_history">History</string>
     <string name="navigation_exercises">Exercises</string>
     <string name="navigation_measurements">Measure</string>
     <string name="navigation_friends">Friends</string>

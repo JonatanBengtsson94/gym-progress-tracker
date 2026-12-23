@@ -16,8 +16,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
+import com.jonatanbengtsson.gymprogresstracker.ui.TitleWithTabs
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.SetColumnHeader
 import java.time.Instant
@@ -68,20 +67,12 @@ fun ExerciseHistoryContent(uiState: ExerciseHistoryUiState, onBack: () -> Unit, 
                 contentDescription = stringResource(R.string.exercise_history_back)
             )
         }
-        Text(
-            text = uiState.exerciseName,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
+        TitleWithTabs(
+            title = uiState.exerciseName,
+            tabTitles = ExerciseHistoryTab.entries.map { it.title },
+            selectedIndex = selectedTab.ordinal,
+            onSelect = { selectedTab = ExerciseHistoryTab.entries[it] }
         )
-        PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
-            ExerciseHistoryTab.entries.forEach { tab ->
-                Tab(
-                    selected = tab == selectedTab,
-                    onClick = { selectedTab = tab },
-                    text = { Text(stringResource(tab.title)) }
-                )
-            }
-        }
         if (uiState.performances?.isEmpty() == true) {
             Text(
                 text = stringResource(R.string.exercise_history_empty),

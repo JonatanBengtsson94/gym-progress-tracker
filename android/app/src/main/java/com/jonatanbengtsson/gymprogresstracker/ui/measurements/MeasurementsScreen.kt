@@ -10,8 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.data.MeasurementType
+import com.jonatanbengtsson.gymprogresstracker.ui.TitleWithTabs
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.Instant
 import kotlin.uuid.Uuid
@@ -76,20 +75,13 @@ fun MeasurementsContent(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Text(
-            text = stringResource(R.string.measurements_title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 12.dp)
+        TitleWithTabs(
+            title = stringResource(R.string.measurements_title),
+            tabTitles = MeasurementsTab.entries.map { it.title },
+            selectedIndex = selectedTab.ordinal,
+            onSelect = { selectedTab = MeasurementsTab.entries[it] },
+            modifier = Modifier.padding(top = 24.dp)
         )
-        PrimaryTabRow(selectedTabIndex = selectedTab.ordinal) {
-            MeasurementsTab.entries.forEach { tab ->
-                Tab(
-                    selected = tab == selectedTab,
-                    onClick = { selectedTab = tab },
-                    text = { Text(stringResource(tab.title)) }
-                )
-            }
-        }
         when (selectedTab) {
             MeasurementsTab.Log -> MeasurementForm(
                 uiState = newMeasurement,

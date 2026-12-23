@@ -10,6 +10,7 @@
 - A trophy in the completed workout marks each set that beat a record when you did it.
 
 ### Changed
+- Your completed workouts are in a History tab on the workout screen, instead of having their own place in the navigation bar.
 - Every day in the calendar can be tapped. A day without a workout says so, and a day in the future says it hasn't happened yet.
 
 ### Fixed

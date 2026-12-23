@@ -92,12 +92,6 @@ fun StartWorkoutContent(
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.start_workout_title),
-                style = MaterialTheme.typography.headlineMedium
-            )
-        }
         if (uiState.workoutInProgress) {
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {

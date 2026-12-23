@@ -33,13 +33,12 @@ import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendProfileScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendWorkoutsLoader
 import com.jonatanbengtsson.gymprogresstracker.ui.friends.FriendsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.ExerciseHistoryScreen
-import com.jonatanbengtsson.gymprogresstracker.ui.history.HistoryScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutDetailsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.login.LoginScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.measurements.EditMeasurementScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.measurements.EditMeasurementViewModel
 import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementsScreen
-import com.jonatanbengtsson.gymprogresstracker.ui.start.StartWorkoutScreen
+import com.jonatanbengtsson.gymprogresstracker.ui.start.WorkoutsScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.user.UserScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.EditWorkoutScreen
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.WorkoutScreen
@@ -48,18 +47,16 @@ import kotlin.uuid.Uuid
 
 /** The screens of the app. */
 sealed interface Screen : NavKey {
+    /** Starting a workout, and the user's completed workouts. */
     @Serializable
     data object StartWorkout : Screen
 
     @Serializable
     data object Workout : Screen
 
-    @Serializable
-    data object History : Screen
-
     /**
      * The completed workout [workoutId] of the friend [friendId], or the user's own if it's null, opened
-     * from [History], [User] and [FriendProfile].
+     * from [StartWorkout], [User] and [FriendProfile].
      */
     @Serializable
     data class WorkoutDetails(val workoutId: Uuid, val friendId: Int? = null) : Screen
@@ -101,7 +98,7 @@ sealed interface Screen : NavKey {
 
 /**
  * Navigates between the app's screens, starting at [Screen.StartWorkout]. A navigation bar switches
- * between the start screen, [Screen.History], [Screen.Exercises], [Screen.Measurements], [Screen.Friends] and
+ * between the start screen, [Screen.Exercises], [Screen.Measurements], [Screen.Friends] and
  * [Screen.User], and is hidden on the other screens.
  * [Screen.Login] opens over the screen that needs a session and closes once the user has logged in. Each screen gets its own
  * view models, cleared when the screen is popped or this leaves the composition. Only the measurement being logged on
@@ -123,12 +120,6 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onClick = { backStack.selectTab(Screen.StartWorkout) },
                         icon = { Icon(painterResource(R.drawable.ic_fitness_center), contentDescription = null) },
                         label = { TabLabel(R.string.navigation_workout) }
-                    )
-                    NavigationBarItem(
-                        selected = currentScreen == Screen.History,
-                        onClick = { backStack.selectTab(Screen.History) },
-                        icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
-                        label = { TabLabel(R.string.navigation_history) }
                     )
                     NavigationBarItem(
                         selected = currentScreen == Screen.Exercises,
@@ -167,10 +158,11 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             ),
             entryProvider = entryProvider {
                 entry<Screen.StartWorkout> {
-                    StartWorkoutScreen(
+                    WorkoutsScreen(
                         onStartNewWorkout = { backStack.navigateTo(Screen.Workout) },
                         onContinueWorkout = { backStack.navigateTo(Screen.Workout) },
-                        onStartFromTemplate = { backStack.navigateTo(Screen.Workout) }
+                        onStartFromTemplate = { backStack.navigateTo(Screen.Workout) },
+                        onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) }
                     )
                 }
                 entry<Screen.Workout> {
@@ -179,9 +171,6 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onWorkoutDiscarded = { backStack.remove(Screen.Workout) },
                         onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
                     )
-                }
-                entry<Screen.History> {
-                    HistoryScreen(onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) })
                 }
                 entry<Screen.WorkoutDetails> { screen ->
                     FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.remove(screen) }) {

@@ -2,8 +2,7 @@ package com.jonatanbengtsson.gymprogresstracker.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
 
-private val TABS =
-    listOf(Screen.StartWorkout, Screen.History, Screen.Exercises, Screen.Measurements, Screen.Friends, Screen.User)
+private val TABS = listOf(Screen.StartWorkout, Screen.Exercises, Screen.Measurements, Screen.Friends, Screen.User)
 
 /** True when the screen on top is one the navigation bar switches between. */
 internal val List<NavKey>.showsNavigationBar: Boolean

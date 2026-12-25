@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-25
 
 ### Added
 - Measurements tab where you log your weight and the size of your shoulders, chest, waist, hips, arms, forearms, thighs and calves, and edit or delete what you've logged, also offline. The calendar on the user screen has a dot on days with measurements, and tapping a day shows them together with its workouts.
+- 2 more global exercises: standing and lying leg curl.
 - API: `GET /measurements`, `PUT /measurements/{measurementId}` and `DELETE /measurements/{measurementId}`.
 - Exercises tab that lists every exercise. Open one to see its history and records, or create, rename and delete your own, without starting a workout.
 - Saving a workout that beats your record for a number of reps congratulates you, and shows the old record and when you set it. The first time you do a number of reps doesn't count.

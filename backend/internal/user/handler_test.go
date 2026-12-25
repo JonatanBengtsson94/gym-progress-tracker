@@ -9,8 +9,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 type mockUserService struct {

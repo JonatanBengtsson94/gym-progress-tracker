@@ -5,8 +5,8 @@ import (
 	"strings"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 )
 
 type WorkoutRepository interface {

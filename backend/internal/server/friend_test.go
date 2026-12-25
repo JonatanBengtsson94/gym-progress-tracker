@@ -6,9 +6,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/workout"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/friend"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/workout"
 )
 
 var (

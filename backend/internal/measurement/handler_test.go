@@ -13,9 +13,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/measurement"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/testutil"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 )
 
 // contractMeasurements are the measurements the contract files describe, of which the first is the one put.

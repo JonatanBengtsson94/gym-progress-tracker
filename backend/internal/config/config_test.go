@@ -3,7 +3,7 @@ package config_test
 import (
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/config"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/config"
 )
 
 func setRequiredEnv(t *testing.T) {

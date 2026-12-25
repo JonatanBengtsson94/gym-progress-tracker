@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/httpx"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
 )
 
 const pingTimeout = 2 * time.Second

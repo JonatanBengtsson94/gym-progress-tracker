@@ -3,7 +3,7 @@ package friend
 import (
 	"errors"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 var ErrCannotBefriendSelf = errors.New("cannot send a friend request to yourself")

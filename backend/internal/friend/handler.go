@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/httpx"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 type FriendService interface {

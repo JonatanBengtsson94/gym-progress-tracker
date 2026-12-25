@@ -7,7 +7,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/auth"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/auth"
 )
 
 // fakeClock is a time that only moves when a test advances it.

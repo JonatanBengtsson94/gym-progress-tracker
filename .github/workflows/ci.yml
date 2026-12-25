@@ -37,7 +37,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/jonatanbengtsson94/gym-progress-tracker-backend
+      IMAGE: ghcr.io/jonatanbengtsson94/liftnotes-backend
     steps:
       - uses: actions/checkout@v7
       - name: Log in to GitHub Container Registry
@@ -89,9 +89,9 @@ jobs:
         run: |
           for arch in amd64 arm64; do
             GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$GITHUB_REF_NAME" \
-              -o "dist/gym-progress-tracker-server-linux-$arch" ./cmd
+              -o "dist/liftnotes-server-linux-$arch" ./cmd
             GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
-              -o "dist/gym-progress-tracker-createuser-linux-$arch" ./cmd/createuser
+              -o "dist/liftnotes-createuser-linux-$arch" ./cmd/createuser
           done
       - uses: actions/upload-artifact@v7
         with:
@@ -126,7 +126,7 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease
           mkdir dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/gym-progress-tracker-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/liftnotes-$GITHUB_REF_NAME.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: android-release

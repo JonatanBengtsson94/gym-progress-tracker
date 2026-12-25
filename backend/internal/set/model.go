@@ -3,7 +3,7 @@ package set
 import (
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
 )
 
 type Set struct {

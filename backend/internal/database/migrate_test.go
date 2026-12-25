@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/database"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/testutil"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/migrations"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/database"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
+	"github.com/JonatanBengtsson94/liftnotes/backend/migrations"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

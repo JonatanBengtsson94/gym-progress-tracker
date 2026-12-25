@@ -8,7 +8,7 @@ import (
 	"strings"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/database"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

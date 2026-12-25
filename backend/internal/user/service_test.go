@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/password"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/password"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 type mockUserRepository struct {

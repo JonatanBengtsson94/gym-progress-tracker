@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 )
 
 var ErrTemplateAlreadyExists = errors.New("template already exists")

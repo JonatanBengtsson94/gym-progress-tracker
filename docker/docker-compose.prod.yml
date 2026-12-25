@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/jonatanbengtsson94/gym-progress-tracker-backend:${VERSION:?set VERSION in .env}
+    image: ghcr.io/jonatanbengtsson94/liftnotes-backend:${VERSION:?set VERSION in .env}
     restart: unless-stopped
     environment:
       DB_USER: ${DB_USER}

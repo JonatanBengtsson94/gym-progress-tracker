@@ -1,4 +1,4 @@
-module github.com/JonatanBengtsson94/gym-progress-tracker/backend
+module github.com/JonatanBengtsson94/liftnotes/backend
 
 go 1.27.5
 

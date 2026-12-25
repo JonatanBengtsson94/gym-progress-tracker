@@ -14,12 +14,12 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/testutil"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/workout"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/workout"
 )
 
 type mockWorkoutService struct {

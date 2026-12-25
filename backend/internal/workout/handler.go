@@ -8,12 +8,12 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/httpx"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/identity"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/set"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 type WorkoutService interface {

@@ -13,7 +13,7 @@ RUN CGO_ENABLED=0 go build -o /out/createuser ./cmd/createuser
 
 FROM alpine:3.24
 
-LABEL org.opencontainers.image.source=https://github.com/JonatanBengtsson94/gym-progress-tracker
+LABEL org.opencontainers.image.source=https://github.com/JonatanBengtsson94/liftnotes
 
 COPY --from=build /out/ /usr/local/bin/
 

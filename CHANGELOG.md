@@ -10,6 +10,8 @@
 - A trophy in the completed workout marks each set that beat a record when you did it.
 
 ### Changed
+- The app is now called Liftnotes. It installs as an update to Gym Progress Tracker and keeps your data.
+- The backend image is now `ghcr.io/jonatanbengtsson94/liftnotes-backend`, and the files attached to each release start with `liftnotes` instead of `gym-progress-tracker`.
 - Your completed workouts are in a History tab on the workout screen, instead of having their own place in the navigation bar.
 - Every day in the calendar can be tapped. A day without a workout says so, and a day in the future says it hasn't happened yet.
 
@@ -18,6 +20,7 @@
 
 ### Upgrading
 1. Update the backend before the app. Measurements don't sync with the old backend, and the app says that syncing went wrong.
+2. If you run the backend with Docker, take the new `docker-compose.prod.yml` when you set `VERSION` to this release. Earlier versions only exist under the old image name.
 
 ## 0.4.0 - 2026-12-22
 

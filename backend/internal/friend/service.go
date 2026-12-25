@@ -3,7 +3,7 @@ package friend
 import (
 	"context"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 type FriendRepository interface {

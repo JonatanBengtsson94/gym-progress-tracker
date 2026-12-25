@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/testutil"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/friend"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

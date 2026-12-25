@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/migrations"
+	"github.com/JonatanBengtsson94/liftnotes/backend/migrations"
 	"github.com/golang-migrate/migrate/v4"
 	migratepgx "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"

@@ -7,24 +7,24 @@ import (
 	"os"
 	"time"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/auth"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/config"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/database"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/measurement"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/server"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/workout"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/auth"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/config"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/database"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/friend"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/health"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/server"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/workout"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
 func main() {
-	slog.Info("Starting gym-progress-tracker", "version", version)
+	slog.Info("Starting liftnotes", "version", version)
 
 	cfg, err := config.LoadConfig()
 	if err != nil {

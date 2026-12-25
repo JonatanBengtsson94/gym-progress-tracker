@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/database"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/database"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"

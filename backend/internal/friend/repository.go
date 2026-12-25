@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

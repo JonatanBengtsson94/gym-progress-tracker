@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 )
 
 func TestValidateTemplateNameLength(t *testing.T) {

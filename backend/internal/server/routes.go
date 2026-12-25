@@ -3,15 +3,15 @@ package server
 import (
 	"net/http"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/auth"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/exercise"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/friend"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/httpx"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/measurement"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/template"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/user"
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/workout"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/auth"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/friend"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/health"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/workout"
 )
 
 func NewRouter(

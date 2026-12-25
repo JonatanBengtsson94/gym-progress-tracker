@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/health"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/health"
 )
 
 type mockPinger struct {

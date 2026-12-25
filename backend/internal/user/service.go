@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/JonatanBengtsson94/gym-progress-tracker/backend/internal/password"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/password"
 )
 
 type UserRepository interface {

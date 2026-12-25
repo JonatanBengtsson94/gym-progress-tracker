@@ -9,6 +9,7 @@ import (
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/database"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 	"github.com/jackc/pgx/v5"
@@ -43,7 +44,7 @@ func (r *PostgresWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.C
 	}
 	defer rows.Close()
 
-	workout := Workout{WorkoutId: workoutId}
+	workout := Workout{WorkoutId: workoutId, Template: template.Template{UserId: userId}}
 	for rows.Next() {
 		var set set.Set
 		if err := rows.Scan(
@@ -67,17 +68,24 @@ func (r *PostgresWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.C
 	return workout, nil
 }
 
-func (r *PostgresWorkoutRepository) GetWorkoutsByUserId(ctx context.Context, userId uint32) ([]Workout, error) {
-	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.template_name,
+// GetWorkouts lists the workouts that match filter by when they were completed, newest first.
+func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter listing.Filter) ([]Workout, error) {
+	// A LIMIT of NULL is none.
+	query := `SELECT w.workout_id, w.started_at, w.completed_at, w.template_id, w.user_id, w.template_name,
 			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
-		FROM workouts AS w
-		JOIN templates AS t ON w.template_id = t.template_id
+		FROM (
+			SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name
+			FROM workouts AS w
+			JOIN templates AS t ON w.template_id = t.template_id
+			WHERE t.user_id = ANY($1) AND ($2::timestamp IS NULL OR w.completed_at <= $2)
+			ORDER BY w.completed_at DESC, w.workout_id DESC
+			LIMIT $3
+		) AS w
 		LEFT JOIN sets AS s ON s.workout_id = w.workout_id
 		LEFT JOIN exercises AS e ON e.exercise_id = s.exercise_id
-		WHERE t.user_id = $1
 		ORDER BY w.completed_at DESC, w.workout_id DESC, s.set_id`
 
-	return r.listWorkouts(ctx, query, userId)
+	return r.listWorkouts(ctx, query, filter.UserIds, filter.Until, filter.Limit)
 }
 
 // GetWorkoutsByUserIdAndTemplateId lists the workouts logged under one of the
@@ -89,7 +97,7 @@ func (r *PostgresWorkoutRepository) GetWorkoutsByUserIdAndTemplateId(ctx context
 		return nil, err
 	}
 
-	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.template_name,
+	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name,
 			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
 		FROM workouts AS w
 		JOIN templates AS t ON w.template_id = t.template_id
@@ -102,9 +110,9 @@ func (r *PostgresWorkoutRepository) GetWorkoutsByUserIdAndTemplateId(ctx context
 }
 
 // listWorkouts runs a query selecting each set's workout_id, started_at, completed_at, template_id,
-// template_name, reps, weight_grams, exercise_id and exercise_name, with a workout's rows next to each
-// other and a single row of NULLs past template_name for a workout without sets. The result is never
-// nil, so an empty list serializes as an empty array.
+// user_id, template_name, reps, weight_grams, exercise_id and exercise_name, with a workout's rows next
+// to each other and a single row of NULLs past template_name for a workout without sets. The result is
+// never nil, so an empty list serializes as an empty array.
 func (r *PostgresWorkoutRepository) listWorkouts(ctx context.Context, query string, args ...any) ([]Workout, error) {
 	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
@@ -126,6 +134,7 @@ func (r *PostgresWorkoutRepository) listWorkouts(ctx context.Context, query stri
 			&workout.StartedAt,
 			&workout.CompletedAt,
 			&workout.Template.TemplateId,
+			&workout.Template.UserId,
 			&workout.Template.TemplateName,
 			&reps, &weightGrams,
 			&exerciseId, &exerciseName,

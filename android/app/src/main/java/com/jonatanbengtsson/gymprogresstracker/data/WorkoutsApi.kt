@@ -28,6 +28,17 @@ interface WorkoutsApi {
     suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>>
 
     /**
+     * Lists the workouts of the users [userIds], newest first: at most [limit], leaving out those
+     * completed after [until], if they aren't null. [ApiResult.Rejected] with 403 if one of the users
+     * isn't a friend.
+     */
+    suspend fun getWorkoutsOf(
+        userIds: Collection<Int>,
+        until: Instant? = null,
+        limit: Int? = null
+    ): ApiResult<List<LoggedBy<CompletedWorkout>>>
+
+    /**
      * Makes the user's workout [workoutId] match [workout], creating it under the template [templateId]
      * if it doesn't exist yet, so sending the same workout again changes nothing.
      */
@@ -39,7 +50,17 @@ interface WorkoutsApi {
 
 class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
 
-    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> = client.send("GET", "/workouts", parse = ::parseWorkouts)
+    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> = client.send("GET", "/workouts") { json ->
+        json.getJSONArray("workouts").objects().map(::parseWorkout)
+    }
+
+    override suspend fun getWorkoutsOf(
+        userIds: Collection<Int>,
+        until: Instant?,
+        limit: Int?
+    ): ApiResult<List<LoggedBy<CompletedWorkout>>> = client.send("GET", "/workouts" + userListQuery(userIds, until, limit)) { json ->
+        json.getJSONArray("workouts").objects().map { it.toLoggedBy(::parseWorkout) }
+    }
 
     override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
         val body = JSONObject()
@@ -57,15 +78,12 @@ class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
     override suspend fun deleteWorkout(workoutId: Uuid): ApiResult<Unit> = client.send("DELETE", "/workouts/$workoutId") {}
 }
 
-/** A list of workouts, as the backend sends them. */
-fun parseWorkouts(json: JSONObject): List<CompletedWorkout> = json.getJSONArray("workouts").objects().map { workout ->
-    CompletedWorkout(
-        id = Uuid.parse(workout.getString("workout_id")),
-        templateId = Uuid.parse(workout.getString("template_id")),
-        name = workout.getString("template_name"),
-        startedAt = parseTimestamp(workout.getString("started_at")),
-        completedAt = parseTimestamp(workout.getString("completed_at")),
-        // Backends up to v0.1.1 list workouts without their exercises.
-        exercises = workout.optJSONArray("exercises")?.let(::parseExercises).orEmpty()
-    )
-}
+private fun parseWorkout(json: JSONObject) = CompletedWorkout(
+    id = Uuid.parse(json.getString("workout_id")),
+    templateId = Uuid.parse(json.getString("template_id")),
+    name = json.getString("template_name"),
+    startedAt = parseTimestamp(json.getString("started_at")),
+    completedAt = parseTimestamp(json.getString("completed_at")),
+    // Backends up to v0.1.1 list workouts without their exercises.
+    exercises = json.optJSONArray("exercises")?.let(::parseExercises).orEmpty()
+)

@@ -74,7 +74,7 @@ func main() {
 	friendHandler := friend.NewFriendHandler(friendService)
 
 	measurementRepo := measurement.NewPostgresMeasurementRepository(pool)
-	measurementService := measurement.NewMeasurementService(measurementRepo)
+	measurementService := measurement.NewMeasurementService(measurementRepo, friendRepo)
 	measurementHandler := measurement.NewMeasurementHandler(measurementService)
 
 	sessionRepo := auth.NewInMemorySessionRepository(cfg.Session.SessionDuration)

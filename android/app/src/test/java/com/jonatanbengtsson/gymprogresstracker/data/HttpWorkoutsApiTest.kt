@@ -69,6 +69,30 @@ class HttpWorkoutsApiTest {
     }
 
     @Test
+    fun `getWorkoutsOf lists some of the users' workouts and whose they are`() = runTest {
+        repeat(3) { server.enqueue(MockResponse().setBody(contract("get_workouts.response.json"))) }
+
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, workout.exercises)
+        assertEquals(ApiResult.Success(listOf(LoggedBy(1, expected))), api.getWorkoutsOf(listOf(1, 2), until = null, limit = 30))
+        assertEquals("/workouts?user_id=1&user_id=2&limit=30", server.takeRequest().path)
+
+        api.getWorkoutsOf(listOf(1), until = Instant.parse("2026-09-30T18:00:00.123456Z"), limit = 30)
+        assertEquals("/workouts?user_id=1&until=2026-09-30T18:00:00.123456Z&limit=30", server.takeRequest().path)
+
+        api.getWorkoutsOf(listOf(2))
+        assertEquals("/workouts?user_id=2", server.takeRequest().path)
+    }
+
+    @Test
+    fun `workouts that don't say whose they are aren't taken for a friend's`() = runTest {
+        val json = JSONObject(contract("get_workouts.response.json"))
+        json.getJSONArray("workouts").getJSONObject(0).remove("user_id")
+        server.enqueue(MockResponse().setBody(json.toString()))
+
+        assertEquals(ApiResult.ServerError, api.getWorkoutsOf(listOf(2)))
+    }
+
+    @Test
     fun `workouts listed without exercises have none`() = runTest {
         val json = JSONObject(contract("get_workouts.response.json"))
         json.getJSONArray("workouts").getJSONObject(0).remove("exercises")

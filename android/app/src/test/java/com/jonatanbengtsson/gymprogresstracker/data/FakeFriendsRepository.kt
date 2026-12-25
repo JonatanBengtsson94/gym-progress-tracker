@@ -45,4 +45,9 @@ class FakeFriendsRepository : FriendsRepository {
         calls += "workouts $userId"
         return workoutsResult.await()
     }
+
+    override fun forgetWorkouts(userId: Int) {
+        calls += "forget $userId"
+        workouts.value = null
+    }
 }

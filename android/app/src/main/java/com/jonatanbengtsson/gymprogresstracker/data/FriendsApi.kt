@@ -33,9 +33,6 @@ interface FriendsApi {
 
     /** Ends the friendship with user [userId], declines their request or cancels the one sent to them. */
     suspend fun removeFriend(userId: Int): ApiResult<Unit>
-
-    /** Lists the workouts of the friend [userId], newest first. [ApiResult.Rejected] with 403 if they aren't a friend. */
-    suspend fun getWorkouts(userId: Int): ApiResult<List<CompletedWorkout>>
 }
 
 class HttpFriendsApi(private val client: ApiClient) : FriendsApi {
@@ -54,9 +51,6 @@ class HttpFriendsApi(private val client: ApiClient) : FriendsApi {
     override suspend fun acceptRequest(userId: Int): ApiResult<Unit> = client.send("PUT", "/friends/$userId") {}
 
     override suspend fun removeFriend(userId: Int): ApiResult<Unit> = client.send("DELETE", "/friends/$userId") {}
-
-    override suspend fun getWorkouts(userId: Int): ApiResult<List<CompletedWorkout>> =
-        client.send("GET", "/users/$userId/workouts", parse = ::parseWorkouts)
 
     private fun parseFriends(json: JSONArray): List<Friend> = json.objects().map { user ->
         Friend(

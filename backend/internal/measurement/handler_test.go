@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 )
@@ -22,11 +23,13 @@ import (
 var contractMeasurements = []measurement.Measurement{
 	{
 		MeasurementId: uuid.MustParse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d31"),
+		UserId:        1,
 		MeasuredAt:    time.Date(2026, 9, 30, 6, 30, 0, 0, time.UTC),
 		Values:        measurement.Values{WeightGrams: new(uint32(82500)), LeftArmMillimeters: new(uint32(385))},
 	},
 	{
 		MeasurementId: uuid.MustParse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d30"),
+		UserId:        1,
 		MeasuredAt:    time.Date(2026, 9, 23, 6, 30, 0, 0, time.UTC),
 		Values:        measurement.Values{WeightGrams: new(uint32(83100))},
 	},
@@ -35,13 +38,15 @@ var contractMeasurements = []measurement.Measurement{
 // fakeRepository hands out measurements, answers puts with exists and putErr, and records what it's sent.
 type fakeRepository struct {
 	measurements []measurement.Measurement
+	filters      []listing.Filter
 	exists       bool
 	putErr       error
 	put          []measurement.Measurement
 	deleted      []uuid.UUID
 }
 
-func (r *fakeRepository) GetMeasurementsByUserId(ctx context.Context, userId uint32) ([]measurement.Measurement, error) {
+func (r *fakeRepository) GetMeasurements(ctx context.Context, filter listing.Filter) ([]measurement.Measurement, error) {
+	r.filters = append(r.filters, filter)
 	return r.measurements, nil
 }
 
@@ -55,8 +60,15 @@ func (r *fakeRepository) DeleteMeasurement(ctx context.Context, userId uint32, m
 	return nil
 }
 
+// fakeFriends has user 1 and user 2 as the only friends.
+type fakeFriends struct{}
+
+func (fakeFriends) AreFriends(ctx context.Context, userId uint32, otherId uint32) (bool, error) {
+	return userId == 1 && otherId == 2, nil
+}
+
 func newHandler(repo *fakeRepository) *measurement.MeasurementHandler {
-	return measurement.NewMeasurementHandler(measurement.NewMeasurementService(repo))
+	return measurement.NewMeasurementHandler(measurement.NewMeasurementService(repo, fakeFriends{}))
 }
 
 func newRequest(method, measurementId string, body []byte) *http.Request {
@@ -71,6 +83,35 @@ func TestMeasurementContract_GetMeasurements(t *testing.T) {
 	newHandler(&fakeRepository{measurements: contractMeasurements}).GetMeasurements(rec, newRequest(http.MethodGet, "", nil))
 
 	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "get_measurements.response.json"))
+}
+
+func TestMeasurementHandler_GetMeasurements_Filter(t *testing.T) {
+	until := time.Date(2026, 9, 30, 6, 30, 0, 0, time.UTC)
+	for name, tt := range map[string]struct {
+		query      string
+		wantStatus int
+		want       []listing.Filter
+	}{
+		"own by default": {"", http.StatusOK, []listing.Filter{{UserIds: []uint32{1}}}},
+		"everything":     {"?user_id=2&user_id=1&until=2026-09-30T06:30:00Z&limit=30", http.StatusOK, []listing.Filter{{UserIds: []uint32{2, 1}, Until: &until, Limit: new(30)}}},
+		"not a friend":   {"?user_id=2&user_id=3", http.StatusForbidden, nil},
+		"invalid limit":  {"?limit=0", http.StatusBadRequest, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &fakeRepository{}
+			req := httptest.NewRequest(http.MethodGet, "/measurements"+tt.query, nil)
+			rec := httptest.NewRecorder()
+
+			newHandler(repo).GetMeasurements(rec, req.WithContext(identity.ContextWithUserId(req.Context(), 1)))
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("expected status %d, got %d", tt.wantStatus, rec.Code)
+			}
+			if !reflect.DeepEqual(repo.filters, tt.want) {
+				t.Errorf("expected the repository to be asked for %+v, got %+v", tt.want, repo.filters)
+			}
+		})
+	}
 }
 
 func TestMeasurementContract_PutMeasurement(t *testing.T) {

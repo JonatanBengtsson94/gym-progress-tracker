@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
@@ -832,9 +833,9 @@ func TestWorkoutRepository_GetWorkouts(t *testing.T) {
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
 	// User 2 only owns seeded workout 2, so the whole list can be asserted.
-	got, err := repo.GetWorkoutsByUserId(ctx, 2)
+	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{2}})
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	if len(got) != 1 {
@@ -862,9 +863,9 @@ func TestWorkoutRepository_GetWorkouts_OnlyOwnWorkouts(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkoutsByUserId(ctx, 1)
+	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	i := workoutIndex(got, testutil.Id(1))
@@ -884,9 +885,9 @@ func TestWorkoutRepository_GetWorkouts_WithTheirOwnSetsInTheOrderLogged(t *testi
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkoutsByUserId(ctx, 1)
+	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	withSets, withoutSets := workoutIndex(got, testutil.Id(1)), workoutIndex(got, testutil.Id(3))
@@ -918,9 +919,9 @@ func TestWorkoutRepository_GetWorkouts_NewestFirst(t *testing.T) {
 	older := createWorkoutCompletedAt(t, repo, time.Date(2030, 1, 1, 10, 0, 0, 0, time.UTC))
 	newer := createWorkoutCompletedAt(t, repo, time.Date(2030, 1, 2, 10, 0, 0, 0, time.UTC))
 
-	got, err := repo.GetWorkoutsByUserId(ctx, 1)
+	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	olderAt, newerAt := workoutIndex(got, older.WorkoutId), workoutIndex(got, newer.WorkoutId)
@@ -948,9 +949,9 @@ func TestWorkoutRepository_GetWorkouts_TiesBrokenByNewestId(t *testing.T) {
 	first := createWorkoutCompletedAt(t, repo, completedAt)
 	second := createWorkoutCompletedAt(t, repo, completedAt)
 
-	got, err := repo.GetWorkoutsByUserId(ctx, 1)
+	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	firstAt, secondAt := workoutIndex(got, first.WorkoutId), workoutIndex(got, second.WorkoutId)
@@ -962,13 +963,54 @@ func TestWorkoutRepository_GetWorkouts_TiesBrokenByNewestId(t *testing.T) {
 	}
 }
 
+func TestWorkoutRepository_GetWorkouts_Filter(t *testing.T) {
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+
+	// The seeded workouts are the only ones this old: 3 and 1 of user 1, and 2 of user 2 between them.
+	third := time.Date(2024, 1, 17, 9, 0, 0, 0, time.UTC)
+	second := time.Date(2024, 1, 16, 11, 0, 0, 0, time.UTC)
+	for name, tt := range map[string]struct {
+		filter listing.Filter
+		want   []int
+	}{
+		"several users":               {listing.Filter{UserIds: []uint32{1, 2}, Until: &third}, []int{3, 2, 1}},
+		"one user":                    {listing.Filter{UserIds: []uint32{1}, Until: &third}, []int{3, 1}},
+		"until includes the time":     {listing.Filter{UserIds: []uint32{1, 2}, Until: &second}, []int{2, 1}},
+		"limit counts workouts":       {listing.Filter{UserIds: []uint32{1, 2}, Until: &second, Limit: new(1)}, []int{2}},
+		"limit isn't counting sets":   {listing.Filter{UserIds: []uint32{1, 2}, Until: &second, Limit: new(2)}, []int{2, 1}},
+		"until is before all of them": {listing.Filter{UserIds: []uint32{1, 2}, Until: new(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := repo.GetWorkouts(t.Context(), tt.filter)
+			if err != nil {
+				t.Fatalf("GetWorkouts returned error: %v", err)
+			}
+
+			if len(got) != len(tt.want) {
+				t.Fatalf("expected workouts %v, got %+v", tt.want, got)
+			}
+			for i, id := range tt.want {
+				if got[i].WorkoutId != testutil.Id(id) {
+					t.Errorf("expected workout %d at %d, got %+v", id, i, got[i])
+				}
+				if wantUserId := map[int]uint32{1: 1, 2: 2, 3: 1}[id]; got[i].Template.UserId != wantUserId {
+					t.Errorf("expected workout %d to be user %d's, got user %d", id, wantUserId, got[i].Template.UserId)
+				}
+				if wantSets := map[int]int{1: 2, 2: 1, 3: 0}[id]; len(got[i].Sets) != wantSets {
+					t.Errorf("expected workout %d to have all %d of its sets, got %+v", id, wantSets, got[i].Sets)
+				}
+			}
+		})
+	}
+}
+
 func TestWorkoutRepository_GetWorkouts_NoWorkouts(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkoutsByUserId(ctx, 999)
+	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{999}})
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	// A nil slice would serialize as null further up, so it must be non-nil.

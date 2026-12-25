@@ -52,6 +52,18 @@ class HttpMeasurementsApiTest {
     }
 
     @Test
+    fun `getMeasurementsOf lists some of the users' measurements and whose they are`() = runTest {
+        server.enqueue(MockResponse().setBody(contract("get_measurements.response.json")))
+
+        assertEquals(
+            ApiResult.Success(listOf(LoggedBy(1, measurement), LoggedBy(1, olderMeasurement))),
+            api.getMeasurementsOf(listOf(1, 2), until = measurement.measuredAt, limit = 30)
+        )
+
+        assertEquals("/measurements?user_id=1&user_id=2&until=2026-09-30T06:30:00Z&limit=30", server.takeRequest().path)
+    }
+
+    @Test
     fun `putMeasurement puts a measurement to its id`() = runTest {
         server.enqueue(MockResponse().setResponseCode(201).setBody(contract("measurement.response.json")))
 

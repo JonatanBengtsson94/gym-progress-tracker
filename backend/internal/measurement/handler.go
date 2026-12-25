@@ -9,10 +9,11 @@ import (
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 )
 
 type MeasurementService interface {
-	GetMeasurements(ctx context.Context, userId uint32) ([]Measurement, error)
+	GetMeasurements(ctx context.Context, userId uint32, filter listing.Filter) ([]Measurement, error)
 	PutMeasurement(ctx context.Context, userId uint32, measurement Measurement) (created bool, err error)
 	DeleteMeasurement(ctx context.Context, userId uint32, measurementId uuid.UUID) error
 }
@@ -44,6 +45,7 @@ type measurementValues struct {
 
 type MeasurementResponse struct {
 	MeasurementId uuid.UUID `json:"measurement_id"`
+	UserId        uint32    `json:"user_id"`
 	MeasuredAt    time.Time `json:"measured_at"`
 	measurementValues
 }
@@ -60,20 +62,32 @@ type putMeasurementRequest struct {
 func toMeasurementResponse(m Measurement) MeasurementResponse {
 	return MeasurementResponse{
 		MeasurementId:     m.MeasurementId,
+		UserId:            m.UserId,
 		MeasuredAt:        m.MeasuredAt,
 		measurementValues: measurementValues(m.Values),
 	}
 }
 
-// GetMeasurements lists the user's measurements, newest first.
+// GetMeasurements lists the user's measurements, newest first. The query parameters of
+// listing.ParseFilter list friends' instead, or only some; until compares with measured_at. Asking for
+// the measurements of someone who isn't a friend is 403 Forbidden, whether or not they exist.
 func (h *MeasurementHandler) GetMeasurements(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
 		return
 	}
 
-	measurements, err := h.service.GetMeasurements(r.Context(), userId)
-	if err != nil {
+	filter, ok := listing.ParseFilter(w, r, userId)
+	if !ok {
+		return
+	}
+
+	measurements, err := h.service.GetMeasurements(r.Context(), userId, filter)
+	switch {
+	case errors.Is(err, listing.ErrNotFriends):
+		http.Error(w, "Not friends with this user", http.StatusForbidden)
+		return
+	case err != nil:
 		httpx.InternalError(w, err)
 		return
 	}
@@ -125,6 +139,7 @@ func (h *MeasurementHandler) PutMeasurement(w http.ResponseWriter, r *http.Reque
 
 	measurement := Measurement{
 		MeasurementId: measurementId,
+		UserId:        userId,
 		MeasuredAt:    req.MeasuredAt,
 		Values:        Values(req.measurementValues),
 	}

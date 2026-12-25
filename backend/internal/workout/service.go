@@ -5,28 +5,25 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 )
 
 type WorkoutRepository interface {
 	GetWorkoutByUserIdAndWorkoutId(context.Context, uint32, uuid.UUID) (Workout, error)
-	GetWorkoutsByUserId(context.Context, uint32) ([]Workout, error)
+	GetWorkouts(context.Context, listing.Filter) ([]Workout, error)
 	GetWorkoutsByUserIdAndTemplateId(context.Context, uint32, uuid.UUID) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
 	DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
 
-type FriendRepository interface {
-	AreFriends(ctx context.Context, userId uint32, otherId uint32) (bool, error)
-}
-
 type WorkoutServiceImpl struct {
 	repo       WorkoutRepository
-	friendRepo FriendRepository
+	friendRepo listing.FriendRepository
 }
 
-func NewWorkoutService(repo WorkoutRepository, friendRepo FriendRepository) *WorkoutServiceImpl {
+func NewWorkoutService(repo WorkoutRepository, friendRepo listing.FriendRepository) *WorkoutServiceImpl {
 	return &WorkoutServiceImpl{repo: repo, friendRepo: friendRepo}
 }
 
@@ -34,23 +31,13 @@ func (s *WorkoutServiceImpl) GetWorkout(ctx context.Context, userId uint32, work
 	return s.repo.GetWorkoutByUserIdAndWorkoutId(ctx, userId, workoutId)
 }
 
-func (s *WorkoutServiceImpl) GetWorkouts(ctx context.Context, userId uint32) ([]Workout, error) {
-	return s.repo.GetWorkoutsByUserId(ctx, userId)
-}
-
-// GetWorkoutsOfUser lists ownerId's workouts for userId, who must be either the owner or a friend of
-// theirs. Otherwise it is ErrNotFriends, whether or not the owner exists.
-func (s *WorkoutServiceImpl) GetWorkoutsOfUser(ctx context.Context, userId uint32, ownerId uint32) ([]Workout, error) {
-	if ownerId != userId {
-		friends, err := s.friendRepo.AreFriends(ctx, userId, ownerId)
-		if err != nil {
-			return nil, err
-		}
-		if !friends {
-			return nil, ErrNotFriends
-		}
+// GetWorkouts lists workouts for userId, who can see their own and their friends'. Asking for anyone
+// else's is listing.ErrNotFriends.
+func (s *WorkoutServiceImpl) GetWorkouts(ctx context.Context, userId uint32, filter listing.Filter) ([]Workout, error) {
+	if err := filter.CheckAccess(ctx, s.friendRepo, userId); err != nil {
+		return nil, err
 	}
-	return s.repo.GetWorkoutsByUserId(ctx, ownerId)
+	return s.repo.GetWorkouts(ctx, filter)
 }
 
 func (s *WorkoutServiceImpl) GetWorkoutsByTemplate(ctx context.Context, userId uint32, templateId uuid.UUID) ([]Workout, error) {

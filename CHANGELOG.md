@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Feed tab on the friends screen with your friends' workouts and measurements, newest first. Tap a workout to open it, and pull down to check for new ones.
+- API: `GET /workouts` and `GET /measurements` can list friends' too, with `user_id`, which can be repeated. `until` and `limit` list only some of them.
+- API: workouts and measurements have the `user_id` of who logged them.
+
+### Changed
+- Friends can see each other's measurements, not only their workouts. That includes the ones logged before this version.
+
+### Removed
+- API: `GET /users/{userId}/workouts`. Use `GET /workouts?user_id={userId}` instead.
+
+### Upgrading
+1. Update the backend, then the app right after. A friend's workouts can only be seen once both are updated, and so can the feed.
+
 ## 0.5.0 - 2026-12-25
 
 ### Added

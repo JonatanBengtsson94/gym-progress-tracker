@@ -296,6 +296,7 @@ class RoomTemplatesRepositoryTest {
         }
         val workoutsApi = object : WorkoutsApi {
             override suspend fun getWorkouts() = ApiResult.Success(emptyList<CompletedWorkout>())
+            override suspend fun getWorkoutsOf(userIds: Collection<Int>, until: Instant?, limit: Int?) = ApiResult.ServerError
             override suspend fun deleteWorkout(workoutId: Uuid) = ApiResult.Success(Unit)
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout): ApiResult<Unit> {
                 val latest = LatestWorkout(workoutId, workout.startedAt, workout.completedAt, workout.exercises)

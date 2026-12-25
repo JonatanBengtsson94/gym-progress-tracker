@@ -115,6 +115,14 @@ fun WorkoutDetailsContent(
                 }
             }
         }
+        if (uiState.isMissing) {
+            Text(
+                text = stringResource(R.string.workout_details_missing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp)
+            )
+        }
         val workout = uiState.workout ?: return@Column
         LazyColumn(
             modifier = Modifier.weight(1f),

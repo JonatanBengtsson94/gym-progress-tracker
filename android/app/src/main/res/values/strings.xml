@@ -94,6 +94,7 @@
     <string name="workout_details_back">Back</string>
     <string name="workout_details_time">%1$s – %2$s · %3$s</string>
     <string name="workout_details_no_exercises">No exercises to show for this workout.</string>
+    <string name="workout_details_missing">This workout has been deleted.</string>
     <string name="workout_details_edit">Edit workout</string>
     <string name="workout_details_delete">Delete workout</string>
     <string name="delete_workout_title">Delete %1$s?</string>
@@ -136,9 +137,11 @@
     <string name="user_sync_error_network">Could not reach the server. Your changes are kept on the phone and sync later.</string>
     <string name="user_sync_error_server">Something went wrong while syncing. It will be tried again later.</string>
     <string name="friends_title">Friends</string>
+    <string name="friends_tab_friends">Friends</string>
+    <string name="friends_tab_feed">Feed</string>
     <string name="friends_add">Add friend</string>
     <string name="friends_not_logged_in">Log in to see your friends.</string>
-    <string name="friends_empty">No friends yet. Friends can see each other\'s workouts.</string>
+    <string name="friends_empty">No friends yet. Friends can see each other\'s workouts and measurements.</string>
     <string name="friends_incoming_request">Wants to be friends</string>
     <string name="friends_accept">Accept</string>
     <string name="friends_decline">Decline</string>
@@ -146,9 +149,11 @@
     <string name="friends_cancel_request">Cancel</string>
     <string name="friends_error_network">Could not reach the server. Check your connection and try again.</string>
     <string name="friends_error_server">Something went wrong. Please try again.</string>
+    <string name="feed_not_logged_in">Log in to see what your friends have logged.</string>
+    <string name="feed_empty">Nothing here yet. Your friends\' workouts and measurements show up here.</string>
     <string name="add_friend_title">Add friend</string>
     <string name="add_friend_username">Username</string>
-    <string name="add_friend_explanation">You\'ll see each other\'s workouts once they accept.</string>
+    <string name="add_friend_explanation">You\'ll see each other\'s workouts and measurements once they accept.</string>
     <string name="add_friend_error_unknown_user">Nobody has this username</string>
     <string name="add_friend_error_own_username">This is your own username</string>
     <string name="add_friend_confirm">Send request</string>
@@ -160,7 +165,7 @@
     <string name="friend_error_not_logged_in">You\'ve been logged out. Log in on the user screen and try again.</string>
     <string name="friend_remove">Remove friend</string>
     <string name="friend_remove_title">Remove %1$s?</string>
-    <string name="friend_remove_text">You\'ll no longer see each other\'s workouts.</string>
+    <string name="friend_remove_text">You\'ll no longer see each other\'s workouts and measurements.</string>
     <string name="friend_remove_confirm">Remove</string>
     <string name="friend_remove_cancel">Cancel</string>
     <string name="calendar_previous_month">Previous month</string>

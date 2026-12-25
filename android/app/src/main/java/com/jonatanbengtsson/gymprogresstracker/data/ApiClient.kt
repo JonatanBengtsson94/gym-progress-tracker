@@ -17,16 +17,18 @@ import java.time.OffsetDateTime
 sealed interface ApiResult<out T> {
     data class Success<T>(val value: T) : ApiResult<T>
 
+    sealed interface Failure : ApiResult<Nothing>
+
     /**
      * The server answered 401: the session has ended, or for a login, the credentials are wrong. Also
      * returned without sending anything when there's no session.
      */
-    data object Unauthorized : ApiResult<Nothing>
-    data object NetworkError : ApiResult<Nothing>
+    data object Unauthorized : Failure
+    data object NetworkError : Failure
 
     /** The server refused the request with a 4xx [status] other than 401, so sending it again unchanged won't help. */
-    data class Rejected(val status: Int) : ApiResult<Nothing>
-    data object ServerError : ApiResult<Nothing>
+    data class Rejected(val status: Int) : Failure
+    data object ServerError : Failure
 }
 
 /** Sends requests to the backend, as the logged-in user unless said otherwise. */

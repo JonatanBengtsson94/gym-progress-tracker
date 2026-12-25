@@ -116,7 +116,7 @@ fun FriendProfileContent(
                 )
             }
             if (uiState.workouts == null || uiState.errorMessage != null) {
-                item { FriendWorkoutsStatus(uiState.errorMessage, onRetry) }
+                item { FetchStatus(uiState.errorMessage, onRetry) }
             }
             if (uiState.workouts != null) {
                 item {

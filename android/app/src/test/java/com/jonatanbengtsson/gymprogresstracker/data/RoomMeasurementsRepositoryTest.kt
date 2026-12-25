@@ -21,6 +21,8 @@ class RoomMeasurementsRepositoryTest {
 
         override suspend fun getMeasurements() = listResult
 
+        override suspend fun getMeasurementsOf(userIds: Collection<Int>, until: Instant?, limit: Int) = ApiResult.ServerError
+
         override suspend fun putMeasurement(measurement: Measurement): ApiResult<Unit> {
             puts += measurement
             onPut()

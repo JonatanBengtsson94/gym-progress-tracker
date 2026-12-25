@@ -22,6 +22,8 @@ class ApiWorkoutsRepositoryTest {
 
         override suspend fun getWorkouts() = workouts
 
+        override suspend fun getWorkoutsOf(userIds: Collection<Int>, until: Instant?, limit: Int?) = ApiResult.ServerError
+
         override suspend fun deleteWorkout(workoutId: Uuid): ApiResult<Unit> {
             deletes += workoutId
             return results[workoutId] ?: ApiResult.Success(Unit)

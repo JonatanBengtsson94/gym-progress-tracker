@@ -4,27 +4,35 @@ import (
 	"context"
 	"math"
 	"uuid"
+
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 )
 
 // maxValue is the largest value the int4 columns backing values can hold.
 const maxValue = math.MaxInt32
 
 type MeasurementRepository interface {
-	GetMeasurementsByUserId(ctx context.Context, userId uint32) ([]Measurement, error)
+	GetMeasurements(ctx context.Context, filter listing.Filter) ([]Measurement, error)
 	PutMeasurement(ctx context.Context, userId uint32, measurement Measurement) (created bool, err error)
 	DeleteMeasurement(ctx context.Context, userId uint32, measurementId uuid.UUID) error
 }
 
 type MeasurementServiceImpl struct {
-	repo MeasurementRepository
+	repo       MeasurementRepository
+	friendRepo listing.FriendRepository
 }
 
-func NewMeasurementService(repo MeasurementRepository) *MeasurementServiceImpl {
-	return &MeasurementServiceImpl{repo: repo}
+func NewMeasurementService(repo MeasurementRepository, friendRepo listing.FriendRepository) *MeasurementServiceImpl {
+	return &MeasurementServiceImpl{repo: repo, friendRepo: friendRepo}
 }
 
-func (s *MeasurementServiceImpl) GetMeasurements(ctx context.Context, userId uint32) ([]Measurement, error) {
-	return s.repo.GetMeasurementsByUserId(ctx, userId)
+// GetMeasurements lists measurements for userId, who can see their own and their friends'. Asking for
+// anyone else's is listing.ErrNotFriends.
+func (s *MeasurementServiceImpl) GetMeasurements(ctx context.Context, userId uint32, filter listing.Filter) ([]Measurement, error) {
+	if err := filter.CheckAccess(ctx, s.friendRepo, userId); err != nil {
+		return nil, err
+	}
+	return s.repo.GetMeasurements(ctx, filter)
 }
 
 // PutMeasurement makes the user's measurement with measurement.MeasurementId match measurement, creating

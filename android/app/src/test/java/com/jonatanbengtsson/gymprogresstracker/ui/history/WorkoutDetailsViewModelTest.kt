@@ -32,7 +32,7 @@ class WorkoutDetailsViewModelTest {
     @Test
     fun `shows the workout with the id as it changes`() {
         val viewModel = WorkoutDetailsViewModel(pushDay.id, workoutsRepository.completedWorkouts, workoutsRepository)
-        assertEquals(WorkoutDetailsUiState(workout = null), viewModel.uiState)
+        assertEquals(WorkoutDetailsUiState(isMissing = true), viewModel.uiState)
 
         workoutsRepository.completedWorkouts.value = listOf(legDay, pushDay)
         assertEquals(WorkoutDetailsUiState(workout = pushDay), viewModel.uiState)

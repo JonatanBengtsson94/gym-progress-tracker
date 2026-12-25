@@ -8,8 +8,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import java.time.Instant
-import kotlin.uuid.Uuid
 
 class HttpFriendsApiTest {
 
@@ -68,28 +66,6 @@ class HttpFriendsApiTest {
 
         assertEquals(ApiResult.Success(Unit), api.removeFriend(2))
         assertRequest("DELETE", "/friends/2")
-    }
-
-    @Test
-    fun `getWorkouts gets the friend's workouts`() = runTest {
-        server.enqueue(MockResponse().setBody(contract("get_workouts.response.json")))
-
-        val expected = CompletedWorkout(
-            id = Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d20"),
-            templateId = Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10"),
-            name = "Push Day",
-            startedAt = Instant.parse("2026-09-30T17:00:00Z"),
-            completedAt = Instant.parse("2026-09-30T18:00:00Z"),
-            exercises = listOf(
-                WorkoutExercise(
-                    Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d01"),
-                    "Bench Press (Barbell)",
-                    listOf(WorkoutSet(8, 60000), WorkoutSet(6, 62500))
-                )
-            )
-        )
-        assertEquals(ApiResult.Success(listOf(expected)), api.getWorkouts(2))
-        assertRequest("GET", "/users/2/workouts")
     }
 
     private fun assertRequest(method: String, path: String) {

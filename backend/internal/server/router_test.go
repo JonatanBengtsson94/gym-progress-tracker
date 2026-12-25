@@ -87,7 +87,7 @@ func newTestRouter(t *testing.T) http.Handler {
 	friendHandler := friend.NewFriendHandler(friendService)
 
 	measurementRepo := measurement.NewPostgresMeasurementRepository(testPool)
-	measurementService := measurement.NewMeasurementService(measurementRepo)
+	measurementService := measurement.NewMeasurementService(measurementRepo, friendRepo)
 	measurementHandler := measurement.NewMeasurementHandler(measurementService)
 
 	sessionRepo := auth.NewInMemorySessionRepository(time.Hour)
@@ -238,7 +238,11 @@ func mustLogin(t *testing.T, router http.Handler, username, password string) str
 }
 
 func post(router http.Handler, token, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	return sendBody(router, http.MethodPost, token, path, body)
+}
+
+func sendBody(router http.Handler, method, token, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -1097,8 +1101,8 @@ func TestIntegration_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testing.T
 		t.Fatal("expected at least the seeded workout to be listed")
 	}
 	for _, item := range raw["workouts"] {
-		if len(item) != 6 {
-			t.Errorf("expected exactly workout_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
+		if len(item) != 7 {
+			t.Errorf("expected exactly workout_id, user_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
 		}
 		if exercises, ok := item["exercises"].([]any); !ok || len(exercises) == 0 {
 			t.Errorf("expected the workout's exercises, got %v", item)
@@ -1600,8 +1604,8 @@ func TestIntegration_GetWorkoutsByTemplate_ResponseContainsOnlyExpectedFields(t 
 		t.Fatal("expected at least the seeded workout to be listed")
 	}
 	for _, item := range raw["workouts"] {
-		if len(item) != 6 {
-			t.Errorf("expected exactly workout_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
+		if len(item) != 7 {
+			t.Errorf("expected exactly workout_id, user_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
 		}
 	}
 }

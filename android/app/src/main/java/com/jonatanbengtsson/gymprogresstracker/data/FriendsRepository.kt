@@ -62,9 +62,12 @@ interface FriendsRepository {
      * if the user is no longer a friend.
      */
     suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult
+
+    /** Makes the workouts of the friend [userId] null again, as before they were fetched. */
+    fun forgetWorkouts(userId: Int)
 }
 
-class ApiFriendsRepository(private val api: FriendsApi) : FriendsRepository {
+class ApiFriendsRepository(private val api: FriendsApi, private val workoutsApi: WorkoutsApi) : FriendsRepository {
 
     private val _friends = MutableStateFlow<Friends?>(null)
     override val friends: StateFlow<Friends?> = _friends.asStateFlow()
@@ -103,25 +106,27 @@ class ApiFriendsRepository(private val api: FriendsApi) : FriendsRepository {
 
     override suspend fun removeFriend(userId: Int): RefreshResult {
         val result = api.removeFriend(userId)
-        if (result is ApiResult.Success) workoutsByUserId.update { it - userId }
+        if (result is ApiResult.Success) forgetWorkouts(userId)
         return refreshAfter(result)
     }
 
     override fun workouts(userId: Int): Flow<List<CompletedWorkout>?> = workoutsByUserId.map { it[userId] }.distinctUntilChanged()
 
-    override suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult = when (val result = api.getWorkouts(userId)) {
+    override suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult = when (val result = workoutsApi.getWorkoutsOf(listOf(userId))) {
         is ApiResult.Success -> {
-            workoutsByUserId.update { it + (userId to result.value) }
+            workoutsByUserId.update { it + (userId to result.value.map { workout -> workout.value }) }
             FriendWorkoutsResult.Success
         }
         ApiResult.Rejected(HttpURLConnection.HTTP_FORBIDDEN) -> {
-            workoutsByUserId.update { it - userId }
+            forgetWorkouts(userId)
             FriendWorkoutsResult.NotFriends
         }
         ApiResult.Unauthorized -> FriendWorkoutsResult.NotLoggedIn
         ApiResult.NetworkError -> FriendWorkoutsResult.NetworkError
         ApiResult.ServerError, is ApiResult.Rejected -> FriendWorkoutsResult.ServerError
     }
+
+    override fun forgetWorkouts(userId: Int) = workoutsByUserId.update { it - userId }
 
     private suspend fun refreshAfter(change: ApiResult<Unit>): RefreshResult = when (change) {
         is ApiResult.Success -> refresh()

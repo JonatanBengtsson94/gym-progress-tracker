@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,11 +64,15 @@ func mustPut(t *testing.T, repo *measurement.PostgresMeasurementRepository, user
 	return created
 }
 
+// assertMeasurements checks that the user's measurements are want, whose UserId doesn't have to be set.
 func assertMeasurements(t *testing.T, repo *measurement.PostgresMeasurementRepository, userId uint32, want ...measurement.Measurement) {
 	t.Helper()
-	got, err := repo.GetMeasurementsByUserId(t.Context(), userId)
+	got, err := repo.GetMeasurements(t.Context(), listing.Filter{UserIds: []uint32{userId}})
 	if err != nil {
-		t.Fatalf("GetMeasurementsByUserId returned error: %v", err)
+		t.Fatalf("GetMeasurements returned error: %v", err)
+	}
+	for i := range want {
+		want[i].UserId = userId
 	}
 	if got == nil {
 		t.Error("expected a list that isn't nil")
@@ -114,6 +119,41 @@ func TestMeasurementRepository_ListsNewestFirst(t *testing.T) {
 	}
 
 	assertMeasurements(t, repo, aliceId, newest, middle, oldest)
+}
+
+func TestMeasurementRepository_GetMeasurements_Filter(t *testing.T) {
+	repo := newRepo(t)
+	mustPut(t, repo, aliceId, weighIn(1, 16, 63000))
+	mustPut(t, repo, bobId, weighIn(2, 23, 83100))
+	mustPut(t, repo, aliceId, weighIn(3, 30, 62500))
+	until := weighIn(2, 23, 83100).MeasuredAt
+
+	for name, tt := range map[string]struct {
+		filter listing.Filter
+		want   []int
+	}{
+		"several users":           {listing.Filter{UserIds: []uint32{aliceId, bobId}}, []int{3, 2, 1}},
+		"until includes the time": {listing.Filter{UserIds: []uint32{aliceId, bobId}, Until: &until}, []int{2, 1}},
+		"limit":                   {listing.Filter{UserIds: []uint32{aliceId, bobId}, Limit: new(2)}, []int{3, 2}},
+		"all at once":             {listing.Filter{UserIds: []uint32{aliceId}, Until: &until, Limit: new(1)}, []int{1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := repo.GetMeasurements(t.Context(), tt.filter)
+			if err != nil {
+				t.Fatalf("GetMeasurements returned error: %v", err)
+			}
+
+			if len(got) != len(tt.want) {
+				t.Fatalf("expected measurements %v, got %+v", tt.want, got)
+			}
+			for i, id := range tt.want {
+				wantUserId := map[int]uint32{1: aliceId, 2: bobId, 3: aliceId}[id]
+				if got[i].MeasurementId != testutil.Id(id) || got[i].UserId != wantUserId {
+					t.Errorf("expected user %d's measurement %d at %d, got %+v", wantUserId, id, i, got[i])
+				}
+			}
+		})
+	}
 }
 
 func TestMeasurementRepository_PutReplacesTheTimeAndEveryValue(t *testing.T) {

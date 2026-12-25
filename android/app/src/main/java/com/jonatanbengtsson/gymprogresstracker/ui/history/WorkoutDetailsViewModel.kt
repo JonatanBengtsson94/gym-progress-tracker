@@ -21,6 +21,8 @@ data class WorkoutDetailsUiState(
     val workout: CompletedWorkout? = null,
     /** The indexes of the sets that beat a record from before the workout, by exercise id. Has only exercises with such sets. */
     val recordIndexes: Map<Uuid, Set<Int>> = emptyMap(),
+    /** True if there was no such workout to begin with, as when a friend has deleted it. */
+    val isMissing: Boolean = false,
     val isDeleted: Boolean = false
 )
 
@@ -38,9 +40,16 @@ class WorkoutDetailsViewModel(
         viewModelScope.launch {
             completedWorkouts.collect { workouts ->
                 val index = workouts.indexOfFirst { it.id == workoutId }
-                if (index == -1) return@collect
+                if (index == -1) {
+                    uiState = uiState.copy(isMissing = uiState.workout == null)
+                    return@collect
+                }
                 val workout = workouts[index]
-                uiState = uiState.copy(workout = workout, recordIndexes = recordIndexes(workout, workouts.drop(index + 1)))
+                uiState = uiState.copy(
+                    workout = workout,
+                    recordIndexes = recordIndexes(workout, workouts.drop(index + 1)),
+                    isMissing = false
+                )
             }
         }
     }

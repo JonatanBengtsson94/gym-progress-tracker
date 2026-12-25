@@ -14,6 +14,7 @@ var ErrValueOutOfRange = errors.New("value is out of range")
 // A Measurement is what a user measured at one time.
 type Measurement struct {
 	MeasurementId uuid.UUID
+	UserId        uint32
 	MeasuredAt    time.Time
 	Values        Values
 }

@@ -48,13 +48,13 @@ private fun FriendWorkoutsLoading(errorMessage: Int?, onRetry: () -> Unit, onBac
                 contentDescription = stringResource(R.string.friend_back)
             )
         }
-        FriendWorkoutsStatus(errorMessage, onRetry, Modifier.padding(horizontal = 24.dp))
+        FetchStatus(errorMessage, onRetry, Modifier.padding(horizontal = 24.dp))
     }
 }
 
-/** That a friend's workouts are being fetched, or [errorMessage] if that failed. */
+/** That something is being fetched, or [errorMessage] if that failed. */
 @Composable
-internal fun FriendWorkoutsStatus(errorMessage: Int?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FetchStatus(errorMessage: Int?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (errorMessage == null) {
             CircularProgressIndicator()

@@ -11,15 +11,14 @@ import (
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
-	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 )
 
 type WorkoutService interface {
 	GetWorkout(context.Context, uint32, uuid.UUID) (Workout, error)
-	GetWorkouts(context.Context, uint32) ([]Workout, error)
-	GetWorkoutsOfUser(ctx context.Context, userId uint32, ownerId uint32) ([]Workout, error)
+	GetWorkouts(ctx context.Context, userId uint32, filter listing.Filter) ([]Workout, error)
 	GetWorkoutsByTemplate(context.Context, uint32, uuid.UUID) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
 	DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error
@@ -40,6 +39,7 @@ type workoutSet struct {
 
 type WorkoutResponse struct {
 	WorkoutId    uuid.UUID                  `json:"workout_id"`
+	UserId       uint32                     `json:"user_id"`
 	TemplateId   uuid.UUID                  `json:"template_id"`
 	TemplateName string                     `json:"template_name"`
 	StartedAt    time.Time                  `json:"started_at"`
@@ -51,6 +51,7 @@ type WorkoutResponse struct {
 func toWorkoutResponse(workout Workout) WorkoutResponse {
 	return WorkoutResponse{
 		WorkoutId:    workout.WorkoutId,
+		UserId:       workout.Template.UserId,
 		TemplateId:   workout.Template.TemplateId,
 		TemplateName: workout.Template.TemplateName,
 		StartedAt:    workout.StartedAt,
@@ -96,8 +97,11 @@ func toWorkoutsResponse(workouts []Workout) WorkoutsResponse {
 	return WorkoutsResponse{Workouts: workoutsResponse}
 }
 
-// GetWorkouts lists the user's workouts with their sets, newest first. An optional
-// template_id query parameter narrows the list to one of the user's
+// GetWorkouts lists the user's workouts with their sets, newest first. The query parameters of
+// listing.ParseFilter list friends' instead, or only some; until compares with completed_at. Asking for
+// the workouts of someone who isn't a friend is 403 Forbidden, whether or not they exist.
+//
+// Alternatively, a template_id query parameter narrows the list to one of the user's
 // templates; an unknown or foreign template is a 404 rather than an empty
 // list, so clients can tell it apart from a template with no workouts yet.
 func (h *WorkoutHandler) GetWorkouts(w http.ResponseWriter, r *http.Request) {
@@ -116,39 +120,18 @@ func (h *WorkoutHandler) GetWorkouts(w http.ResponseWriter, r *http.Request) {
 		}
 		workouts, err = h.service.GetWorkoutsByTemplate(r.Context(), userId, templateId)
 	} else {
-		workouts, err = h.service.GetWorkouts(r.Context(), userId)
+		filter, ok := listing.ParseFilter(w, r, userId)
+		if !ok {
+			return
+		}
+		workouts, err = h.service.GetWorkouts(r.Context(), userId, filter)
 	}
 
 	switch {
 	case errors.Is(err, ErrTemplateNotFound):
 		http.Error(w, "Template not found", http.StatusNotFound)
 		return
-	case err != nil:
-		httpx.InternalError(w, err)
-		return
-	}
-
-	httpx.WriteJSON(w, http.StatusOK, toWorkoutsResponse(workouts))
-}
-
-// GetWorkoutsOfUser lists the workouts of the user with the user_id in the path the way GetWorkouts
-// does, if they are a friend or the user themselves. For anyone else it is 403 Forbidden, whether or
-// not they exist.
-func (h *WorkoutHandler) GetWorkoutsOfUser(w http.ResponseWriter, r *http.Request) {
-	userId, ok := identity.RequireUserId(w, r)
-	if !ok {
-		return
-	}
-
-	ownerId, err := user.ParseUserId(r.PathValue("userId"))
-	if err != nil {
-		http.Error(w, "Invalid user_id", http.StatusBadRequest)
-		return
-	}
-
-	workouts, err := h.service.GetWorkoutsOfUser(r.Context(), userId, ownerId)
-	switch {
-	case errors.Is(err, ErrNotFriends):
+	case errors.Is(err, listing.ErrNotFriends):
 		http.Error(w, "Not friends with this user", http.StatusForbidden)
 		return
 	case err != nil:

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.room.Room
 import com.jonatanbengtsson.gymprogresstracker.data.ActiveWorkoutRepository
+import com.jonatanbengtsson.gymprogresstracker.data.ApiFeedRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiFriendsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ApiClient
@@ -16,6 +17,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.DataStoreSessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.DefaultSyncRepository
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
+import com.jonatanbengtsson.gymprogresstracker.data.FeedRepository
 import com.jonatanbengtsson.gymprogresstracker.data.FriendsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.HttpAuthApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpExercisesApi
@@ -23,6 +25,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.HttpFriendsApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpMeasurementsApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpTemplatesApi
 import com.jonatanbengtsson.gymprogresstracker.data.HttpWorkoutsApi
+import com.jonatanbengtsson.gymprogresstracker.data.MeasurementsApi
 import com.jonatanbengtsson.gymprogresstracker.data.MeasurementsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.PendingWorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.RoomActiveWorkoutRepository
@@ -34,6 +37,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.SessionRepository
 import com.jonatanbengtsson.gymprogresstracker.data.SyncRepository
 import com.jonatanbengtsson.gymprogresstracker.data.TemplatesApi
 import com.jonatanbengtsson.gymprogresstracker.data.TemplatesRepository
+import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsApi
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutsRepository
 import com.jonatanbengtsson.gymprogresstracker.data.local.GymDatabase
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +71,10 @@ class AppContainer(context: Context) {
 
     private val templatesApi: TemplatesApi = HttpTemplatesApi(apiClient)
 
+    private val workoutsApi: WorkoutsApi = HttpWorkoutsApi(apiClient)
+
+    private val measurementsApi: MeasurementsApi = HttpMeasurementsApi(apiClient)
+
     val exercisesRepository: ExercisesRepository = RoomExercisesRepository(
         HttpExercisesApi(apiClient),
         database.exerciseDao(),
@@ -83,7 +91,7 @@ class AppContainer(context: Context) {
 
     val workoutsRepository: WorkoutsRepository =
         ApiWorkoutsRepository(
-            HttpWorkoutsApi(apiClient),
+            workoutsApi,
             templatesApi,
             pendingWorkoutsRepository,
             templatesRepository,
@@ -91,14 +99,16 @@ class AppContainer(context: Context) {
         )
 
     val measurementsRepository: MeasurementsRepository =
-        RoomMeasurementsRepository(HttpMeasurementsApi(apiClient), database.measurementDao())
+        RoomMeasurementsRepository(measurementsApi, database.measurementDao())
 
     val syncRepository: SyncRepository =
         DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository, measurementsRepository)
 
     val autoSync = AutoSync(syncRepository, sessionRepository.session, applicationScope)
 
-    val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient))
+    val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient), workoutsApi)
+
+    val feedRepository: FeedRepository = ApiFeedRepository(workoutsApi, measurementsApi)
 
     /** The workouts of the friend [friendId], once they have been fetched, or the user's own if it's null. */
     fun completedWorkouts(friendId: Int?): Flow<List<CompletedWorkout>> =

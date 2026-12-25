@@ -117,6 +117,24 @@ class WorkoutDetailsContentTest {
     }
 
     @Test
+    fun aMissingWorkoutIsSaidToBeDeleted() {
+        composeRule.setContent {
+            GymProgressTrackerTheme {
+                WorkoutDetailsContent(
+                    uiState = WorkoutDetailsUiState(isMissing = true),
+                    canChange = false,
+                    onBack = {},
+                    onEdit = {},
+                    onDelete = {},
+                    onExerciseClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(context.getString(R.string.workout_details_missing)).assertIsDisplayed()
+    }
+
+    @Test
     fun theBackButtonWorksBeforeTheWorkoutHasBeenRead() {
         setContent(workout = null)
 

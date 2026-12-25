@@ -56,7 +56,7 @@ sealed interface Screen : NavKey {
 
     /**
      * The completed workout [workoutId] of the friend [friendId], or the user's own if it's null, opened
-     * from [StartWorkout], [User] and [FriendProfile].
+     * from [StartWorkout], [User], [Friends] and [FriendProfile].
      */
     @Serializable
     data class WorkoutDetails(val workoutId: Uuid, val friendId: Int? = null) : Screen
@@ -82,6 +82,7 @@ sealed interface Screen : NavKey {
     @Serializable
     data class EditMeasurement(val measurementId: Uuid) : Screen
 
+    /** The user's friends, and what they have logged. */
     @Serializable
     data object Friends : Screen
 
@@ -219,7 +220,10 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     )
                 }
                 entry<Screen.Friends> {
-                    FriendsScreen(onFriendClick = { backStack.navigateTo(Screen.FriendProfile(it)) })
+                    FriendsScreen(
+                        onFriendClick = { backStack.navigateTo(Screen.FriendProfile(it)) },
+                        onWorkoutClick = { friendId, workoutId -> backStack.navigateTo(Screen.WorkoutDetails(workoutId, friendId)) }
+                    )
                 }
                 entry<Screen.FriendProfile> { screen ->
                     FriendProfileScreen(

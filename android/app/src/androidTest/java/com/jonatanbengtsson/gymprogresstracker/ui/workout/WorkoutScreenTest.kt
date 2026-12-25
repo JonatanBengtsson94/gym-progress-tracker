@@ -92,6 +92,7 @@ class WorkoutScreenTest {
         }
         val workoutsApi = object : WorkoutsApi {
             override suspend fun getWorkouts() = ApiResult.NetworkError
+            override suspend fun getWorkoutsOf(userIds: Collection<Int>, until: Instant?, limit: Int?) = ApiResult.NetworkError
             override suspend fun putWorkout(workoutId: Uuid, templateId: Uuid, workout: FinishedWorkout) = ApiResult.NetworkError
             override suspend fun deleteWorkout(workoutId: Uuid) = ApiResult.NetworkError
         }

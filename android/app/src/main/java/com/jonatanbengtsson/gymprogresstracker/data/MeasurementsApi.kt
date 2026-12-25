@@ -1,10 +1,18 @@
 package com.jonatanbengtsson.gymprogresstracker.data
 
+import org.json.JSONObject
+import java.time.Instant
 import kotlin.uuid.Uuid
 
 interface MeasurementsApi {
     /** Lists the user's measurements, newest first. */
     suspend fun getMeasurements(): ApiResult<List<Measurement>>
+
+    /**
+     * Lists at most [limit] measurements of the users [userIds], newest first, leaving out those from
+     * after [until] if it isn't null. [ApiResult.Rejected] with 403 if one of the users isn't a friend.
+     */
+    suspend fun getMeasurementsOf(userIds: Collection<Int>, until: Instant?, limit: Int): ApiResult<List<LoggedBy<Measurement>>>
 
     /**
      * Makes the user's measurement with the id of [measurement] match it, creating it if it doesn't exist
@@ -19,13 +27,15 @@ interface MeasurementsApi {
 class HttpMeasurementsApi(private val client: ApiClient) : MeasurementsApi {
 
     override suspend fun getMeasurements(): ApiResult<List<Measurement>> = client.send("GET", "/measurements") { json ->
-        json.getJSONArray("measurements").objects().map { measurement ->
-            Measurement(
-                id = Uuid.parse(measurement.getString("measurement_id")),
-                measuredAt = parseTimestamp(measurement.getString("measured_at")),
-                values = measurement.toMeasurementValues()
-            )
-        }
+        json.getJSONArray("measurements").objects().map(::parseMeasurement)
+    }
+
+    override suspend fun getMeasurementsOf(
+        userIds: Collection<Int>,
+        until: Instant?,
+        limit: Int
+    ): ApiResult<List<LoggedBy<Measurement>>> = client.send("GET", "/measurements" + userListQuery(userIds, until, limit)) { json ->
+        json.getJSONArray("measurements").objects().map { it.toLoggedBy(::parseMeasurement) }
     }
 
     override suspend fun putMeasurement(measurement: Measurement): ApiResult<Unit> {
@@ -36,3 +46,9 @@ class HttpMeasurementsApi(private val client: ApiClient) : MeasurementsApi {
     override suspend fun deleteMeasurement(measurementId: Uuid): ApiResult<Unit> =
         client.send("DELETE", "/measurements/$measurementId") {}
 }
+
+private fun parseMeasurement(json: JSONObject) = Measurement(
+    id = Uuid.parse(json.getString("measurement_id")),
+    measuredAt = parseTimestamp(json.getString("measured_at")),
+    values = json.toMeasurementValues()
+)

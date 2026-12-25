@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -18,20 +19,22 @@ func NewPostgresMeasurementRepository(db *pgxpool.Pool) *PostgresMeasurementRepo
 	return &PostgresMeasurementRepository{db: db}
 }
 
-// GetMeasurementsByUserId lists the user's measurements, newest first. The result is never nil, so an
-// empty list serializes as an empty array.
-func (r *PostgresMeasurementRepository) GetMeasurementsByUserId(ctx context.Context, userId uint32) ([]Measurement, error) {
+// GetMeasurements lists the measurements that match filter by when they were measured, newest first.
+// The result is never nil, so an empty list serializes as an empty array.
+func (r *PostgresMeasurementRepository) GetMeasurements(ctx context.Context, filter listing.Filter) ([]Measurement, error) {
+	// A LIMIT of NULL is none.
 	query := `
-		SELECT measurement_id, measured_at,
+		SELECT measurement_id, user_id, measured_at,
 			weight_grams, shoulders_millimeters, chest_millimeters, waist_millimeters,
 			hips_millimeters, left_arm_millimeters, right_arm_millimeters, left_forearm_millimeters,
 			right_forearm_millimeters, left_thigh_millimeters, right_thigh_millimeters,
 			left_calf_millimeters, right_calf_millimeters
 		FROM measurements
-		WHERE user_id = $1
+		WHERE user_id = ANY($1) AND ($2::timestamp IS NULL OR measured_at <= $2)
 		ORDER BY measured_at DESC, measurement_id DESC
+		LIMIT $3
 	`
-	rows, err := r.db.Query(ctx, query, userId)
+	rows, err := r.db.Query(ctx, query, filter.UserIds, filter.Until, filter.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("Get measurements failed: %w", err)
 	}
@@ -42,6 +45,7 @@ func (r *PostgresMeasurementRepository) GetMeasurementsByUserId(ctx context.Cont
 		var m Measurement
 		if err := rows.Scan(
 			&m.MeasurementId,
+			&m.UserId,
 			&m.MeasuredAt,
 			&m.Values.WeightGrams,
 			&m.Values.ShouldersMillimeters,

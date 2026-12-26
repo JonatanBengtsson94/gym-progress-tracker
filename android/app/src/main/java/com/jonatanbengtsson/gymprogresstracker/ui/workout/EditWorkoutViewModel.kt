@@ -44,6 +44,8 @@ data class EditWorkoutUiState(
     val savedCompletedAt: Instant? = null,
     /** The exercises stored on the device, to pick from. */
     val exercises: List<Exercise> = emptyList(),
+    /** The ids of the [exercises] that are the user's own, which can be renamed and deleted. */
+    val ownExerciseIds: Set<Uuid> = emptySet(),
     val isSaving: Boolean = false,
     /** Why the workout couldn't be saved last time. */
     @StringRes val saveErrorMessage: Int? = null,
@@ -84,9 +86,22 @@ class EditWorkoutViewModel(
             )
         }
         viewModelScope.launch {
-            exercisesRepository.exercises.collect { exercises -> uiState = uiState.copy(exercises = exercises) }
+            exercisesRepository.exercises.collect { exercises ->
+                uiState = uiState.copy(
+                    exercises = exercises,
+                    workoutExercises = uiState.workoutExercises.withNamesFrom(exercises),
+                    savedExercises = uiState.savedExercises.withNamesFrom(exercises)
+                )
+            }
+        }
+        viewModelScope.launch {
+            exercisesRepository.ownExerciseIds.collect { ids -> uiState = uiState.copy(ownExerciseIds = ids) }
         }
     }
+
+    /** The entries with their exercises named as in [exercises]. One that isn't there, as when it's deleted, keeps its name. */
+    private fun List<WorkoutExerciseEntry>.withNamesFrom(exercises: List<Exercise>): List<WorkoutExerciseEntry> =
+        map { entry -> exercises.find { it.id == entry.exercise.id }?.let { entry.copy(exercise = it) } ?: entry }
 
     /** Moves the start to [time] on the day the workout started. */
     fun updateStartTime(time: LocalTime) {
@@ -115,6 +130,17 @@ class EditWorkoutViewModel(
     /** Creates one of the user's own exercises named [name], unless there's one with that name already, and adds it. */
     fun createExercise(name: String) {
         viewModelScope.launch { exercisesRepository.create(name)?.let(::addExercise) }
+    }
+
+    /** Renames the user's own exercise [exerciseId], unless another exercise has the name. */
+    fun renameExercise(exerciseId: Uuid, name: String) {
+        viewModelScope.launch { exercisesRepository.rename(exerciseId, name) }
+    }
+
+    /** Deletes the user's own exercise [exerciseId]. The workout keeps it if it has it. */
+    fun deleteExercise(exerciseId: Uuid) {
+        val isInWorkout = uiState.workoutExercises.any { it.exercise.id == exerciseId }
+        viewModelScope.launch { exercisesRepository.delete(exerciseId, isInUnsavedWorkout = isInWorkout) }
     }
 
     fun removeExercise(exerciseId: Uuid) = updateExercises { exercises ->

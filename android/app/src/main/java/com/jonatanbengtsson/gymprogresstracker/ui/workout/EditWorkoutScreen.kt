@@ -73,6 +73,8 @@ fun EditWorkoutScreen(
         onEndTimeChange = viewModel::updateEndTime,
         onExerciseSelected = viewModel::addExercise,
         onCreateExercise = viewModel::createExercise,
+        onRenameExercise = viewModel::renameExercise,
+        onDeleteExercise = viewModel::deleteExercise,
         onRemoveExercise = viewModel::removeExercise,
         onAddSet = viewModel::addSet,
         onRemoveSet = viewModel::removeSet,
@@ -92,6 +94,8 @@ fun EditWorkoutContent(
     onEndTimeChange: (LocalTime) -> Unit,
     onExerciseSelected: (Exercise) -> Unit,
     onCreateExercise: (name: String) -> Unit,
+    onRenameExercise: (exerciseId: Uuid, name: String) -> Unit,
+    onDeleteExercise: (exerciseId: Uuid) -> Unit,
     onRemoveExercise: (exerciseId: Uuid) -> Unit,
     onAddSet: (exerciseId: Uuid) -> Unit,
     onRemoveSet: (exerciseId: Uuid, setIndex: Int) -> Unit,
@@ -109,9 +113,9 @@ fun EditWorkoutContent(
         // Added after the navigation's back handling, so system back closes the picker before the screen.
         BackHandler { showExercisePicker = false }
         ExercisePicker(
-            // The user's own exercises aren't marked as such, so they can't be renamed or deleted from here.
-            // Deleting one that's only on the device would leave the edited workout with an unknown exercise.
-            uiState = WorkoutUiState(workoutExercises = uiState.workoutExercises, exercises = uiState.exercises),
+            exercises = uiState.exercises,
+            ownExerciseIds = uiState.ownExerciseIds,
+            workoutExercises = uiState.workoutExercises,
             onExerciseSelected = {
                 showExercisePicker = false
                 onExerciseSelected(it)
@@ -120,8 +124,8 @@ fun EditWorkoutContent(
                 showExercisePicker = false
                 onCreateExercise(it)
             },
-            onRenameExercise = { _, _ -> },
-            onDeleteExercise = {},
+            onRenameExercise = onRenameExercise,
+            onDeleteExercise = onDeleteExercise,
             onBack = { showExercisePicker = false },
             modifier = modifier
         )
@@ -168,7 +172,7 @@ fun EditWorkoutContent(
                 )
             }
             item {
-                OutlinedButton(onClick = { showExercisePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { showExercisePicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.workout_add_exercise))
                 }
             }
@@ -293,6 +297,8 @@ fun EditWorkoutContentPreview() {
             onEndTimeChange = {},
             onExerciseSelected = {},
             onCreateExercise = {},
+            onRenameExercise = { _, _ -> },
+            onDeleteExercise = {},
             onRemoveExercise = {},
             onAddSet = {},
             onRemoveSet = { _, _ -> },

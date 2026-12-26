@@ -490,6 +490,17 @@ class RoomExercisesRepositoryTest {
     }
 
     @Test
+    fun `an exercise a workout that isn't saved yet needs is created before it's deleted`() = runTest {
+        val created = checkNotNull(repository.create("Zercher Squat"))
+
+        repository.delete(created.id, isInUnsavedWorkout = true)
+
+        assertEquals(emptyList<Exercise>(), repository.exercises.first())
+        assertEquals(SyncResult.Success, repository.sendChanges())
+        assertEquals(listOf("create ${created.id}", "delete ${created.id}"), api.changes)
+    }
+
+    @Test
     fun `an exercise a saved workout needs is created before it's deleted`() = runTest {
         val created = checkNotNull(repository.create("Zercher Squat"))
         pendingWorkoutsRepository.add(savedWorkout(created))

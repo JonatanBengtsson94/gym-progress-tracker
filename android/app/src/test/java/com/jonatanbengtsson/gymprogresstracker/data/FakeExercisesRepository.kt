@@ -19,6 +19,9 @@ class FakeExercisesRepository(exercises: List<Exercise> = emptyList()) : Exercis
     var sendChangesResult = CompletableDeferred<SyncResult>()
     var changeSends = 0
     var globalFetches = 0
+
+    /** The deleted exercises that were in a workout that wasn't saved yet. */
+    val deletedInUnsavedWorkout = mutableListOf<Uuid>()
     private var nextId = 100
 
     override suspend fun create(name: String): Exercise? {
@@ -34,7 +37,8 @@ class FakeExercisesRepository(exercises: List<Exercise> = emptyList()) : Exercis
         exercises.value = exercises.value.map { if (it.id == exerciseId) it.copy(name = name) else it }
     }
 
-    override suspend fun delete(exerciseId: Uuid) {
+    override suspend fun delete(exerciseId: Uuid, isInUnsavedWorkout: Boolean) {
+        if (isInUnsavedWorkout) deletedInUnsavedWorkout += exerciseId
         exercises.value = exercises.value.filter { it.id != exerciseId }
         ownExerciseIds.value -= exerciseId
     }

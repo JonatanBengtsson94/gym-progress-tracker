@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -313,16 +314,17 @@ class WorkoutContentTest {
     }
 
     @Test
-    fun renamingAnExerciseStartsFromItsNameAndReportsTheNewOne() {
+    fun renamingAnExerciseShowsItsNameWhichTypingReplaces() {
         setContent(WorkoutUiState(exercises = listOf(benchPress, squat), ownExerciseIds = setOf(squat.id)))
         openExercisePicker()
         openMenu(squat)
 
         composeRule.onNodeWithText(str(R.string.exercise_menu_rename)).performClick()
-        composeRule.onNode(nameDialogField).performTextInput(" 2")
+        composeRule.onNode(nameDialogField).assertTextContains(squat.name)
+        composeRule.onNode(nameDialogField).performTextInput("Front Squat")
         composeRule.onNodeWithText(str(R.string.rename_exercise_confirm)).performClick()
 
-        assertEquals(listOf("rename ${squat.id} Squat (Barbell) 2"), setEvents)
+        assertEquals(listOf("rename ${squat.id} Front Squat"), setEvents)
         composeRule.onNodeWithText(str(R.string.workout_choose_exercise)).assertIsDisplayed()
     }
 

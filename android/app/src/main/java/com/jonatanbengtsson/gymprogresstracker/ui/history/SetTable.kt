@@ -23,7 +23,7 @@ import com.jonatanbengtsson.gymprogresstracker.ui.workout.SetColumnHeader
 
 /** The number, weight and reps of each set, below column headers. Those at [recordIndexes] are marked as having beaten a record. */
 @Composable
-internal fun SetTable(sets: List<WorkoutSet>, modifier: Modifier = Modifier, recordIndexes: Set<Int> = emptySet()) {
+internal fun SetTable(sets: List<WorkoutSet>, recordIndexes: Set<Int>, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SetColumnHeader(stringResource(R.string.workout_set_number), Modifier.width(SET_NUMBER_WIDTH))

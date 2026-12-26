@@ -13,25 +13,34 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.appContainer
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.FriendsRepository
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.data.RefreshResult
 import com.jonatanbengtsson.gymprogresstracker.ui.user.byCompletedDay
+import com.jonatanbengtsson.gymprogresstracker.ui.user.byMeasuredDay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 data class FriendProfileUiState(
-    /** The friend's workouts, newest first, or null until they have been fetched. */
-    val workouts: List<CompletedWorkout>? = null,
+    /**
+     * The friend's workouts by the day they were completed on in the device's time zone, newest first, or
+     * null until they have been fetched.
+     */
+    val workoutsByDay: Map<LocalDate, List<CompletedWorkout>>? = null,
+    /**
+     * The friend's measurements by the day they were taken on in the device's time zone, newest first, or
+     * null until they have been fetched.
+     */
+    val measurementsByDay: Map<LocalDate, List<Measurement>>? = null,
     val isLoading: Boolean = false,
     val isRemoving: Boolean = false,
     /** True once the friendship has ended. */
     val isRemoved: Boolean = false,
-    /** Why fetching the workouts or removing the friend failed last time. */
+    /** Why fetching what the friend has logged or removing the friend failed last time. */
     @StringRes val errorMessage: Int? = null
-) {
-    val workoutsByDay: Map<LocalDate, List<CompletedWorkout>> = workouts.orEmpty().byCompletedDay()
-}
+)
 
-/** Shows the workouts of the friend [userId], fetched again each time the profile is opened. */
+/** Shows the workouts and measurements of the friend [userId], fetched again each time the profile is opened. */
 class FriendProfileViewModel(private val userId: Int, private val friendsRepository: FriendsRepository) : ViewModel() {
 
     var uiState by mutableStateOf(FriendProfileUiState())
@@ -39,7 +48,10 @@ class FriendProfileViewModel(private val userId: Int, private val friendsReposit
 
     init {
         viewModelScope.launch {
-            friendsRepository.workouts(userId).collect { workouts -> uiState = uiState.copy(workouts = workouts) }
+            friendsRepository.workouts(userId).collect { uiState = uiState.copy(workoutsByDay = it?.byCompletedDay()) }
+        }
+        viewModelScope.launch {
+            friendsRepository.measurements(userId).collect { uiState = uiState.copy(measurementsByDay = it?.byMeasuredDay()) }
         }
         load()
     }
@@ -49,8 +61,10 @@ class FriendProfileViewModel(private val userId: Int, private val friendsReposit
         uiState = uiState.copy(isLoading = true, errorMessage = null)
 
         viewModelScope.launch {
-            val result = friendsRepository.refreshWorkouts(userId)
-            uiState = uiState.copy(isLoading = false, errorMessage = result.errorMessage)
+            val workouts = async { friendsRepository.refreshWorkouts(userId) }
+            val measurements = async { friendsRepository.refreshMeasurements(userId) }
+            val errorMessage = workouts.await().errorMessage ?: measurements.await().errorMessage
+            uiState = uiState.copy(isLoading = false, errorMessage = errorMessage)
         }
     }
 

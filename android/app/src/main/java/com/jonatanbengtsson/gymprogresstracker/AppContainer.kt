@@ -106,7 +106,7 @@ class AppContainer(context: Context) {
 
     val autoSync = AutoSync(syncRepository, sessionRepository.session, applicationScope)
 
-    val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient), workoutsApi)
+    val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient), workoutsApi, measurementsApi)
 
     val feedRepository: FeedRepository = ApiFeedRepository(workoutsApi, measurementsApi)
 

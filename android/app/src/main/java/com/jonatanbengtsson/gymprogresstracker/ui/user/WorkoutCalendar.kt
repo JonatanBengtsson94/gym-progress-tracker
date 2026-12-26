@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.DayOfWeek
@@ -61,6 +62,12 @@ private const val DAYS_IN_WEEK = 7
 internal fun List<CompletedWorkout>.byCompletedDay(): Map<LocalDate, List<CompletedWorkout>> {
     val zone = ZoneId.systemDefault()
     return groupBy { it.completedAt.atZone(zone).toLocalDate() }
+}
+
+/** The measurements by the day they were taken on in the device's time zone, in the same order. */
+internal fun List<Measurement>.byMeasuredDay(): Map<LocalDate, List<Measurement>> {
+    val zone = ZoneId.systemDefault()
+    return groupBy { it.measuredAt.atZone(zone).toLocalDate() }
 }
 
 /** The current date, read again on resume, as it may have changed while the app was in the background. */

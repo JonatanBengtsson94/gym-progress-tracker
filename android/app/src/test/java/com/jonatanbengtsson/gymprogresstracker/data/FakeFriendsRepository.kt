@@ -5,18 +5,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Records each call. Fetching or changing the friends suspends until the test completes [updateResult],
- * each request sent until it completes [requestResult], and fetching workouts until it completes
- * [workoutsResult].
+ * each request sent until it completes [requestResult], and fetching workouts and measurements until it
+ * completes [workoutsResult] and [measurementsResult].
  */
 class FakeFriendsRepository : FriendsRepository {
 
     override val friends = MutableStateFlow<Friends?>(null)
     var updateResult = CompletableDeferred<RefreshResult>()
     var requestResult = CompletableDeferred<FriendRequestResult>()
-    var workoutsResult = CompletableDeferred<FriendWorkoutsResult>()
+    var workoutsResult = CompletableDeferred<FriendFetchResult>()
+    var measurementsResult = CompletableDeferred<FriendFetchResult>()
 
     /** The workouts of every friend. */
     val workouts = MutableStateFlow<List<CompletedWorkout>?>(null)
+
+    /** The measurements of every friend. */
+    val measurements = MutableStateFlow<List<Measurement>?>(null)
     val calls = mutableListOf<String>()
 
     override suspend fun refresh(): RefreshResult {
@@ -41,7 +45,7 @@ class FakeFriendsRepository : FriendsRepository {
 
     override fun workouts(userId: Int) = workouts
 
-    override suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult {
+    override suspend fun refreshWorkouts(userId: Int): FriendFetchResult {
         calls += "workouts $userId"
         return workoutsResult.await()
     }
@@ -49,5 +53,12 @@ class FakeFriendsRepository : FriendsRepository {
     override fun forgetWorkouts(userId: Int) {
         calls += "forget $userId"
         workouts.value = null
+    }
+
+    override fun measurements(userId: Int) = measurements
+
+    override suspend fun refreshMeasurements(userId: Int): FriendFetchResult {
+        calls += "measurements $userId"
+        return measurementsResult.await()
     }
 }

@@ -15,11 +15,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -28,11 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
-import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
-import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
-import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
-import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.LocalDate
 import kotlin.uuid.Uuid
@@ -90,46 +81,7 @@ fun UserContent(
             }
         }
         HorizontalDivider()
-        Days(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick, onMeasurementClick)
-    }
-}
-
-/** The calendar above the workouts and measurements of the day selected in it. */
-@Composable
-private fun Days(
-    workoutsByDay: Map<LocalDate, List<CompletedWorkout>>,
-    measurementsByDay: Map<LocalDate, List<Measurement>>,
-    today: LocalDate,
-    onWorkoutClick: (workoutId: Uuid) -> Unit,
-    onMeasurementClick: (measurementId: Uuid) -> Unit
-) {
-    var selectedDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-
-    WorkoutCalendar(
-        workoutDays = workoutsByDay.keys,
-        today = today,
-        selectedDay = selectedDay,
-        onSelectDay = { selectedDay = it },
-        measurementDays = measurementsByDay.keys
-    )
-    val shownWorkouts = workoutsByDay[selectedDay].orEmpty()
-    selectedDay?.let { day ->
-        if (shownWorkouts.isEmpty()) {
-            HorizontalDivider()
-            EmptyDayText(day, today)
-        }
-    }
-    shownWorkouts.forEach { workout ->
-        key(workout.id) {
-            HorizontalDivider()
-            WorkoutRow(workout, onClick = { onWorkoutClick(workout.id) })
-        }
-    }
-    measurementsByDay[selectedDay].orEmpty().forEach { measurement ->
-        key(measurement.id) {
-            HorizontalDivider()
-            MeasurementRow(measurement, onClick = { onMeasurementClick(measurement.id) })
-        }
+        LoggedDays(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick, onMeasurementClick)
     }
 }
 

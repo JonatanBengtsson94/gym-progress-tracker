@@ -9,10 +9,15 @@ interface MeasurementsApi {
     suspend fun getMeasurements(): ApiResult<List<Measurement>>
 
     /**
-     * Lists at most [limit] measurements of the users [userIds], newest first, leaving out those from
-     * after [until] if it isn't null. [ApiResult.Rejected] with 403 if one of the users isn't a friend.
+     * Lists the measurements of the users [userIds], newest first: at most [limit], leaving out those
+     * from after [until], if they aren't null. [ApiResult.Rejected] with 403 if one of the users isn't a
+     * friend.
      */
-    suspend fun getMeasurementsOf(userIds: Collection<Int>, until: Instant?, limit: Int): ApiResult<List<LoggedBy<Measurement>>>
+    suspend fun getMeasurementsOf(
+        userIds: Collection<Int>,
+        until: Instant? = null,
+        limit: Int? = null
+    ): ApiResult<List<LoggedBy<Measurement>>>
 
     /**
      * Makes the user's measurement with the id of [measurement] match it, creating it if it doesn't exist
@@ -33,7 +38,7 @@ class HttpMeasurementsApi(private val client: ApiClient) : MeasurementsApi {
     override suspend fun getMeasurementsOf(
         userIds: Collection<Int>,
         until: Instant?,
-        limit: Int
+        limit: Int?
     ): ApiResult<List<LoggedBy<Measurement>>> = client.send("GET", "/measurements" + userListQuery(userIds, until, limit)) { json ->
         json.getJSONArray("measurements").objects().map { it.toLoggedBy(::parseMeasurement) }
     }

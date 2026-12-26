@@ -206,8 +206,8 @@ private fun ExerciseCard(exercise: WorkoutExercise, recordIndexes: Set<Int>, onN
         }
         SetTable(
             sets = exercise.sets,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            recordIndexes = recordIndexes
+            recordIndexes = recordIndexes,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         )
     }
 }

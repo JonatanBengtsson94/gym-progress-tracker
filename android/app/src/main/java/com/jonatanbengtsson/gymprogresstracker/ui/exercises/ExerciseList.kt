@@ -126,6 +126,7 @@ internal fun ExerciseList(
             title = stringResource(R.string.rename_exercise_title),
             confirmText = stringResource(R.string.rename_exercise_confirm),
             initialName = exercise.name,
+            replacesInitialName = true,
             isTaken = { name -> exercises.any { it.id != exercise.id && it.name.equals(name, ignoreCase = true) } },
             onConfirm = {
                 exerciseIdToRename = null
@@ -180,6 +181,7 @@ internal fun CreateExerciseButton(
             title = stringResource(R.string.create_exercise_title),
             confirmText = confirmText,
             initialName = initialName,
+            replacesInitialName = false,
             isTaken = { name -> exercises.any { it.name.equals(name, ignoreCase = true) } },
             onConfirm = {
                 showDialog = false

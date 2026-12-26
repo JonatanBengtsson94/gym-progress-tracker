@@ -41,11 +41,12 @@ class EditWorkoutViewModelTest {
         )
     )
     private val workoutsRepository = FakeWorkoutsRepository().apply { completedWorkouts.value = listOf(pushDay) }
+    private val exercisesRepository = FakeExercisesRepository(listOf(bench, dips, squat))
     private val clock = Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.ofHours(2))
 
     // Created by the test, once the rule has set the main dispatcher.
     private val viewModel by lazy {
-        EditWorkoutViewModel(pushDay.id, workoutsRepository, FakeExercisesRepository(listOf(bench, dips, squat)), clock)
+        EditWorkoutViewModel(pushDay.id, workoutsRepository, exercisesRepository, clock)
     }
 
     private val entries get() = viewModel.uiState.workoutExercises
@@ -118,6 +119,27 @@ class EditWorkoutViewModelTest {
         viewModel.createExercise("Cable Kickback")
 
         assertEquals(listOf(bench.name, dips.name, "Cable Kickback"), entries.map { it.exercise.name })
+    }
+
+    @Test
+    fun `renaming an exercise also renames it in the workout, which isn't a change to save`() {
+        exercisesRepository.ownExerciseIds.value = setOf(dips.id)
+
+        viewModel.renameExercise(dips.id, "Ring Dips")
+
+        assertEquals(setOf(dips.id), viewModel.uiState.ownExerciseIds)
+        assertEquals(listOf(bench.name, "Ring Dips"), entries.map { it.exercise.name })
+        assertFalse(viewModel.uiState.hasChanges)
+    }
+
+    @Test
+    fun `the workout keeps a deleted exercise`() {
+        viewModel.deleteExercise(dips.id)
+        viewModel.deleteExercise(squat.id)
+
+        assertEquals(listOf(bench), viewModel.uiState.exercises)
+        assertEquals(listOf(bench, dips), entries.map { it.exercise })
+        assertEquals(listOf(dips.id), exercisesRepository.deletedInUnsavedWorkout)
     }
 
     @Test

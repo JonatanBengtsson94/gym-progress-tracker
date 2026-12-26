@@ -12,6 +12,12 @@
 - The measurements history and the calendar say how many things you measured each time, and expand to show them when tapped. A single one, such as only your weight, is shown right away.
 - Tapping a measurement in the calendar opens it for editing, as in the history.
 - The button that confirms deleting, removing or discarding something is red everywhere.
+- A friend's profile works like your own: tap a day in the calendar to see what they logged that day, now with their measurements too. It used to list every workout below the calendar.
+- You can rename and delete your own exercises when adding one to a completed workout, as when logging one.
+- Removing an exercise that has sets from a completed workout asks first, as when logging one.
+- An exercise's history has the trophies for sets that beat a record, as the completed workout does.
+- Typing replaces the old name when you rename an exercise, as when you rename a template.
+- The friends tab has a button to try again when your friends couldn't be fetched.
 
 ### Removed
 - API: `GET /users/{userId}/workouts`. Use `GET /workouts?user_id={userId}` instead.

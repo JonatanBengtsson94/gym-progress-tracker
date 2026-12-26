@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +38,7 @@ fun FriendsSection(
 
     FriendsContent(
         uiState = viewModel.uiState,
+        onRetry = viewModel::refresh,
         onAddFriend = viewModel::openAddFriend,
         onAcceptRequest = viewModel::acceptRequest,
         onRemoveRequest = viewModel::removeRequest,
@@ -55,6 +54,7 @@ fun FriendsSection(
 @Composable
 fun FriendsContent(
     uiState: FriendsUiState,
+    onRetry: () -> Unit,
     onAddFriend: () -> Unit,
     onAcceptRequest: (Friend) -> Unit,
     onRemoveRequest: (Friend) -> Unit,
@@ -69,16 +69,10 @@ fun FriendsContent(
         TextButton(onClick = onAddFriend, modifier = Modifier.align(Alignment.End)) {
             Text(stringResource(R.string.friends_add))
         }
-        if (uiState.errorMessage != null) {
-            Text(
-                text = stringResource(uiState.errorMessage),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
+        if (uiState.errorMessage != null || (uiState.friends == null && uiState.isUpdating)) {
+            FetchStatus(uiState.errorMessage, onRetry)
         }
-        if (uiState.friends == null) {
-            if (uiState.isUpdating) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-        } else {
+        if (uiState.friends != null) {
             FriendLists(uiState.friends, canChange = !uiState.isUpdating, onAcceptRequest, onRemoveRequest, onFriendClick)
         }
     }
@@ -152,6 +146,7 @@ fun FriendsContentPreview() {
                     sentRequests = listOf(Friend(4, "dave", "Dave", "Davis"))
                 )
             ),
+            onRetry = {},
             onAddFriend = {},
             onAcceptRequest = {},
             onRemoveRequest = {},
@@ -166,6 +161,7 @@ fun FriendsContentEmptyPreview() {
     GymProgressTrackerTheme {
         FriendsContent(
             uiState = FriendsUiState(isLoggedIn = true, friends = Friends()),
+            onRetry = {},
             onAddFriend = {},
             onAcceptRequest = {},
             onRemoveRequest = {},

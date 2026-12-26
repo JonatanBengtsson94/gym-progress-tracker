@@ -2,20 +2,22 @@ package com.jonatanbengtsson.gymprogresstracker.ui.friends
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
+import com.jonatanbengtsson.gymprogresstracker.data.Measurement
+import com.jonatanbengtsson.gymprogresstracker.data.MeasurementType
 import com.jonatanbengtsson.gymprogresstracker.data.testId
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
+import com.jonatanbengtsson.gymprogresstracker.ui.user.byCompletedDay
+import com.jonatanbengtsson.gymprogresstracker.ui.user.byMeasuredDay
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +36,12 @@ class FriendProfileContentTest {
 
     private val pushDay = workout(20, "Push Day", "2026-10-07T12:00:00Z")
     private val legDay = workout(21, "Leg Day", "2026-10-05T12:00:00Z")
+
+    private val weight = Measurement(testId(30), Instant.parse("2026-10-06T12:00:00Z"), mapOf(MeasurementType.Weight to 82_500))
+    private val uiState = FriendProfileUiState(
+        workoutsByDay = listOf(pushDay, legDay).byCompletedDay(),
+        measurementsByDay = listOf(weight).byMeasuredDay()
+    )
 
     private var removals = 0
     private var retries = 0
@@ -66,49 +74,48 @@ class FriendProfileContentTest {
 
     private fun str(@StringRes id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
-    private fun scrollTo(text: String) = composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+    private fun selectDay(dayOfMonth: Int, @StringRes vararg marks: Int) {
+        val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(LocalDate.of(2026, 10, dayOfMonth))
+        composeRule.onNodeWithContentDescription((listOf(day) + marks.map { str(it) }).joinToString()).performClick()
+    }
 
     @Test
-    fun theFriendsWorkoutsAreShownAndCanBeOpened() {
-        setContent(FriendProfileUiState(workouts = listOf(pushDay, legDay)))
+    fun whatTheFriendLoggedIsHiddenUntilADayIsSelected() {
+        setContent(uiState)
 
         composeRule.onNodeWithText("Bob Brown").assertIsDisplayed()
         composeRule.onNodeWithText("bob").assertIsDisplayed()
-        scrollTo("Push Day")
-        scrollTo("Leg Day")
-        composeRule.onNodeWithText("Leg Day").performClick()
+        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+        composeRule.onNodeWithText("Leg Day").assertDoesNotExist()
+        composeRule.onNodeWithText("82.5 kg", substring = true).assertDoesNotExist()
+    }
 
+    @Test
+    fun aSelectedDayShowsItsWorkoutsWhichCanBeOpened() {
+        setContent(uiState)
+
+        selectDay(5, R.string.calendar_workout)
+
+        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+        composeRule.onNodeWithText("Leg Day").performScrollTo().performClick()
         assertEquals(listOf(legDay.id), openedWorkouts)
     }
 
     @Test
-    fun tappingADayShowsOnlyItsWorkouts() {
-        setContent(FriendProfileUiState(workouts = listOf(pushDay, legDay)))
-        val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(LocalDate.of(2026, 10, 5))
+    fun aSelectedDayShowsItsMeasurements() {
+        setContent(uiState)
 
-        composeRule.onNodeWithContentDescription("$day, ${str(R.string.calendar_workout)}").performClick()
+        selectDay(6, R.string.calendar_no_workout, R.string.calendar_measurements)
 
-        scrollTo("Leg Day")
-        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.calendar_day_empty)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("82.5 kg", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun tappingADayWithoutWorkoutsSaysSoInsteadOfListingThem() {
-        setContent(FriendProfileUiState(workouts = listOf(pushDay, legDay)))
-        val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(LocalDate.of(2026, 10, 6))
+    fun nothingIsShownUntilBothWorkoutsAndMeasurementsHaveBeenFetched() {
+        setContent(FriendProfileUiState(workoutsByDay = uiState.workoutsByDay, isLoading = true))
 
-        composeRule.onNodeWithContentDescription("$day, ${str(R.string.calendar_no_workout)}").performClick()
-
-        scrollTo(str(R.string.calendar_day_empty))
-        composeRule.onNodeWithText("Push Day").assertDoesNotExist()
-        composeRule.onNodeWithText("Leg Day").assertDoesNotExist()
-    }
-
-    @Test
-    fun aFriendWithoutWorkoutsSaysSo() {
-        setContent(FriendProfileUiState(workouts = emptyList()))
-
-        scrollTo(str(R.string.friend_no_workouts))
+        composeRule.onNodeWithContentDescription(str(R.string.calendar_previous_month)).assertDoesNotExist()
     }
 
     @Test
@@ -123,7 +130,7 @@ class FriendProfileContentTest {
 
     @Test
     fun removingTheFriendNeedsToBeConfirmed() {
-        setContent(FriendProfileUiState(workouts = emptyList()))
+        setContent(uiState)
 
         composeRule.onNodeWithText(str(R.string.friend_remove)).performClick()
         composeRule.onNodeWithText(str(R.string.friend_remove_cancel)).performClick()

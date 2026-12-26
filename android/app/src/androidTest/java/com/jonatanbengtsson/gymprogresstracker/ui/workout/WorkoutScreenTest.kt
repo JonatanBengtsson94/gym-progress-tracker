@@ -105,7 +105,7 @@ class WorkoutScreenTest {
             override val ownExerciseIds = MutableStateFlow(emptySet<Uuid>())
             override val pendingCount = MutableStateFlow(0)
             override suspend fun rename(exerciseId: Uuid, name: String) {}
-            override suspend fun delete(exerciseId: Uuid) {}
+            override suspend fun delete(exerciseId: Uuid, isInUnsavedWorkout: Boolean) {}
             override suspend fun sendChanges() = SyncResult.Success
             override suspend fun fetchGlobalIfNoneStored() {}
             override suspend fun refresh() = RefreshResult.Success

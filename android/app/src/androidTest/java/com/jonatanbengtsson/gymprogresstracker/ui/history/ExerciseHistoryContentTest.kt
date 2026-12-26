@@ -78,6 +78,13 @@ class ExerciseHistoryContentTest {
     }
 
     @Test
+    fun setsThatBeatARecordHaveATrophy() {
+        setContent(listOf(pushDay.copy(recordIndexes = setOf(0)), chestDay))
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_set_record, 1)).assertIsDisplayed()
+    }
+
+    @Test
     fun theRecordsTabShowsTheHeaviestWeightForEachNumberOfRepsAndItsDate() {
         setContent(listOf(pushDay, chestDay))
 

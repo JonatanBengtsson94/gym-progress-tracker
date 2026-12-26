@@ -149,14 +149,14 @@ fun WorkoutContent(
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var confirmSave by rememberSaveable { mutableStateOf(false) }
-    // Kept as text, since a Uuid can't be saved in instance state.
-    var exerciseIdToConfirmRemoval by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (showExercisePicker) {
         // Added after the navigation's back handling, so system back closes the picker before the screen.
         BackHandler { showExercisePicker = false }
         ExercisePicker(
-            uiState = uiState,
+            exercises = uiState.exercises,
+            ownExerciseIds = uiState.ownExerciseIds,
+            workoutExercises = uiState.workoutExercises,
             onExerciseSelected = {
                 showExercisePicker = false
                 onExerciseSelected(it)
@@ -199,9 +199,7 @@ fun WorkoutContent(
                 WorkoutExerciseCard(
                     entry = entry,
                     onNameClick = { onExerciseClick(exerciseId) },
-                    onRemove = {
-                        if (entry.hasEnteredSets) exerciseIdToConfirmRemoval = exerciseId.toString() else onRemoveExercise(exerciseId)
-                    },
+                    onRemove = { onRemoveExercise(exerciseId) },
                     onAddSet = { onAddSet(exerciseId) },
                     onRemoveSet = { onRemoveSet(exerciseId, it) },
                     onToggleCompleted = { onToggleSetCompleted(exerciseId, it) },
@@ -250,20 +248,6 @@ fun WorkoutContent(
                 onDiscard()
             },
             onDismiss = { confirmDiscard = false }
-        )
-    }
-
-    uiState.workoutExercises.find { it.exercise.id.toString() == exerciseIdToConfirmRemoval }?.let { entry ->
-        ConfirmationDialog(
-            title = stringResource(R.string.workout_remove_exercise_title, entry.exercise.name),
-            text = stringResource(R.string.workout_remove_exercise_text),
-            confirmText = stringResource(R.string.workout_remove_exercise_confirm),
-            dismissText = stringResource(R.string.workout_remove_exercise_cancel),
-            onConfirm = {
-                exerciseIdToConfirmRemoval = null
-                onRemoveExercise(entry.exercise.id)
-            },
-            onDismiss = { exerciseIdToConfirmRemoval = null }
         )
     }
 }
@@ -352,7 +336,10 @@ private fun WorkoutNameField(name: String, onNameChange: (String) -> Unit, modif
     )
 }
 
-/** The sets of an exercise as text fields. They can't be completed if [onToggleCompleted] is null. */
+/**
+ * The sets of an exercise as text fields. They can't be completed if [onToggleCompleted] is null. If any of
+ * them has been filled in, [onRemove] is only called once the user has confirmed it.
+ */
 @Composable
 internal fun WorkoutExerciseCard(
     entry: WorkoutExerciseEntry,
@@ -364,6 +351,7 @@ internal fun WorkoutExerciseCard(
     onWeightChange: (setIndex: Int, weightKg: String) -> Unit,
     onRepsChange: (setIndex: Int, reps: String) -> Unit
 ) {
+    var confirmRemoval by rememberSaveable { mutableStateOf(false) }
     val defaultColors = CardDefaults.cardColors()
     val containerColor by animateColorAsState(
         if (entry.allSetsCompleted) MaterialTheme.colorScheme.primaryContainer else defaultColors.containerColor
@@ -396,7 +384,7 @@ internal fun WorkoutExerciseCard(
                     )
                     Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 }
-                IconButton(onClick = onRemove) {
+                IconButton(onClick = { if (entry.hasEnteredSets) confirmRemoval = true else onRemove() }) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.workout_remove_exercise, entry.exercise.name)
@@ -499,6 +487,20 @@ internal fun WorkoutExerciseCard(
             }
         }
     }
+
+    if (confirmRemoval) {
+        ConfirmationDialog(
+            title = stringResource(R.string.workout_remove_exercise_title, entry.exercise.name),
+            text = stringResource(R.string.workout_remove_exercise_text),
+            confirmText = stringResource(R.string.workout_remove_exercise_confirm),
+            dismissText = stringResource(R.string.workout_remove_exercise_cancel),
+            onConfirm = {
+                confirmRemoval = false
+                onRemove()
+            },
+            onDismiss = { confirmRemoval = false }
+        )
+    }
 }
 
 internal val SET_NUMBER_WIDTH = 28.dp
@@ -561,10 +563,15 @@ private fun SetField(
     )
 }
 
-/** Lists the exercises of [uiState] to pick one from. Its own exercises have a menu to rename and delete them. */
+/**
+ * Lists the [exercises] to pick one from that isn't in [workoutExercises] already. Those in [ownExerciseIds]
+ * have a menu to rename and delete them.
+ */
 @Composable
 internal fun ExercisePicker(
-    uiState: WorkoutUiState,
+    exercises: List<Exercise>,
+    ownExerciseIds: Set<Uuid>,
+    workoutExercises: List<WorkoutExerciseEntry>,
     onExerciseSelected: (Exercise) -> Unit,
     onCreateExercise: (name: String) -> Unit,
     onRenameExercise: (exerciseId: Uuid, name: String) -> Unit,
@@ -591,22 +598,22 @@ internal fun ExercisePicker(
                 modifier = Modifier.weight(1f)
             )
             CreateExerciseButton(
-                exercises = uiState.exercises,
+                exercises = exercises,
                 initialName = query.trim(),
                 confirmText = stringResource(R.string.create_exercise_confirm),
                 onCreateExercise = onCreateExercise
             )
         }
         ExerciseList(
-            exercises = uiState.exercises,
-            ownExerciseIds = uiState.ownExerciseIds,
+            exercises = exercises,
+            ownExerciseIds = ownExerciseIds,
             query = query,
             onQueryChange = { query = it },
             onExerciseClick = onExerciseSelected,
             onRenameExercise = onRenameExercise,
             onDeleteExercise = onDeleteExercise,
             modifier = Modifier.weight(1f),
-            addedExerciseIds = uiState.workoutExercises.map { it.exercise.id }.toSet()
+            addedExerciseIds = workoutExercises.map { it.exercise.id }.toSet()
         )
     }
 }
@@ -655,11 +662,9 @@ fun ExercisePickerPreview() {
     val zercherSquat = Exercise(Uuid.fromLongs(0, 3), "Zercher Squat")
     GymProgressTrackerTheme {
         ExercisePicker(
-            uiState = WorkoutUiState(
-                workoutExercises = listOf(WorkoutExerciseEntry(squat)),
-                exercises = listOf(Exercise(Uuid.fromLongs(0, 1), "Bench Press (Barbell)"), squat, zercherSquat),
-                ownExerciseIds = setOf(zercherSquat.id)
-            ),
+            exercises = listOf(Exercise(Uuid.fromLongs(0, 1), "Bench Press (Barbell)"), squat, zercherSquat),
+            ownExerciseIds = setOf(zercherSquat.id),
+            workoutExercises = listOf(WorkoutExerciseEntry(squat)),
             onExerciseSelected = {},
             onCreateExercise = {},
             onRenameExercise = { _, _ -> },
@@ -674,7 +679,9 @@ fun ExercisePickerPreview() {
 fun ExercisePickerEmptyPreview() {
     GymProgressTrackerTheme {
         ExercisePicker(
-            uiState = WorkoutUiState(),
+            exercises = emptyList(),
+            ownExerciseIds = emptySet(),
+            workoutExercises = emptyList(),
             onExerciseSelected = {},
             onCreateExercise = {},
             onRenameExercise = { _, _ -> },

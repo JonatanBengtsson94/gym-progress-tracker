@@ -50,7 +50,7 @@ class ExerciseHistoryViewModelTest {
             ExerciseHistoryUiState(
                 exerciseName = "Bench Press (Barbell)",
                 performances = listOf(
-                    ExercisePerformance(newest.id, "Push Day", newest.completedAt, newSets),
+                    ExercisePerformance(newest.id, "Push Day", newest.completedAt, newSets, recordIndexes = setOf(0, 1)),
                     ExercisePerformance(oldest.id, "Chest Day", oldest.completedAt, oldSets)
                 )
             ),

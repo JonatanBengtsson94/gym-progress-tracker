@@ -2,7 +2,7 @@ package com.jonatanbengtsson.gymprogresstracker.ui.friends
 
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.FakeFriendsRepository
-import com.jonatanbengtsson.gymprogresstracker.data.FriendWorkoutsResult
+import com.jonatanbengtsson.gymprogresstracker.data.FriendFetchResult
 import com.jonatanbengtsson.gymprogresstracker.ui.login.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -31,14 +31,14 @@ class FriendWorkoutsViewModelTest {
         assertEquals(listOf("workouts 2"), friendsRepository.calls)
 
         friendsRepository.workouts.value = emptyList()
-        friendsRepository.workoutsResult.complete(FriendWorkoutsResult.Success)
+        friendsRepository.workoutsResult.complete(FriendFetchResult.Success)
 
         assertEquals(FriendWorkoutsUiState(isLoaded = true), viewModel.uiState)
     }
 
     @Test
     fun `a failure shows why until the next try`() {
-        friendsRepository.workoutsResult.complete(FriendWorkoutsResult.NetworkError)
+        friendsRepository.workoutsResult.complete(FriendFetchResult.NetworkError)
         assertEquals(FriendWorkoutsUiState(errorMessage = R.string.friends_error_network), viewModel.uiState)
 
         friendsRepository.workoutsResult = CompletableDeferred()

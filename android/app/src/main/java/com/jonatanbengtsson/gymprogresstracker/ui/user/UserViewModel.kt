@@ -20,7 +20,6 @@ import com.jonatanbengtsson.gymprogresstracker.data.owner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneId
 
 data class UserUiState(
     /** Who the device belongs to, or null if nobody has logged in on it yet. */
@@ -62,10 +61,7 @@ class UserViewModel(
             completedWorkouts.collect { workouts -> uiState = uiState.copy(workoutsByDay = workouts.byCompletedDay()) }
         }
         viewModelScope.launch {
-            measurements.collect { all ->
-                val zone = ZoneId.systemDefault()
-                uiState = uiState.copy(measurementsByDay = all.groupBy { it.measuredAt.atZone(zone).toLocalDate() })
-            }
+            measurements.collect { all -> uiState = uiState.copy(measurementsByDay = all.byMeasuredDay()) }
         }
         viewModelScope.launch {
             syncState.collect { state ->

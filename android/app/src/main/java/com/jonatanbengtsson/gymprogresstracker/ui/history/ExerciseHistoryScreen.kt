@@ -132,7 +132,7 @@ private fun PerformanceCard(performance: ExercisePerformance) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = performance.workoutName, style = MaterialTheme.typography.titleMedium)
             SecondaryText(dateFormatter.format(performance.completedAt))
-            SetTable(performance.sets, modifier = Modifier.padding(top = 8.dp))
+            SetTable(performance.sets, performance.recordIndexes, Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -154,7 +154,8 @@ fun ExerciseHistoryContentPreview() {
                         workoutId = Uuid.fromLongs(0, 2),
                         workoutName = "Push Day",
                         completedAt = Instant.parse("2026-10-07T18:05:00Z"),
-                        sets = listOf(WorkoutSet(reps = 8, weightGrams = 62_500), WorkoutSet(reps = 6, weightGrams = 65_000))
+                        sets = listOf(WorkoutSet(reps = 8, weightGrams = 62_500), WorkoutSet(reps = 6, weightGrams = 65_000)),
+                        recordIndexes = setOf(0, 1)
                     ),
                     ExercisePerformance(
                         workoutId = Uuid.fromLongs(0, 1),

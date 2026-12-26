@@ -36,6 +36,7 @@ class EditWorkoutContentTest {
     private var closes = 0
     private val startTimes = mutableListOf<LocalTime>()
     private val endTimes = mutableListOf<LocalTime>()
+    private val exerciseEvents = mutableListOf<String>()
 
     private fun setContent(uiState: EditWorkoutUiState) {
         composeRule.setContent {
@@ -46,7 +47,9 @@ class EditWorkoutContentTest {
                     onEndTimeChange = { endTimes += it },
                     onExerciseSelected = {},
                     onCreateExercise = {},
-                    onRemoveExercise = {},
+                    onRenameExercise = { id, name -> exerciseEvents += "rename $id $name" },
+                    onDeleteExercise = { exerciseEvents += "delete $it" },
+                    onRemoveExercise = { exerciseEvents += "remove $it" },
                     onAddSet = {},
                     onRemoveSet = { _, _ -> },
                     onWeightChange = { _, _, _ -> },
@@ -68,6 +71,32 @@ class EditWorkoutContentTest {
 
         for (text in listOf("Push Day", "Bench Press", "60", "8")) composeRule.onNodeWithText(text).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.workout_complete_set, 1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun removingAnExerciseWithSetsAsksFirst() {
+        setContent(unchanged)
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_remove_exercise, "Bench Press")).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.workout_remove_exercise_title, "Bench Press")).assertIsDisplayed()
+        assertEquals(emptyList<String>(), exerciseEvents)
+        composeRule.onNodeWithText(context.getString(R.string.workout_remove_exercise_confirm)).performClick()
+
+        assertEquals(listOf("remove ${testId(1)}"), exerciseEvents)
+    }
+
+    @Test
+    fun theUsersOwnExercisesCanBeDeletedWhilePickingOne() {
+        val dips = Exercise(testId(2), "Dips")
+        setContent(unchanged.copy(exercises = listOf(entries.single().exercise, dips), ownExerciseIds = setOf(dips.id)))
+
+        composeRule.onNodeWithText(context.getString(R.string.workout_add_exercise)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.exercise_menu, "Bench Press")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.exercise_menu, "Dips")).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.exercise_menu_delete)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.delete_exercise_confirm)).performClick()
+
+        assertEquals(listOf("delete ${dips.id}"), exerciseEvents)
     }
 
     @Test

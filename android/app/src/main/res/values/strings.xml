@@ -26,10 +26,10 @@
     </plurals>
     <string name="start_workout_rename_template">Rename %1$s</string>
     <string name="rename_template_title">Rename template</string>
-    <string name="rename_template_name">Name</string>
+    <string name="name_label">Name</string>
     <string name="rename_template_name_taken">You already have a template with this name</string>
     <string name="rename_template_confirm">Save</string>
-    <string name="rename_template_cancel">Cancel</string>
+    <string name="name_cancel">Cancel</string>
     <string name="start_workout_no_templates">No templates yet. Finish a workout to save it as a template.</string>
     <string name="workout_name_placeholder">New workout</string>
     <string name="workout_name_description">Workout name</string>
@@ -37,10 +37,8 @@
     <string name="workout_choose_exercise">Choose an exercise</string>
     <string name="workout_create_exercise">Create</string>
     <string name="create_exercise_title">Create exercise</string>
-    <string name="exercise_name">Name</string>
     <string name="exercise_name_taken">There\'s already an exercise with this name</string>
     <string name="create_exercise_confirm">Create and add</string>
-    <string name="exercise_name_cancel">Cancel</string>
     <string name="exercise_menu">Options for %1$s</string>
     <string name="exercise_menu_rename">Rename</string>
     <string name="exercise_menu_delete">Delete</string>
@@ -160,7 +158,6 @@
     <string name="add_friend_cancel">Cancel</string>
     <string name="friend_back">Back</string>
     <string name="friend_retry">Try again</string>
-    <string name="friend_no_workouts">No completed workouts yet.</string>
     <string name="friend_error_not_friends">You\'re no longer friends.</string>
     <string name="friend_error_not_logged_in">You\'ve been logged out. Log in on the user screen and try again.</string>
     <string name="friend_remove">Remove friend</string>

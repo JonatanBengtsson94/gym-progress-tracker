@@ -11,19 +11,19 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.appContainer
-import com.jonatanbengtsson.gymprogresstracker.data.FriendWorkoutsResult
+import com.jonatanbengtsson.gymprogresstracker.data.FriendFetchResult
 import com.jonatanbengtsson.gymprogresstracker.data.FriendsRepository
 import kotlinx.coroutines.launch
 
-/** Why a friend's workouts couldn't be fetched, or null if they were. */
+/** Why fetching what a friend has logged failed, or null if it didn't. */
 @get:StringRes
-internal val FriendWorkoutsResult.errorMessage: Int?
+internal val FriendFetchResult.errorMessage: Int?
     get() = when (this) {
-        FriendWorkoutsResult.Success -> null
-        FriendWorkoutsResult.NotFriends -> R.string.friend_error_not_friends
-        FriendWorkoutsResult.NotLoggedIn -> R.string.friend_error_not_logged_in
-        FriendWorkoutsResult.NetworkError -> R.string.friends_error_network
-        FriendWorkoutsResult.ServerError -> R.string.friends_error_server
+        FriendFetchResult.Success -> null
+        FriendFetchResult.NotFriends -> R.string.friend_error_not_friends
+        FriendFetchResult.NotLoggedIn -> R.string.friend_error_not_logged_in
+        FriendFetchResult.NetworkError -> R.string.friends_error_network
+        FriendFetchResult.ServerError -> R.string.friends_error_server
     }
 
 data class FriendWorkoutsUiState(

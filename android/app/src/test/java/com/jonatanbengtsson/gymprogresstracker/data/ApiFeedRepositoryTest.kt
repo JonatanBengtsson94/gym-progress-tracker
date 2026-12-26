@@ -37,7 +37,7 @@ class ApiFeedRepositoryTest {
     }
     private val measurementsApi = object : MeasurementsApi {
         override suspend fun getMeasurements() = ApiResult.ServerError
-        override suspend fun getMeasurementsOf(userIds: Collection<Int>, until: Instant?, limit: Int) =
+        override suspend fun getMeasurementsOf(userIds: Collection<Int>, until: Instant?, limit: Int?) =
             measurements.get(userIds, until, limit)
         override suspend fun putMeasurement(measurement: Measurement) = ApiResult.ServerError
         override suspend fun deleteMeasurement(measurementId: Uuid) = ApiResult.ServerError

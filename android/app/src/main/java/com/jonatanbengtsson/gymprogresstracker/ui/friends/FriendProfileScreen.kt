@@ -2,13 +2,12 @@ package com.jonatanbengtsson.gymprogresstracker.ui.friends
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ButtonDefaults
@@ -31,20 +30,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
-import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
 import com.jonatanbengtsson.gymprogresstracker.ui.ConfirmationDialog
-import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
-import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
-import com.jonatanbengtsson.gymprogresstracker.ui.user.EmptyDayText
-import com.jonatanbengtsson.gymprogresstracker.ui.user.WorkoutCalendar
+import com.jonatanbengtsson.gymprogresstracker.ui.user.LoggedDays
 import com.jonatanbengtsson.gymprogresstracker.ui.user.rememberToday
-import java.time.Instant
 import java.time.LocalDate
 import kotlin.uuid.Uuid
 
-/** The workouts of [friend]. [onBack] is also called once the user has removed them as a friend. */
+/** What [friend] has logged. [onBack] is also called once the user has removed them as a friend. */
 @Composable
 fun FriendProfileScreen(
     friend: Friend,
@@ -81,7 +75,6 @@ fun FriendProfileContent(
     modifier: Modifier = Modifier
 ) {
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
-    var selectedDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -103,12 +96,14 @@ fun FriendProfileContent(
                 Text(stringResource(R.string.friend_remove))
             }
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            Column {
                 Text(text = friend.fullName, style = MaterialTheme.typography.headlineMedium)
                 Text(
                     text = friend.username,
@@ -116,37 +111,11 @@ fun FriendProfileContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (uiState.workouts == null || uiState.errorMessage != null) {
-                item { FetchStatus(uiState.errorMessage, onRetry) }
-            }
-            if (uiState.workouts != null) {
-                item {
-                    WorkoutCalendar(
-                        workoutDays = uiState.workoutsByDay.keys,
-                        today = today,
-                        selectedDay = selectedDay,
-                        onSelectDay = { selectedDay = it }
-                    )
-                }
-                val day = selectedDay
-                val shownWorkouts = if (day == null) uiState.workouts else uiState.workoutsByDay[day].orEmpty()
-                if (day != null && shownWorkouts.isEmpty()) {
-                    item {
-                        HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
-                        EmptyDayText(day, today)
-                    }
-                } else if (shownWorkouts.isEmpty()) {
-                    item {
-                        SecondaryText(stringResource(R.string.friend_no_workouts))
-                    }
-                }
-                // Keys must be saveable in instance state, which a Uuid isn't.
-                items(shownWorkouts, key = { it.id.toString() }) { workout ->
-                    Column {
-                        HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
-                        WorkoutRow(workout, onClick = { onWorkoutClick(workout.id) })
-                    }
-                }
+            HorizontalDivider()
+            val hasLogs = uiState.workoutsByDay != null && uiState.measurementsByDay != null
+            if (!hasLogs || uiState.errorMessage != null) FetchStatus(uiState.errorMessage, onRetry)
+            if (hasLogs) {
+                LoggedDays(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick, onMeasurementClick = null)
             }
         }
     }
@@ -173,16 +142,8 @@ fun FriendProfileContentPreview() {
         FriendProfileContent(
             friend = Friend(2, "bob", "Bob", "Brown"),
             uiState = FriendProfileUiState(
-                workouts = listOf(
-                    CompletedWorkout(
-                        id = Uuid.fromLongs(0, 1),
-                        templateId = Uuid.fromLongs(0, 10),
-                        name = "Push Day",
-                        startedAt = Instant.parse("2026-10-05T17:00:00Z"),
-                        completedAt = Instant.parse("2026-10-05T18:05:00Z"),
-                        exercises = emptyList()
-                    )
-                )
+                workoutsByDay = mapOf(LocalDate.of(2026, 10, 5) to emptyList()),
+                measurementsByDay = mapOf(LocalDate.of(2026, 10, 9) to emptyList())
             ),
             today = LocalDate.of(2026, 10, 16),
             onBack = {},

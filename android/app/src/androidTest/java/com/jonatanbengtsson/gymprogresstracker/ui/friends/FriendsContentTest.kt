@@ -35,6 +35,7 @@ class FriendsContentTest {
             GymProgressTrackerTheme {
                 FriendsContent(
                     uiState = uiState,
+                    onRetry = { clicks += "retry" },
                     onAddFriend = { clicks += "add" },
                     onAcceptRequest = { clicks += "accept ${it.username}" },
                     onRemoveRequest = { clicks += "remove ${it.username}" },
@@ -104,10 +105,12 @@ class FriendsContentTest {
     }
 
     @Test
-    fun aFailureIsShown() {
+    fun aFailureIsShownAndCanBeTriedAgain() {
         setContent(FriendsUiState(isLoggedIn = true, errorMessage = R.string.friends_error_network))
 
         composeRule.onNodeWithText(str(R.string.friends_error_network)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.friend_retry)).performClick()
+        assertEquals(listOf("retry"), clicks)
         composeRule.onNodeWithText(str(R.string.friends_empty)).assertDoesNotExist()
     }
 

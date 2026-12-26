@@ -43,9 +43,10 @@ interface ExercisesRepository {
 
     /**
      * Deletes the user's own exercise [exerciseId] on the device until [sendChanges] sends it. Workouts
-     * logged with it keep it. Does nothing if it isn't the user's own.
+     * logged with it keep it, and so can one that isn't saved yet if [isInUnsavedWorkout]. Does nothing if
+     * it isn't the user's own.
      */
-    suspend fun delete(exerciseId: Uuid)
+    suspend fun delete(exerciseId: Uuid, isInUnsavedWorkout: Boolean = false)
 
     /**
      * Sends the exercises created, renamed and deleted on the device. Where the server already has one
@@ -133,11 +134,11 @@ class RoomExercisesRepository(
         replaceInWorkouts(exerciseId, Exercise(exerciseId, trimmed))
     }
 
-    override suspend fun delete(exerciseId: Uuid) {
+    override suspend fun delete(exerciseId: Uuid, isInUnsavedWorkout: Boolean) {
         if (exerciseId !in ownExerciseIds.first()) return
         val onlyOnDevice = dao.observeCreatedExercises().first().any { it.exerciseId == exerciseId }
         // The server has to have an exercise for the workouts logged with it, even a deleted one.
-        if (onlyOnDevice && !isInWorkouts(exerciseId)) {
+        if (onlyOnDevice && !isInUnsavedWorkout && !isInWorkouts(exerciseId)) {
             dao.deleteCreatedExercise(exerciseId)
         } else {
             dao.markDeleted(DeletedExerciseEntity(exerciseId))

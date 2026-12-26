@@ -302,7 +302,7 @@ class StartWorkoutContentTest {
         openRename(legDay)
 
         composeRule.onNodeWithText(str(R.string.rename_template_title)).assertIsDisplayed()
-        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Leg Day")
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.name_label), "Leg Day")
         assertEquals(emptyList<WorkoutTemplate>(), startedTemplates)
     }
 
@@ -313,7 +313,7 @@ class StartWorkoutContentTest {
         openRename(legDay)
         composeRule.onNode(renameField).performTextInput("Legs")
 
-        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Legs")
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.name_label), "Legs")
     }
 
     @Test
@@ -365,7 +365,7 @@ class StartWorkoutContentTest {
 
         openRename(legDay)
         composeRule.onNode(renameField).performTextReplacement("Legs")
-        composeRule.onNodeWithText(str(R.string.rename_template_cancel)).performClick()
+        composeRule.onNodeWithText(str(R.string.name_cancel)).performClick()
 
         assertEquals(emptyList<Pair<WorkoutTemplate, String>>(), renames)
         composeRule.onNodeWithText(str(R.string.rename_template_title)).assertDoesNotExist()
@@ -391,7 +391,7 @@ class StartWorkoutContentTest {
         composeRule.onNode(renameField).performTextReplacement("Legs")
         restorationTester.emulateSavedInstanceStateRestore()
 
-        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), "Legs")
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.name_label), "Legs")
     }
 
     @Test
@@ -403,6 +403,6 @@ class StartWorkoutContentTest {
         composeRule.onNode(renameField).performTextReplacement(longest)
         composeRule.onNode(renameField).performTextInput("b")
 
-        composeRule.onNode(renameField).assertTextEquals(str(R.string.rename_template_name), longest)
+        composeRule.onNode(renameField).assertTextEquals(str(R.string.name_label), longest)
     }
 }

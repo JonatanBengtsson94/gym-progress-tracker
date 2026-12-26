@@ -21,8 +21,8 @@ enum class FriendRequestResult {
     ServerError
 }
 
-/** How fetching a friend's workouts went. */
-enum class FriendWorkoutsResult {
+/** How fetching what a friend has logged went. */
+enum class FriendFetchResult {
     Success,
     /** The user isn't a friend, or no longer. */
     NotFriends,
@@ -31,7 +31,7 @@ enum class FriendWorkoutsResult {
     ServerError
 }
 
-/** The user's friends and their workouts. They're only kept in memory, so seeing them needs a connection and a session. */
+/** The user's friends and what they have logged. It's only kept in memory, so seeing it needs a connection and a session. */
 interface FriendsRepository {
     /** The friends and requests as last fetched, or null until they have been. */
     val friends: StateFlow<Friends?>
@@ -61,18 +61,29 @@ interface FriendsRepository {
      * Fetches the workouts of the friend [userId]. They're kept as they are if that fails, but forgotten
      * if the user is no longer a friend.
      */
-    suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult
+    suspend fun refreshWorkouts(userId: Int): FriendFetchResult
 
     /** Makes the workouts of the friend [userId] null again, as before they were fetched. */
     fun forgetWorkouts(userId: Int)
+
+    /** The measurements of the friend [userId] as last fetched, newest first, or null until they have been. */
+    fun measurements(userId: Int): Flow<List<Measurement>?>
+
+    /** Fetches the measurements of the friend [userId], which are kept or forgotten like in [refreshWorkouts] if that fails. */
+    suspend fun refreshMeasurements(userId: Int): FriendFetchResult
 }
 
-class ApiFriendsRepository(private val api: FriendsApi, private val workoutsApi: WorkoutsApi) : FriendsRepository {
+class ApiFriendsRepository(
+    private val api: FriendsApi,
+    private val workoutsApi: WorkoutsApi,
+    private val measurementsApi: MeasurementsApi
+) : FriendsRepository {
 
     private val _friends = MutableStateFlow<Friends?>(null)
     override val friends: StateFlow<Friends?> = _friends.asStateFlow()
 
     private val workoutsByUserId = MutableStateFlow(emptyMap<Int, List<CompletedWorkout>>())
+    private val measurementsByUserId = MutableStateFlow(emptyMap<Int, List<Measurement>>())
 
     override suspend fun refresh(): RefreshResult = when (val result = api.getFriends()) {
         is ApiResult.Success -> {
@@ -106,27 +117,45 @@ class ApiFriendsRepository(private val api: FriendsApi, private val workoutsApi:
 
     override suspend fun removeFriend(userId: Int): RefreshResult {
         val result = api.removeFriend(userId)
-        if (result is ApiResult.Success) forgetWorkouts(userId)
+        if (result is ApiResult.Success) forget(userId)
         return refreshAfter(result)
     }
 
     override fun workouts(userId: Int): Flow<List<CompletedWorkout>?> = workoutsByUserId.map { it[userId] }.distinctUntilChanged()
 
-    override suspend fun refreshWorkouts(userId: Int): FriendWorkoutsResult = when (val result = workoutsApi.getWorkoutsOf(listOf(userId))) {
-        is ApiResult.Success -> {
-            workoutsByUserId.update { it + (userId to result.value.map { workout -> workout.value }) }
-            FriendWorkoutsResult.Success
-        }
-        ApiResult.Rejected(HttpURLConnection.HTTP_FORBIDDEN) -> {
-            forgetWorkouts(userId)
-            FriendWorkoutsResult.NotFriends
-        }
-        ApiResult.Unauthorized -> FriendWorkoutsResult.NotLoggedIn
-        ApiResult.NetworkError -> FriendWorkoutsResult.NetworkError
-        ApiResult.ServerError, is ApiResult.Rejected -> FriendWorkoutsResult.ServerError
-    }
+    override suspend fun refreshWorkouts(userId: Int): FriendFetchResult =
+        store(userId, workoutsApi.getWorkoutsOf(listOf(userId)), workoutsByUserId)
 
     override fun forgetWorkouts(userId: Int) = workoutsByUserId.update { it - userId }
+
+    override fun measurements(userId: Int): Flow<List<Measurement>?> = measurementsByUserId.map { it[userId] }.distinctUntilChanged()
+
+    override suspend fun refreshMeasurements(userId: Int): FriendFetchResult =
+        store(userId, measurementsApi.getMeasurementsOf(listOf(userId)), measurementsByUserId)
+
+    /** Puts what was [fetched] about the friend [userId] in [byUserId], or forgets the friend if they no longer are one. */
+    private fun <T> store(
+        userId: Int,
+        fetched: ApiResult<List<LoggedBy<T>>>,
+        byUserId: MutableStateFlow<Map<Int, List<T>>>
+    ): FriendFetchResult = when (fetched) {
+        is ApiResult.Success -> {
+            byUserId.update { it + (userId to fetched.value.map { logged -> logged.value }) }
+            FriendFetchResult.Success
+        }
+        ApiResult.Rejected(HttpURLConnection.HTTP_FORBIDDEN) -> {
+            forget(userId)
+            FriendFetchResult.NotFriends
+        }
+        ApiResult.Unauthorized -> FriendFetchResult.NotLoggedIn
+        ApiResult.NetworkError -> FriendFetchResult.NetworkError
+        ApiResult.ServerError, is ApiResult.Rejected -> FriendFetchResult.ServerError
+    }
+
+    private fun forget(userId: Int) {
+        forgetWorkouts(userId)
+        measurementsByUserId.update { it - userId }
+    }
 
     private suspend fun refreshAfter(change: ApiResult<Unit>): RefreshResult = when (change) {
         is ApiResult.Success -> refresh()

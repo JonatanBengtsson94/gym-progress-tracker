@@ -14,18 +14,20 @@ import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.ExercisesRepository
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.recordFor
+import com.jonatanbengtsson.gymprogresstracker.data.recordIndexes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
 import kotlin.uuid.Uuid
 
-/** The sets of one exercise in a completed workout. */
+/** The sets of one exercise in a completed workout. Those at [recordIndexes] beat a record from before the workout. */
 data class ExercisePerformance(
     val workoutId: Uuid,
     val workoutName: String,
     val completedAt: Instant,
-    val sets: List<WorkoutSet>
+    val sets: List<WorkoutSet>,
+    val recordIndexes: Set<Int> = emptySet()
 )
 
 /** The heaviest [set] with at least [reps] reps, and when the workout it was first done in was completed. */
@@ -66,12 +68,19 @@ class ExerciseHistoryViewModel(
                 val matches = workouts.flatMap { workout ->
                     workout.exercises.filter { it.exerciseId == exerciseId }.map { workout to it }
                 }
+                val workoutsWithExercise = matches.map { (workout, _) -> workout }
                 uiState = ExerciseHistoryUiState(
                     exerciseName = matches.firstOrNull()?.second?.name
                         ?: exercises.find { it.id == exerciseId }?.name
                         ?: uiState.exerciseName,
-                    performances = matches.map { (workout, exercise) ->
-                        ExercisePerformance(workout.id, workout.name, workout.completedAt, exercise.sets)
+                    performances = matches.mapIndexed { index, (workout, exercise) ->
+                        ExercisePerformance(
+                            workoutId = workout.id,
+                            workoutName = workout.name,
+                            completedAt = workout.completedAt,
+                            sets = exercise.sets,
+                            recordIndexes = exercise.sets.recordIndexes(exerciseId, workoutsWithExercise.drop(index + 1))
+                        )
                     }
                 )
             }

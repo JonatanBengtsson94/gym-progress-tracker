@@ -165,6 +165,14 @@
     <string name="friend_remove_text">You\'ll no longer see each other\'s workouts and measurements.</string>
     <string name="friend_remove_confirm">Remove</string>
     <string name="friend_remove_cancel">Cancel</string>
+    <plurals name="total_workouts">
+        <item quantity="one">Workout performed</item>
+        <item quantity="other">Workouts performed</item>
+    </plurals>
+    <plurals name="total_measurements">
+        <item quantity="one">Measurement taken</item>
+        <item quantity="other">Measurements taken</item>
+    </plurals>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
     <string name="calendar_today">Today</string>

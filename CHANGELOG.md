@@ -4,6 +4,7 @@
 
 ### Added
 - Feed tab on the friends screen with your friends' workouts and measurements, newest first. Tap a workout to open it, and pull down to check for new ones.
+- The user screen and your friends' profiles show the total number of workouts performed and measurements taken.
 - API: `GET /workouts` and `GET /measurements` can list friends' too, with `user_id`, which can be repeated. `until` and `limit` list only some of them.
 - API: workouts and measurements have the `user_id` of who logged them.
 

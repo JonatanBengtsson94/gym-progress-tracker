@@ -1,10 +1,12 @@
 package com.jonatanbengtsson.liftnotes.ui.user
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -53,6 +55,9 @@ class UserContentTest {
     }
 
     private fun str(@StringRes id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun total(@PluralsRes id: Int, count: Int) =
+        InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(id, count)
 
     private fun waitingToSync(count: Int) =
         InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(R.plurals.user_pending, count, count)
@@ -293,6 +298,26 @@ class UserContentTest {
         composeRule.onNodeWithText("Weight 82.5 kg").performScrollTo().performClick()
 
         assertEquals(listOf(weight.id), openedMeasurements)
+    }
+
+    @Test
+    fun theTotalsCountEveryWorkoutAndEveryThingMeasured() {
+        setContent(
+            UserUiState(
+                username = "alice",
+                workoutsByDay = mapOf(
+                    LocalDate.of(2026, 10, 5) to listOf(workout("Push Day"), workout("Leg Day")),
+                    LocalDate.of(2026, 9, 30) to listOf(workout("Push Day"))
+                ),
+                measurementsByDay = mapOf(
+                    LocalDate.of(2026, 10, 5) to listOf(measurement(MeasurementType.Weight to 82500, MeasurementType.Waist to 850)),
+                    LocalDate.of(2026, 9, 30) to listOf(measurement(MeasurementType.Weight to 83000))
+                )
+            )
+        )
+
+        composeRule.onNodeWithText(total(R.plurals.total_workouts, 3)).assertTextEquals("3", total(R.plurals.total_workouts, 3))
+        composeRule.onNodeWithText(total(R.plurals.total_measurements, 3)).assertTextEquals("3", total(R.plurals.total_measurements, 3))
     }
 
     @Test

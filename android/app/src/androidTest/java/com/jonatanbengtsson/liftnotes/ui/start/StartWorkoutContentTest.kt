@@ -65,7 +65,11 @@ class StartWorkoutContentTest {
             workoutId = testId(8),
             startedAt = Instant.parse("2024-05-09T09:00:00Z"),
             completedAt = Instant.parse("2024-05-09T10:00:00Z"),
-            exercises = listOf(WorkoutExercise(testId(3), "Deadlift (Barbell)", listOf(WorkoutSet(5, 100000))))
+            exercises = listOf(
+                WorkoutExercise(testId(3), "Deadlift (Barbell)", listOf(WorkoutSet(5, 100000))),
+                WorkoutExercise(testId(4), "Bent Over Row (Barbell)", listOf(WorkoutSet(8, 60000))),
+                WorkoutExercise(testId(5), "Pull Up", listOf(WorkoutSet(8, 0)))
+            )
         )
     )
     private val emptyDay = WorkoutTemplate(

@@ -94,6 +94,14 @@ class HistoryContentTest {
     }
 
     @Test
+    fun aSingleExerciseIsShownWithoutExpanding() {
+        setContent(HistoryUiState(workouts = listOf(pushDay.copy(exercises = pushDay.exercises.take(1)))))
+
+        composeRule.onNodeWithText("Bench Press", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("1 exercise").assertDoesNotExist()
+    }
+
+    @Test
     fun withoutWorkoutsItSaysSo() {
         setContent(HistoryUiState(workouts = emptyList()))
 

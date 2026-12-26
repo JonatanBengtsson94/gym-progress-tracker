@@ -11,6 +11,7 @@
 ### Changed
 - Friends can see each other's measurements, not only their workouts. That includes the ones logged before this version.
 - The measurements history and the calendar say how many things you measured each time, and expand to show them when tapped. A single one, such as only your weight, is shown right away.
+- A workout or template with a single exercise shows its name right away instead of "1 exercise".
 - Tapping a measurement in the calendar opens it for editing, as in the history.
 - The button that confirms deleting, removing or discarding something is red everywhere.
 - A friend's profile works like your own: tap a day in the calendar to see what they logged that day, now with their measurements too. It used to list every workout below the calendar.

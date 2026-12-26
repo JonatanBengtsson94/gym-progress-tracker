@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -19,7 +18,6 @@ import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.Measurement
 import com.jonatanbengtsson.liftnotes.data.MeasurementType
 import com.jonatanbengtsson.liftnotes.ui.ExpandableSummary
-import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -43,23 +41,20 @@ internal fun MeasurementRow(measurement: Measurement, onClick: (() -> Unit)?) {
 /** The number of [values], which expands to list them when tapped, or the value itself if there's only one. */
 @Composable
 private fun MeasurementSummary(values: Map<MeasurementType, Int>) {
-    val single = values.entries.singleOrNull()
-    if (single != null) {
-        val (type, value) = single
-        SecondaryText(stringResource(R.string.measurement_summary, stringResource(type.label), type.format(value)))
-        return
-    }
-    ExpandableSummary(text = pluralStringResource(R.plurals.measurement_count, values.size, values.size)) {
-        for (type in MeasurementType.entries) {
-            val value = values[type] ?: continue
-            Row(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-                Text(
-                    text = stringResource(type.label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(text = type.format(value), style = MaterialTheme.typography.bodyMedium)
-            }
+    ExpandableSummary(
+        items = MeasurementType.entries.mapNotNull { type -> values[type]?.let { type to it } },
+        countText = R.plurals.measurement_count,
+        singleText = { (type, value) ->
+            stringResource(R.string.measurement_summary, stringResource(type.label), type.format(value))
+        }
+    ) { (type, value) ->
+        Row(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+            Text(
+                text = stringResource(type.label),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Text(text = type.format(value), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

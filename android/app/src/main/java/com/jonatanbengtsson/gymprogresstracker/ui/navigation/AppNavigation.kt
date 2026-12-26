@@ -216,7 +216,8 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.User> {
                     UserScreen(
                         onLogIn = { backStack.navigateTo(Screen.Login) },
-                        onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) }
+                        onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) },
+                        onMeasurementClick = { backStack.navigateTo(Screen.EditMeasurement(it)) }
                     )
                 }
                 entry<Screen.Friends> {

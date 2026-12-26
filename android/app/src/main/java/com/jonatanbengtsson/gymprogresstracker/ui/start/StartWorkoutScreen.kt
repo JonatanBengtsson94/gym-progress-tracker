@@ -39,6 +39,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.LatestWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutTemplate
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.DiscardWorkoutDialog
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.ExerciseSummary
@@ -161,11 +162,7 @@ fun StartWorkoutContent(
                 }
             }
             else -> item {
-                Text(
-                    text = stringResource(R.string.start_workout_no_templates),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                SecondaryText(stringResource(R.string.start_workout_no_templates))
             }
         }
     }
@@ -209,7 +206,7 @@ private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: (
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = template.name, style = MaterialTheme.typography.titleMedium)
-                Text(
+                SecondaryText(
                     text = if (latestWorkout == null) {
                         stringResource(R.string.start_workout_never_performed)
                     } else {
@@ -217,9 +214,7 @@ private fun TemplateRow(template: WorkoutTemplate, canStart: Boolean, onClick: (
                             R.string.start_workout_last_performed,
                             dateFormatter.format(latestWorkout.completedAt)
                         )
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             }
             IconButton(onClick = onRename) {

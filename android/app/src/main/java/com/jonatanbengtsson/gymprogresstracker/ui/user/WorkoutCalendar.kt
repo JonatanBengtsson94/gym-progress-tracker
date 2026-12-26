@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -102,12 +103,7 @@ internal fun emptyDayMessage(day: LocalDate, today: LocalDate): Int = when {
 /** Shown in place of the workouts of a selected [day] that has none. */
 @Composable
 internal fun EmptyDayText(day: LocalDate, today: LocalDate, modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(emptyDayMessage(day, today)),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
+    SecondaryText(stringResource(emptyDayMessage(day, today)), modifier)
 }
 
 /** The weeks of [month], each starting on [firstDayOfWeek], with null for the days outside the month. */

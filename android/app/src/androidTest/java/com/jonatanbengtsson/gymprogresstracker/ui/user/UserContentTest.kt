@@ -36,11 +36,18 @@ class UserContentTest {
 
     private var logInClicks = 0
     private val openedWorkouts = mutableListOf<Uuid>()
+    private val openedMeasurements = mutableListOf<Uuid>()
 
     private fun setContent(uiState: UserUiState) {
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserContent(uiState = uiState, today = LocalDate.of(2026, 10, 16), onLogIn = { logInClicks++ }, onWorkoutClick = { openedWorkouts += it })
+                UserContent(
+                    uiState = uiState,
+                    today = LocalDate.of(2026, 10, 16),
+                    onLogIn = { logInClicks++ },
+                    onWorkoutClick = { openedWorkouts += it },
+                    onMeasurementClick = { openedMeasurements += it }
+                )
             }
         }
     }
@@ -269,9 +276,23 @@ class UserContentTest {
             .performScrollTo().performClick()
 
         composeRule.onNodeWithText("Push Day").assertExists()
+        composeRule.onNodeWithText("Waist 85 cm").assertDoesNotExist()
+        composeRule.onNodeWithText("2 measurements").performScrollTo().performClick()
         composeRule.onNodeWithText("82.5 kg").assertExists()
         composeRule.onNodeWithText("120.5 cm").assertExists()
-        composeRule.onNodeWithText("85 cm").assertDoesNotExist()
+        assertEquals(emptyList<Uuid>(), openedMeasurements)
+    }
+
+    @Test
+    fun aMeasurementOfTheSelectedDayOpensWhenTapped() {
+        val day = LocalDate.of(2026, 10, 5)
+        val weight = measurement(MeasurementType.Weight to 82500)
+        setContent(UserUiState(username = "alice", measurementsByDay = mapOf(day to listOf(weight))))
+        composeRule.onNodeWithContentDescription(describe(day, R.string.calendar_measurements)).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Weight 82.5 kg").performScrollTo().performClick()
+
+        assertEquals(listOf(weight.id), openedMeasurements)
     }
 
     @Test

@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,6 +33,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
+import com.jonatanbengtsson.gymprogresstracker.ui.ConfirmationDialog
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import com.jonatanbengtsson.gymprogresstracker.ui.user.EmptyDayText
@@ -136,11 +137,7 @@ fun FriendProfileContent(
                     }
                 } else if (shownWorkouts.isEmpty()) {
                     item {
-                        Text(
-                            text = stringResource(R.string.friend_no_workouts),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        SecondaryText(stringResource(R.string.friend_no_workouts))
                     }
                 }
                 // Keys must be saveable in instance state, which a Uuid isn't.
@@ -155,8 +152,11 @@ fun FriendProfileContent(
     }
 
     if (confirmRemove) {
-        RemoveFriendDialog(
-            name = friend.fullName,
+        ConfirmationDialog(
+            title = stringResource(R.string.friend_remove_title, friend.fullName),
+            text = stringResource(R.string.friend_remove_text),
+            confirmText = stringResource(R.string.friend_remove_confirm),
+            dismissText = stringResource(R.string.friend_remove_cancel),
             onConfirm = {
                 confirmRemove = false
                 onRemove()
@@ -164,28 +164,6 @@ fun FriendProfileContent(
             onDismiss = { confirmRemove = false }
         )
     }
-}
-
-@Composable
-private fun RemoveFriendDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.friend_remove_title, name)) },
-        text = { Text(stringResource(R.string.friend_remove_text)) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Text(stringResource(R.string.friend_remove_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.friend_remove_cancel))
-            }
-        }
-    )
 }
 
 @Preview(showBackground = true)
@@ -212,13 +190,5 @@ fun FriendProfileContentPreview() {
             onRemove = {},
             onWorkoutClick = {}
         )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun RemoveFriendDialogPreview() {
-    GymProgressTrackerTheme {
-        RemoveFriendDialog(name = "Bob Brown", onConfirm = {}, onDismiss = {})
     }
 }

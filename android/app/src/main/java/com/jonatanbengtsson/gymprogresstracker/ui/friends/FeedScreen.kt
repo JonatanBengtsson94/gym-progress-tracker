@@ -31,8 +31,9 @@ import com.jonatanbengtsson.gymprogresstracker.data.Measurement
 import com.jonatanbengtsson.gymprogresstracker.data.MeasurementType
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
-import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementDetails
+import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -108,7 +109,7 @@ fun FeedContent(
     }
 }
 
-/** The friend's name above what they logged. Only a workout can be tapped, as a measurement is shown in full. */
+/** The friend's name above what they logged. Only a workout can be opened. */
 @Composable
 private fun FeedEntryRow(entry: FeedEntry, onWorkoutClick: (friendId: Int, workoutId: Uuid) -> Unit) {
     Column {
@@ -119,7 +120,7 @@ private fun FeedEntryRow(entry: FeedEntry, onWorkoutClick: (friendId: Int, worko
         )
         when (entry) {
             is FeedEntry.Workout -> WorkoutRow(entry.workout, onClick = { onWorkoutClick(entry.friend.userId, entry.workout.id) })
-            is FeedEntry.Measured -> MeasurementDetails(entry.measurement)
+            is FeedEntry.Measured -> MeasurementRow(entry.measurement, onClick = null)
         }
     }
 }

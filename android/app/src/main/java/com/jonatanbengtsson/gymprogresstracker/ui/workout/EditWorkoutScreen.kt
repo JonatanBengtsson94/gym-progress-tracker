@@ -45,6 +45,7 @@ import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.SetEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.gymprogresstracker.ui.DiscardChangesDialog
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.Duration
 import java.time.Instant
@@ -215,11 +216,7 @@ private fun WorkoutTimes(
             TimeButton(stringResource(R.string.edit_workout_end), completedAt, onEndTimeChange, Modifier.weight(1f))
         }
         if (completedAt >= startedAt) {
-            Text(
-                text = stringResource(R.string.edit_workout_duration, formatElapsed(Duration.between(startedAt, completedAt))),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SecondaryText(stringResource(R.string.edit_workout_duration, formatElapsed(Duration.between(startedAt, completedAt))))
         }
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +44,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
+import com.jonatanbengtsson.gymprogresstracker.ui.ConfirmationDialog
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import kotlin.uuid.Uuid
 
 /**
@@ -100,20 +101,10 @@ internal fun ExerciseList(
         ) {
             when {
                 exercises.isEmpty() -> item {
-                    Text(
-                        text = stringResource(R.string.workout_no_exercises),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
+                    SecondaryText(stringResource(R.string.workout_no_exercises), Modifier.padding(24.dp))
                 }
                 matchingExercises.isEmpty() && query.isNotBlank() -> item {
-                    Text(
-                        text = stringResource(R.string.workout_search_no_results, query.trim()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
+                    SecondaryText(stringResource(R.string.workout_search_no_results, query.trim()), Modifier.padding(24.dp))
                 }
                 // Keys must be saveable in instance state, which a Uuid isn't.
                 else -> items(matchingExercises, key = { it.id.toString() }) { exercise ->
@@ -145,23 +136,16 @@ internal fun ExerciseList(
     }
 
     exercises.find { it.id.toString() == exerciseIdToDelete }?.let { exercise ->
-        AlertDialog(
-            onDismissRequest = { exerciseIdToDelete = null },
-            title = { Text(stringResource(R.string.delete_exercise_title, exercise.name)) },
-            text = { Text(stringResource(R.string.delete_exercise_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    exerciseIdToDelete = null
-                    onDeleteExercise(exercise.id)
-                }) {
-                    Text(stringResource(R.string.delete_exercise_confirm))
-                }
+        ConfirmationDialog(
+            title = stringResource(R.string.delete_exercise_title, exercise.name),
+            text = stringResource(R.string.delete_exercise_text),
+            confirmText = stringResource(R.string.delete_exercise_confirm),
+            dismissText = stringResource(R.string.delete_exercise_cancel),
+            onConfirm = {
+                exerciseIdToDelete = null
+                onDeleteExercise(exercise.id)
             },
-            dismissButton = {
-                TextButton(onClick = { exerciseIdToDelete = null }) {
-                    Text(stringResource(R.string.delete_exercise_cancel))
-                }
-            }
+            onDismiss = { exerciseIdToDelete = null }
         )
     }
 }

@@ -21,6 +21,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
@@ -69,7 +72,7 @@ class MeasurementsContentTest {
         composeRule.onNodeWithText(str(R.string.measurement_weight)).performTextInput("82.5")
         composeRule.onNodeWithText(str(R.string.measurements_save)).performClick()
 
-        composeRule.onNodeWithText("Weight 82.5 kg · Left arm 38.5 cm").assertIsDisplayed()
+        composeRule.onNodeWithText("2 measurements").assertIsDisplayed()
         openTab(R.string.measurements_tab_log)
         composeRule.onNodeWithText("82.5").assertDoesNotExist()
     }
@@ -95,10 +98,37 @@ class MeasurementsContentTest {
     @Test
     fun aMeasurementInTheHistoryOpensWhenTapped() {
         setContent(listOf(measurement))
+        val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(measurement.measuredAt)
 
         openTab(R.string.measurements_tab_history)
-        composeRule.onNodeWithText("Weight 82.5 kg · Left arm 38.5 cm").performClick()
+        composeRule.onNodeWithText(date).performClick()
 
         assertEquals(listOf(measurement.id), opened)
+    }
+
+    @Test
+    fun expandingAMeasurementListsItsValuesWithoutOpeningIt() {
+        setContent(listOf(measurement))
+        openTab(R.string.measurements_tab_history)
+        composeRule.onNodeWithText("82.5 kg").assertDoesNotExist()
+
+        composeRule.onNodeWithText("2 measurements").performClick()
+
+        for (text in listOf("Weight", "82.5 kg", "Left arm", "38.5 cm")) composeRule.onNodeWithText(text).assertIsDisplayed()
+        assertEquals(emptyList<Uuid>(), opened)
+
+        composeRule.onNodeWithText("2 measurements").performClick()
+
+        composeRule.onNodeWithText("82.5 kg").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSingleValueIsShownWithoutExpanding() {
+        setContent(listOf(measurement.copy(values = mapOf(MeasurementType.Weight to 82500))))
+
+        openTab(R.string.measurements_tab_history)
+
+        composeRule.onNodeWithText("Weight 82.5 kg").assertIsDisplayed()
+        composeRule.onNodeWithText("1 measurement").assertDoesNotExist()
     }
 }

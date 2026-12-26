@@ -47,7 +47,7 @@ class UserScreenTest {
         }
         composeRule.setContent {
             GymProgressTrackerTheme {
-                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, viewModel = viewModel)
+                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, onMeasurementClick = {}, viewModel = viewModel)
             }
         }
     }

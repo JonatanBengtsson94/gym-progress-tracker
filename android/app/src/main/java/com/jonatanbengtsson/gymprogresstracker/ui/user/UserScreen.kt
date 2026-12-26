@@ -30,8 +30,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.Measurement
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.history.WorkoutRow
-import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementDetails
+import com.jonatanbengtsson.gymprogresstracker.ui.measurements.MeasurementRow
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.LocalDate
 import kotlin.uuid.Uuid
@@ -40,6 +41,7 @@ import kotlin.uuid.Uuid
 fun UserScreen(
     onLogIn: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory)
 ) {
@@ -48,6 +50,7 @@ fun UserScreen(
         today = rememberToday(),
         onLogIn = onLogIn,
         onWorkoutClick = onWorkoutClick,
+        onMeasurementClick = onMeasurementClick,
         modifier = modifier
     )
 }
@@ -58,6 +61,7 @@ fun UserContent(
     today: LocalDate,
     onLogIn: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -86,7 +90,7 @@ fun UserContent(
             }
         }
         HorizontalDivider()
-        Days(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick)
+        Days(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick, onMeasurementClick)
     }
 }
 
@@ -96,7 +100,8 @@ private fun Days(
     workoutsByDay: Map<LocalDate, List<CompletedWorkout>>,
     measurementsByDay: Map<LocalDate, List<Measurement>>,
     today: LocalDate,
-    onWorkoutClick: (workoutId: Uuid) -> Unit
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
+    onMeasurementClick: (measurementId: Uuid) -> Unit
 ) {
     var selectedDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
 
@@ -123,7 +128,7 @@ private fun Days(
     measurementsByDay[selectedDay].orEmpty().forEach { measurement ->
         key(measurement.id) {
             HorizontalDivider()
-            MeasurementDetails(measurement)
+            MeasurementRow(measurement, onClick = { onMeasurementClick(measurement.id) })
         }
     }
 }
@@ -134,7 +139,7 @@ private fun SyncStatus(uiState: UserUiState) {
     when {
         uiState.isSyncing -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-            StatusText(stringResource(R.string.user_syncing))
+            SecondaryText(stringResource(R.string.user_syncing))
         }
         uiState.isLoggedIn && uiState.syncErrorMessage != null -> Text(
             text = stringResource(uiState.syncErrorMessage),
@@ -142,14 +147,9 @@ private fun SyncStatus(uiState: UserUiState) {
             style = MaterialTheme.typography.bodyMedium
         )
         uiState.pendingChanges > 0 ->
-            StatusText(pluralStringResource(R.plurals.user_pending, uiState.pendingChanges, uiState.pendingChanges))
-        uiState.isLoggedIn -> StatusText(stringResource(R.string.user_all_synced))
+            SecondaryText(pluralStringResource(R.plurals.user_pending, uiState.pendingChanges, uiState.pendingChanges))
+        uiState.isLoggedIn -> SecondaryText(stringResource(R.string.user_all_synced))
     }
-}
-
-@Composable
-private fun StatusText(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Preview(showBackground = true)
@@ -165,7 +165,8 @@ fun UserContentPreview() {
             ),
             today = LocalDate.of(2026, 10, 16),
             onLogIn = {},
-            onWorkoutClick = {}
+            onWorkoutClick = {},
+            onMeasurementClick = {}
         )
     }
 }
@@ -174,7 +175,7 @@ fun UserContentPreview() {
 @Composable
 fun UserContentNotLoggedInPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {})
+        UserContent(uiState = UserUiState(pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {}, onMeasurementClick = {})
     }
 }
 
@@ -182,6 +183,6 @@ fun UserContentNotLoggedInPreview() {
 @Composable
 fun UserContentLoggedOutPreview() {
     GymProgressTrackerTheme {
-        UserContent(uiState = UserUiState(username = "alice", pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {})
+        UserContent(uiState = UserUiState(username = "alice", pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {}, onMeasurementClick = {})
     }
 }

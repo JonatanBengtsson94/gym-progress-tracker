@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.TitleWithTabs
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.SetColumnHeader
@@ -74,12 +75,7 @@ fun ExerciseHistoryContent(uiState: ExerciseHistoryUiState, onBack: () -> Unit, 
             onSelect = { selectedTab = ExerciseHistoryTab.entries[it] }
         )
         if (uiState.performances?.isEmpty() == true) {
-            Text(
-                text = stringResource(R.string.exercise_history_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp)
-            )
+            SecondaryText(stringResource(R.string.exercise_history_empty), Modifier.padding(24.dp))
         } else {
             when (selectedTab) {
                 ExerciseHistoryTab.History -> PerformanceList(uiState.performances.orEmpty(), Modifier.weight(1f))
@@ -135,11 +131,7 @@ private fun PerformanceCard(performance: ExercisePerformance) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = performance.workoutName, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = dateFormatter.format(performance.completedAt),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            SecondaryText(dateFormatter.format(performance.completedAt))
             SetTable(performance.sets, modifier = Modifier.padding(top = 8.dp))
         }
     }

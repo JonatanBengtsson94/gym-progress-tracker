@@ -197,6 +197,10 @@
     <string name="delete_measurement_cancel">Cancel</string>
     <string name="measurement_value">%1$s %2$s</string>
     <string name="measurement_summary">%1$s %2$s</string>
+    <plurals name="measurement_count">
+        <item quantity="one">%1$d measurement</item>
+        <item quantity="other">%1$d measurements</item>
+    </plurals>
     <string name="unit_kilograms">kg</string>
     <string name="unit_centimeters">cm</string>
     <string name="measurement_weight">Weight</string>

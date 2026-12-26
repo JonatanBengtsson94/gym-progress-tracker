@@ -9,6 +9,9 @@
 
 ### Changed
 - Friends can see each other's measurements, not only their workouts. That includes the ones logged before this version.
+- The measurements history and the calendar say how many things you measured each time, and expand to show them when tapped. A single one, such as only your weight, is shown right away.
+- Tapping a measurement in the calendar opens it for editing, as in the history.
+- The button that confirms deleting, removing or discarding something is red everywhere.
 
 ### Removed
 - API: `GET /users/{userId}/workouts`. Use `GET /workouts?user_id={userId}` instead.

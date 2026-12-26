@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.ExerciseSummary
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.formatElapsed
 import java.time.Duration
@@ -28,14 +29,12 @@ internal fun WorkoutRow(workout: CompletedWorkout, onClick: () -> Unit) {
     }
     Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
         Text(text = workout.name, style = MaterialTheme.typography.titleMedium)
-        Text(
+        SecondaryText(
             text = stringResource(
                 R.string.history_date_and_duration,
                 dateFormatter.format(workout.completedAt),
                 formatElapsed(Duration.between(workout.startedAt, workout.completedAt))
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         )
         ExerciseSummary(workout.exercises)
     }

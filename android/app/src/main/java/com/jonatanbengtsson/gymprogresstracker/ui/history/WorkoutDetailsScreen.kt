@@ -40,6 +40,8 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.CompletedWorkout
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExercise
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutSet
+import com.jonatanbengtsson.gymprogresstracker.ui.ConfirmationDialog
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import com.jonatanbengtsson.gymprogresstracker.ui.workout.formatElapsed
 import java.time.Duration
@@ -116,12 +118,7 @@ fun WorkoutDetailsContent(
             }
         }
         if (uiState.isMissing) {
-            Text(
-                text = stringResource(R.string.workout_details_missing),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
+            SecondaryText(stringResource(R.string.workout_details_missing), Modifier.padding(horizontal = 24.dp))
         }
         val workout = uiState.workout ?: return@Column
         LazyColumn(
@@ -132,11 +129,7 @@ fun WorkoutDetailsContent(
             item { WorkoutSummary(workout) }
             if (workout.exercises.isEmpty()) {
                 item {
-                    Text(
-                        text = stringResource(R.string.workout_details_no_exercises),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    SecondaryText(stringResource(R.string.workout_details_no_exercises))
                 }
             }
             items(workout.exercises) { exercise ->
@@ -150,8 +143,11 @@ fun WorkoutDetailsContent(
     }
 
     if (confirmDelete && uiState.workout != null) {
-        DeleteWorkoutDialog(
-            name = uiState.workout.name,
+        ConfirmationDialog(
+            title = stringResource(R.string.delete_workout_title, uiState.workout.name),
+            text = stringResource(R.string.delete_workout_text),
+            confirmText = stringResource(R.string.delete_workout_confirm),
+            dismissText = stringResource(R.string.delete_workout_cancel),
             onConfirm = {
                 confirmDelete = false
                 onDelete()

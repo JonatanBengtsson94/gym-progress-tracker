@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Friend
 import com.jonatanbengtsson.gymprogresstracker.data.Friends
+import com.jonatanbengtsson.gymprogresstracker.ui.SecondaryText
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 
 /** The user's friends and friend requests, fetched each time this is shown. */
@@ -136,16 +137,6 @@ private fun FriendRow(friend: Friend, status: String, onClick: (() -> Unit)? = n
         }
         actions()
     }
-}
-
-@Composable
-internal fun SecondaryText(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
 }
 
 @Preview(showBackground = true)

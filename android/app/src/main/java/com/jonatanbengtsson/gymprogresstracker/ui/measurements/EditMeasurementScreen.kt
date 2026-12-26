@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.MeasurementType
+import com.jonatanbengtsson.gymprogresstracker.ui.ConfirmationDialog
 import com.jonatanbengtsson.gymprogresstracker.ui.DiscardChangesDialog
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
 import java.time.Instant
@@ -124,7 +122,11 @@ fun EditMeasurementContent(
         )
     }
     if (confirmDelete) {
-        DeleteMeasurementDialog(
+        ConfirmationDialog(
+            title = stringResource(R.string.delete_measurement_title),
+            text = stringResource(R.string.delete_measurement_text),
+            confirmText = stringResource(R.string.delete_measurement_confirm),
+            dismissText = stringResource(R.string.delete_measurement_cancel),
             onConfirm = {
                 confirmDelete = false
                 onDelete()
@@ -147,27 +149,6 @@ private fun MeasuredOn(measuredAt: Instant) {
     )
 }
 
-/** Asks before deleting a measurement. */
-@Composable
-private fun DeleteMeasurementDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_measurement_title)) },
-        text = { Text(stringResource(R.string.delete_measurement_text)) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Text(stringResource(R.string.delete_measurement_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.delete_measurement_cancel)) }
-        }
-    )
-}
-
 @Preview(showBackground = true)
 @Composable
 fun EditMeasurementContentPreview() {
@@ -187,13 +168,5 @@ fun EditMeasurementContentPreview() {
             onDelete = {},
             onClose = {}
         )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun DeleteMeasurementDialogPreview() {
-    GymProgressTrackerTheme {
-        DeleteMeasurementDialog(onConfirm = {}, onDismiss = {})
     }
 }

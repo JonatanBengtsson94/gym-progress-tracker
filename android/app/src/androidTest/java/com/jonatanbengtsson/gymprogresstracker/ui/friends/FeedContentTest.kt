@@ -84,7 +84,7 @@ class FeedContentTest {
     fun entriesShowWhoLoggedThemAndWhat() {
         setContent(FeedUiState(isLoggedIn = true, entries = listOf(workout(1, "Push Day"), measured)))
 
-        for (text in listOf("Bob Brown", "Push Day", "Carol Clark", str(R.string.measurements_title), "62.5 kg", "70 cm")) {
+        for (text in listOf("Bob Brown", "Push Day", "Carol Clark", "2 measurements")) {
             composeRule.onNodeWithText(text).assertIsDisplayed()
         }
         composeRule.onNodeWithText(str(R.string.feed_empty)).assertDoesNotExist()
@@ -98,6 +98,17 @@ class FeedContentTest {
         composeRule.onNodeWithText("Push Day").performClick()
 
         assertEquals(listOf("open ${testId(1)} of 2"), calls)
+    }
+
+    @Test
+    fun expandingAMeasurementListsItsValues() {
+        setContent(FeedUiState(isLoggedIn = true, entries = listOf(measured)))
+        composeRule.onNodeWithText("62.5 kg").assertDoesNotExist()
+
+        composeRule.onNodeWithText("2 measurements").performClick()
+
+        composeRule.onNodeWithText("62.5 kg").assertIsDisplayed()
+        composeRule.onNodeWithText("70 cm").assertIsDisplayed()
     }
 
     @Test

@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -80,6 +79,7 @@ import com.jonatanbengtsson.gymprogresstracker.R
 import com.jonatanbengtsson.gymprogresstracker.data.Exercise
 import com.jonatanbengtsson.gymprogresstracker.data.SetEntry
 import com.jonatanbengtsson.gymprogresstracker.data.WorkoutExerciseEntry
+import com.jonatanbengtsson.gymprogresstracker.ui.ConfirmationDialog
 import com.jonatanbengtsson.gymprogresstracker.ui.exercises.CreateExerciseButton
 import com.jonatanbengtsson.gymprogresstracker.ui.exercises.ExerciseList
 import com.jonatanbengtsson.gymprogresstracker.ui.theme.GymProgressTrackerTheme
@@ -229,23 +229,17 @@ fun WorkoutContent(
 
     if (confirmSave) {
         val leftOut = uiState.uncompletedSetsLeftOut
-        AlertDialog(
-            onDismissRequest = { confirmSave = false },
-            title = { Text(stringResource(R.string.workout_save_incomplete_title)) },
-            text = { Text(pluralStringResource(R.plurals.workout_save_incomplete_text, leftOut, leftOut)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSave = false
-                    onSave()
-                }) {
-                    Text(stringResource(R.string.workout_save_incomplete_confirm))
-                }
+        ConfirmationDialog(
+            title = stringResource(R.string.workout_save_incomplete_title),
+            text = pluralStringResource(R.plurals.workout_save_incomplete_text, leftOut, leftOut),
+            confirmText = stringResource(R.string.workout_save_incomplete_confirm),
+            dismissText = stringResource(R.string.workout_save_incomplete_cancel),
+            onConfirm = {
+                confirmSave = false
+                onSave()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmSave = false }) {
-                    Text(stringResource(R.string.workout_save_incomplete_cancel))
-                }
-            }
+            onDismiss = { confirmSave = false },
+            isDestructive = false
         )
     }
 
@@ -260,23 +254,16 @@ fun WorkoutContent(
     }
 
     uiState.workoutExercises.find { it.exercise.id.toString() == exerciseIdToConfirmRemoval }?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { exerciseIdToConfirmRemoval = null },
-            title = { Text(stringResource(R.string.workout_remove_exercise_title, entry.exercise.name)) },
-            text = { Text(stringResource(R.string.workout_remove_exercise_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    exerciseIdToConfirmRemoval = null
-                    onRemoveExercise(entry.exercise.id)
-                }) {
-                    Text(stringResource(R.string.workout_remove_exercise_confirm))
-                }
+        ConfirmationDialog(
+            title = stringResource(R.string.workout_remove_exercise_title, entry.exercise.name),
+            text = stringResource(R.string.workout_remove_exercise_text),
+            confirmText = stringResource(R.string.workout_remove_exercise_confirm),
+            dismissText = stringResource(R.string.workout_remove_exercise_cancel),
+            onConfirm = {
+                exerciseIdToConfirmRemoval = null
+                onRemoveExercise(entry.exercise.id)
             },
-            dismissButton = {
-                TextButton(onClick = { exerciseIdToConfirmRemoval = null }) {
-                    Text(stringResource(R.string.workout_remove_exercise_cancel))
-                }
-            }
+            onDismiss = { exerciseIdToConfirmRemoval = null }
         )
     }
 }

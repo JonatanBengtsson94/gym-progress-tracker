@@ -4,11 +4,11 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -77,7 +77,8 @@ class ExercisesContentTest {
         composeRule.onNode(hasText(str(R.string.exercises_create_confirm)) and hasAnyAncestor(isDialog())).performClick()
 
         assertEquals(listOf("create Zercher Squat"), events)
-        composeRule.onNodeWithText("Zercher Squat").assertIsDisplayed()
+        // The keyboard covers the end of the list until it has closed.
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onNodeWithText("Zercher Squat").isDisplayed() }
     }
 
     @Test

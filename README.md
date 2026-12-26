@@ -1,8 +1,51 @@
 # Liftnotes
 
-An easy way to keep track of progression in the gym.
+An easy way to keep track of progression in the gym. Liftnotes is an Android app for logging workouts, which works offline, with a Go backend that syncs them and lets friends follow each other.
 
-## Local Development
+<p>
+  <img src="docs/screenshots/workout.png" width="24%" alt="A workout in progress, with the completed sets in blue">
+  <img src="docs/screenshots/exercise-history.png" width="24%" alt="The history of the bench press, with trophies for the sets that beat a record">
+  <img src="docs/screenshots/calendar.png" width="24%" alt="The user screen, with a calendar of the days with workouts and measurements">
+  <img src="docs/screenshots/feed.png" width="24%" alt="The feed with friends' workouts and measurements">
+</p>
+
+## Features
+
+- **Log workouts** from scratch or from a template, with the sets, weights and reps from last time already filled in.
+- **See your progress** in each exercise's history, with your heaviest weight for every number of reps. The app tells you when you beat a record.
+- **Track your body** by logging your weight and measurements.
+- **Follow your friends** in a feed of their workouts and measurements.
+- **Use it without a connection.** Only friends need one. The rest is saved on the phone and synced later.
+
+## Try it
+
+Download the APK from the [latest release](https://github.com/JonatanBengtsson94/liftnotes/releases/latest). It needs Android 16 or newer.
+
+You can log workouts right away, without an account. Syncing and friends need one, and there is no sign-up, as the backend is made to be run for yourself and the people you know. To try those too, [run the backend and the app locally](#local-development).
+
+## How it's built
+
+```mermaid
+flowchart LR
+    subgraph app["Android app (Kotlin, Jetpack Compose)"]
+        screens[Screens] <--> room[(Room database)]
+        room <--> sync[Sync]
+    end
+    subgraph backend["Backend (Go)"]
+        api[REST API] <--> db[(PostgreSQL)]
+    end
+    sync <-->|own data| api
+    screens <-->|friends| api
+```
+
+The backend uses Go's standard library for HTTP and [pgx](https://github.com/jackc/pgx) for the database, without a framework or an ORM.
+
+- **The phone comes first.** The app saves everything in its own database and sends it to the backend afterwards, so a bad connection in the gym never gets in the way. The app chooses the ids, and sending something again replaces it instead of adding a copy. If a connection drops halfway, the app can just send everything again.
+- **The API knows nothing about the screens.** It has resources, such as workouts and measurements, with general filters. The feed, for example, has no endpoint of its own: the app gets the friends' workouts and measurements and merges them.
+- **The app and the backend are tested against the same examples.** The requests and responses in [`contract/`](contract) are used by both sides' tests, so one can't change without the other noticing. The API is described in [`contract/openapi.yaml`](contract/openapi.yaml), and the backend's tests check that it behaves as described there.
+- **The backend's tests use a real database.** They start PostgreSQL in a container instead of faking it, so the SQL is tested too.
+
+## Local development
 
 ### Backend
 

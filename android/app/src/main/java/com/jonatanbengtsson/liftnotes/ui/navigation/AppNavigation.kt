@@ -56,7 +56,7 @@ sealed interface Screen : NavKey {
 
     /**
      * The completed workout [workoutId] of the friend [friendId], or the user's own if it's null, opened
-     * from [StartWorkout], [User], [Friends] and [FriendProfile].
+     * from [StartWorkout], [User], [Friends], [FriendProfile] and [ExerciseHistory].
      */
     @Serializable
     data class WorkoutDetails(val workoutId: Uuid, val friendId: Int? = null) : Screen
@@ -168,18 +168,18 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 }
                 entry<Screen.Workout> {
                     WorkoutScreen(
-                        onWorkoutSaved = { backStack.remove(Screen.Workout) },
-                        onWorkoutDiscarded = { backStack.remove(Screen.Workout) },
+                        onWorkoutSaved = { backStack.close(Screen.Workout) },
+                        onWorkoutDiscarded = { backStack.close(Screen.Workout) },
                         onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
                     )
                 }
                 entry<Screen.WorkoutDetails> { screen ->
-                    FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.remove(screen) }) {
+                    FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.close(screen) }) {
                         WorkoutDetailsScreen(
                             workoutId = screen.workoutId,
                             friendId = screen.friendId,
-                            onBack = { backStack.remove(screen) },
-                            onEdit = { backStack.navigateTo(Screen.EditWorkout(screen.workoutId)) },
+                            onBack = { backStack.close(screen) },
+                            onEdit = { backStack.returnToOrOpen(Screen.EditWorkout(screen.workoutId)) },
                             onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it, screen.friendId)) }
                         )
                     }
@@ -187,7 +187,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.EditWorkout> { screen ->
                     EditWorkoutScreen(
                         workoutId = screen.workoutId,
-                        onClose = { backStack.remove(screen) },
+                        onClose = { backStack.close(screen) },
                         onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) }
                     )
                 }
@@ -195,11 +195,12 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     ExercisesScreen(onExerciseClick = { backStack.navigateTo(Screen.ExerciseHistory(it)) })
                 }
                 entry<Screen.ExerciseHistory> { screen ->
-                    FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.remove(screen) }) {
+                    FriendWorkoutsLoader(friendId = screen.friendId, onBack = { backStack.close(screen) }) {
                         ExerciseHistoryScreen(
                             exerciseId = screen.exerciseId,
                             friendId = screen.friendId,
-                            onBack = { backStack.remove(screen) }
+                            onBack = { backStack.close(screen) },
+                            onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it, screen.friendId)) }
                         )
                     }
                 }
@@ -211,7 +212,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     )
                 }
                 entry<Screen.EditMeasurement> { screen ->
-                    EditMeasurementScreen(measurementId = screen.measurementId, onClose = { backStack.remove(screen) })
+                    EditMeasurementScreen(measurementId = screen.measurementId, onClose = { backStack.close(screen) })
                 }
                 entry<Screen.User> {
                     UserScreen(
@@ -229,12 +230,12 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.FriendProfile> { screen ->
                     FriendProfileScreen(
                         friend = screen.friend,
-                        onBack = { backStack.remove(screen) },
+                        onBack = { backStack.close(screen) },
                         onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it, screen.friend.userId)) }
                     )
                 }
                 entry<Screen.Login> {
-                    LoginScreen(onLoggedIn = { backStack.remove(Screen.Login) })
+                    LoginScreen(onLoggedIn = { backStack.close(Screen.Login) })
                 }
             }
         )

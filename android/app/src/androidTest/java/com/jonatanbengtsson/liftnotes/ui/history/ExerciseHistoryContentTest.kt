@@ -23,6 +23,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
 class ExerciseHistoryContentTest {
@@ -47,13 +48,15 @@ class ExerciseHistoryContentTest {
     private val emptyText = context.getString(R.string.exercise_history_empty)
 
     private var backs = 0
+    private val openedWorkouts = mutableListOf<Uuid>()
 
     private fun setContent(performances: List<ExercisePerformance>?) {
         composeRule.setContent {
             LiftnotesTheme {
                 ExerciseHistoryContent(
                     uiState = ExerciseHistoryUiState("Bench Press", performances),
-                    onBack = { backs++ }
+                    onBack = { backs++ },
+                    onWorkoutClick = { openedWorkouts += it }
                 )
             }
         }
@@ -70,11 +73,20 @@ class ExerciseHistoryContentTest {
             "Chest Day", dateFormatter.format(chestDay.completedAt), "60"
         )
 
-        val tops = texts.map { composeRule.onNodeWithText(it).assertIsDisplayed().getUnclippedBoundsInRoot().top }
+        val tops = texts.map { composeRule.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot().top }
         assertTrue(tops.zipWithNext().all { (above, below) -> above < below })
         composeRule.onNodeWithText("8").assertIsDisplayed()
         composeRule.onNodeWithText("10").assertIsDisplayed()
         composeRule.onNodeWithText(emptyText).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingAWorkoutOpensIt() {
+        setContent(listOf(pushDay, chestDay))
+
+        composeRule.onNodeWithText("Chest Day").performClick()
+
+        assertEquals(listOf(chestDay.workoutId), openedWorkouts)
     }
 
     @Test

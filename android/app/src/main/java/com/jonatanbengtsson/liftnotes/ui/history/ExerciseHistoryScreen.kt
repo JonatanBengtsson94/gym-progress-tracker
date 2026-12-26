@@ -6,17 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,14 +47,20 @@ fun ExerciseHistoryScreen(
     exerciseId: Uuid,
     friendId: Int?,
     onBack: () -> Unit,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ExerciseHistoryViewModel = viewModel(factory = ExerciseHistoryViewModel.factory(exerciseId, friendId))
 ) {
-    ExerciseHistoryContent(uiState = viewModel.uiState, onBack = onBack, modifier = modifier)
+    ExerciseHistoryContent(uiState = viewModel.uiState, onBack = onBack, onWorkoutClick = onWorkoutClick, modifier = modifier)
 }
 
 @Composable
-fun ExerciseHistoryContent(uiState: ExerciseHistoryUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun ExerciseHistoryContent(
+    uiState: ExerciseHistoryUiState,
+    onBack: () -> Unit,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var selectedTab by rememberSaveable { mutableStateOf(ExerciseHistoryTab.History) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -78,21 +80,32 @@ fun ExerciseHistoryContent(uiState: ExerciseHistoryUiState, onBack: () -> Unit, 
             SecondaryText(stringResource(R.string.exercise_history_empty), Modifier.padding(24.dp))
         } else {
             when (selectedTab) {
-                ExerciseHistoryTab.History -> PerformanceList(uiState.performances.orEmpty(), Modifier.weight(1f))
+                ExerciseHistoryTab.History -> PerformanceList(uiState.performances.orEmpty(), onWorkoutClick, Modifier.weight(1f))
                 ExerciseHistoryTab.Records -> RecordList(uiState.records, Modifier.weight(1f))
             }
         }
     }
 }
 
+/** The sets in each workout, which opens when its name is tapped. */
 @Composable
-private fun PerformanceList(performances: List<ExercisePerformance>, modifier: Modifier) {
+private fun PerformanceList(performances: List<ExercisePerformance>, onWorkoutClick: (workoutId: Uuid) -> Unit, modifier: Modifier) {
+    val dateFormatter = rememberDateFormatter()
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(performances) { PerformanceCard(it) }
+        items(performances) { performance ->
+            SetsCard(
+                title = performance.workoutName,
+                subtitle = dateFormatter.format(performance.completedAt),
+                sets = performance.sets,
+                recordIndexes = performance.recordIndexes,
+                openLabel = stringResource(R.string.exercise_history_open_workout),
+                onOpen = { onWorkoutClick(performance.workoutId) }
+            )
+        }
     }
 }
 
@@ -120,19 +133,6 @@ private fun RecordList(records: List<RepRecord>, modifier: Modifier) {
                 SetValue(record.set.weightKg, Modifier.weight(1f))
                 SetValue(dateFormatter.format(record.achievedAt), Modifier.weight(2f))
             }
-        }
-    }
-}
-
-/** The workout's name and date above the sets of the exercise in it. */
-@Composable
-private fun PerformanceCard(performance: ExercisePerformance) {
-    val dateFormatter = rememberDateFormatter()
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = performance.workoutName, style = MaterialTheme.typography.titleMedium)
-            SecondaryText(dateFormatter.format(performance.completedAt))
-            SetTable(performance.sets, performance.recordIndexes, Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -165,7 +165,8 @@ fun ExerciseHistoryContentPreview() {
                     )
                 )
             ),
-            onBack = {}
+            onBack = {},
+            onWorkoutClick = {}
         )
     }
 }

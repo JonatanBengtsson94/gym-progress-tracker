@@ -118,6 +118,7 @@
     <string name="exercises_title">Exercises</string>
     <string name="exercises_create_confirm">Create</string>
     <string name="exercise_history_back">Back</string>
+    <string name="exercise_history_open_workout">Show workout</string>
     <string name="exercise_history_tab_history">History</string>
     <string name="exercise_history_tab_records">Records</string>
     <string name="exercise_history_record_date">Date</string>

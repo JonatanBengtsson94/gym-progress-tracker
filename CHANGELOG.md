@@ -17,7 +17,7 @@
 - A friend's profile works like your own: tap a day in the calendar to see what they logged that day, now with their measurements too. It used to list every workout below the calendar.
 - You can rename and delete your own exercises when adding one to a completed workout, as when logging one.
 - Removing an exercise that has sets from a completed workout asks first, as when logging one.
-- An exercise's history has the trophies for sets that beat a record, as the completed workout does.
+- An exercise's history has the trophies for sets that beat a record, as the completed workout does. Tap a workout in it to open it.
 - Typing replaces the old name when you rename an exercise, as when you rename a template.
 - The friends tab has a button to try again when your friends couldn't be fetched.
 

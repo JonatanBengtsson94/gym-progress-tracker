@@ -1,7 +1,6 @@
 package com.jonatanbengtsson.liftnotes.ui.history
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,10 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -133,10 +129,12 @@ fun WorkoutDetailsContent(
                 }
             }
             items(workout.exercises) { exercise ->
-                ExerciseCard(
-                    exercise = exercise,
+                SetsCard(
+                    title = exercise.name,
+                    sets = exercise.sets,
                     recordIndexes = uiState.recordIndexes[exercise.exerciseId].orEmpty(),
-                    onNameClick = { onExerciseClick(exercise.exerciseId) }
+                    openLabel = stringResource(R.string.workout_open_exercise_history),
+                    onOpen = { onExerciseClick(exercise.exerciseId) }
                 )
             }
         }
@@ -182,32 +180,6 @@ private fun WorkoutSummary(workout: CompletedWorkout) {
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-/** The exercise's name, which opens its history when tapped, above a table of its sets. */
-@Composable
-private fun ExerciseCard(exercise: WorkoutExercise, recordIndexes: Set<Int>, onNameClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.workout_open_exercise_history), onClick = onNameClick)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = exercise.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        SetTable(
-            sets = exercise.sets,
-            recordIndexes = recordIndexes,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         )
     }
 }

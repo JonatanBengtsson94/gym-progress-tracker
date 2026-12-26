@@ -14,6 +14,24 @@ internal fun MutableList<NavKey>.navigateTo(screen: Screen) {
 }
 
 /**
+ * Goes back to [screen] if it's already open, closing those above it, and otherwise opens it on top. A screen
+ * that's open twice shares its view model, so one that closes once it has saved would close again right away.
+ */
+internal fun MutableList<NavKey>.returnToOrOpen(screen: Screen) {
+    val index = lastIndexOf(screen)
+    if (index == -1) add(screen) else while (lastIndex > index) removeAt(lastIndex)
+}
+
+/**
+ * Closes [screen]. It can be open more than once, as a workout leads to its exercises and those to their
+ * workouts, and then only the one opened last is closed.
+ */
+internal fun MutableList<NavKey>.close(screen: Screen) {
+    val index = lastIndexOf(screen)
+    if (index != -1) removeAt(index)
+}
+
+/**
  * Switches to the navigation bar's [screen]. The start screen stays at the bottom of the back stack,
  * so back from any other tab returns to it.
  */

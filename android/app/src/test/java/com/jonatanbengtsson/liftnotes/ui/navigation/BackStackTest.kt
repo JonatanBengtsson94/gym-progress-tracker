@@ -51,6 +51,48 @@ class BackStackTest {
     }
 
     @Test
+    fun `a screen that isn't open is opened on top`() {
+        val workout = Screen.WorkoutDetails(testId(20))
+        val edit = Screen.EditWorkout(testId(20))
+        val backStack = backStack(Screen.StartWorkout, workout)
+
+        backStack.returnToOrOpen(edit)
+
+        assertEquals(backStack(Screen.StartWorkout, workout, edit), backStack)
+    }
+
+    @Test
+    fun `editing a workout that's already being edited returns to it`() {
+        val workout = Screen.WorkoutDetails(testId(20))
+        val edit = Screen.EditWorkout(testId(20))
+        val backStack = backStack(Screen.StartWorkout, workout, edit, Screen.ExerciseHistory(testId(1)), workout)
+
+        backStack.returnToOrOpen(edit)
+
+        assertEquals(backStack(Screen.StartWorkout, workout, edit), backStack)
+    }
+
+    @Test
+    fun `closing a screen that's open twice returns to the one below it`() {
+        val workout = Screen.WorkoutDetails(testId(20))
+        val exercise = Screen.ExerciseHistory(testId(1))
+        val backStack = backStack(Screen.StartWorkout, workout, exercise, workout)
+
+        backStack.close(workout)
+
+        assertEquals(backStack(Screen.StartWorkout, workout, exercise), backStack)
+    }
+
+    @Test
+    fun `closing a screen that isn't open is ignored`() {
+        val backStack = backStack(Screen.StartWorkout)
+
+        backStack.close(Screen.Login)
+
+        assertEquals(backStack(Screen.StartWorkout), backStack)
+    }
+
+    @Test
     fun `the user tab opens over the start screen, so back returns to it`() {
         val backStack = backStack(Screen.StartWorkout)
 

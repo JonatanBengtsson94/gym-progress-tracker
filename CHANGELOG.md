@@ -8,6 +8,7 @@
 - API: `GET /workouts` and `GET /measurements` can list friends' too, by their `user_id`, which can be repeated. `until` and `limit` list only some of them. All can be combined, also with `template_id`.
 - API: workouts and measurements have the `user_id` of who logged them.
 - API: `POST /login` returns your `user_id` next to the `session_id`.
+- API: `contract/openapi.yaml` describes every endpoint, with its parameters, bodies and errors.
 
 ### Changed
 - Friends can see each other's measurements, not only their workouts. That includes the ones logged before this version.

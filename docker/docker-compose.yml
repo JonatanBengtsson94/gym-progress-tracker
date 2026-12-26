@@ -25,6 +25,17 @@ services:
     depends_on:
       - db
 
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    environment:
+      SWAGGER_JSON: /contract/openapi.yaml
+      # The backend doesn't allow requests from other origins, so sending them from the page can't work.
+      SUPPORTED_SUBMIT_METHODS: "[]"
+    volumes:
+      - ../contract:/contract:ro
+    ports:
+      - "8081:8080"
+
   backend:
     build:
       context: ../backend

@@ -28,13 +28,17 @@ Then, from the `docker/` directory:
 
 `VERSION` is baked into the backend and logged at startup; without it the version is `dev`.
 
-| Service  | URL / port                                        |
-|----------|---------------------------------------------------|
-| Backend  | `localhost:8080`                                  |
-| Postgres | `localhost:5432`                                  |
-| pgAdmin  | `localhost:5050` (`admin@example.com` / `admin`)  |
+| Service    | URL / port                                        |
+|------------|---------------------------------------------------|
+| Backend    | `localhost:8080`                                  |
+| Swagger UI | `localhost:8081`                                  |
+| Postgres   | `localhost:5432`                                  |
+| pgAdmin    | `localhost:5050` (`admin@example.com` / `admin`)  |
 
 These credentials are for local development only.
+
+#### API documentation
+[`contract/openapi.yaml`](contract/openapi.yaml) describes every endpoint, with its parameters, bodies and errors. Swagger UI shows it at `localhost:8081`; reload the page after editing the file. It's for reading only, so send requests with `curl`, as below.
 
 #### Create a user
 There is intentionally no registration endpoint. Create users with the `createuser` command, which stores only a bcrypt hash of the password (from `docker/`):

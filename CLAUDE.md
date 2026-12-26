@@ -34,6 +34,7 @@ The API exposes resources, such as `/workouts`, `/measurements` and `/exercises`
 - Don't add endpoints for a screen, such as `/feed` or `/history`. The feed is the friends' workouts and measurements, merged and sorted in the app.
 - When a screen needs something the API can't give, add a general filter or field to the resource, such as `user_id`, `until` and `limit` on `GET /workouts`.
 - Don't have two endpoints that return the same thing.
+- `contract/openapi.yaml` describes every endpoint. Update it in the same change as the API. The tests find missing endpoints, fields and status codes, but not descriptions that are no longer true.
 
 # App database version
 

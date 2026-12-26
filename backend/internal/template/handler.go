@@ -69,7 +69,6 @@ func toTemplateWithLatestWorkoutResponse(t TemplateWithLatestWorkout) TemplateWi
 // logged under it so clients can prefill a new workout from it. Recently
 // performed templates come first; a template that has never been used has a
 // null latest_workout and is listed after them, by name.
-
 func (h *TemplateHandler) GetTemplates(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {

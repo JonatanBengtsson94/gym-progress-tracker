@@ -1,0 +1,953 @@
+openapi: 3.1.0
+info:
+  title: Liftnotes API
+  version: unversioned
+  description: |
+    **Logging in:** `POST /login` returns a `session_id` and your `user_id`. Send the `session_id` with every other
+    request as `Authorization: Bearer <session_id>`. A session ends when it hasn't been used for a while, or when the
+    backend restarts, and requests with it then get 401.
+
+    **Ids:** exercises, templates, workouts and measurements have UUIDs, which the client can choose. That lets a client
+    create things offline and send them later, and sending the same thing again is safe.
+
+    **Units:** weights are in grams and lengths in millimeters. Times are RFC 3339, such as `2026-09-30T17:00:00Z`.
+
+    **Bodies** are JSON. Fields in a request that aren't described here are ignored, so what a `GET` returned can be
+    changed and sent back in a `PUT`.
+
+    **Errors** have a short plain text message as their body. Besides the errors listed, any request can get
+    500 Internal Server Error.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+security:
+  - session: []
+
+tags:
+  - name: Login
+  - name: Exercises
+    description: What sets are logged of. Global exercises are for every user and can't be changed. The rest are a user's own.
+  - name: Templates
+    description: What workouts are logged under, such as "Push Day".
+  - name: Workouts
+  - name: Measurements
+    description: Body weight and measurements.
+  - name: Friends
+    description: Friends can see each other's workouts and measurements.
+  - name: Health
+
+paths:
+  /login:
+    post:
+      tags: [Login]
+      operationId: login
+      summary: Start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: The session has started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The body is invalid.
+        '401':
+          $ref: '#/components/responses/Error'
+          description: The username or password is wrong.
+
+  /exercises:
+    get:
+      tags: [Exercises]
+      operationId: getExercises
+      summary: List the global exercises and your own
+      description: Sorted by name, ignoring case.
+      responses:
+        '200':
+          description: The exercises.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExercisesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Exercises]
+      operationId: createExercise
+      summary: Create an exercise of your own
+      description: |
+        Never makes a second exercise with the same id or name. If you already have the `exercise_id`, or you or a
+        global exercise already have the name, ignoring case, nothing is created and that exercise is returned. Use its
+        `exercise_id` instead of the one you sent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExerciseRequest'
+      responses:
+        '200':
+          description: The exercise that already had the id or name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '201':
+          description: The created exercise.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The body is invalid, or `exercise_name` is blank or too long.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: The `exercise_id` belongs to another user's exercise.
+
+  /exercises/{exerciseId}:
+    parameters:
+      - name: exerciseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [Exercises]
+      operationId: modifyExercise
+      summary: Rename an exercise of your own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModifyExerciseRequest'
+      responses:
+        '200':
+          description: The renamed exercise.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exercise'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id or body is invalid, or `exercise_name` is blank or too long.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: The exercise is global.
+        '404':
+          $ref: '#/components/responses/Error'
+          description: You have no such exercise.
+        '409':
+          $ref: '#/components/responses/Error'
+          description: Another of your exercises or a global one has the name, ignoring case.
+    delete:
+      tags: [Exercises]
+      operationId: deleteExercise
+      summary: Delete an exercise of your own
+      description: Workouts logged with it keep it.
+      responses:
+        '204':
+          description: The exercise is deleted, or you had no such exercise.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: The exercise is global.
+
+  /templates:
+    get:
+      tags: [Templates]
+      operationId: getTemplates
+      summary: List your templates
+      description: |
+        Each has the latest workout logged under it, to prefill a new one from. The most recently used come first, and
+        the ones never used come last, by name.
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /templates/{templateId}:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [Templates]
+      operationId: putTemplate
+      summary: Create or rename a template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutTemplateRequest'
+      responses:
+        '200':
+          description: The renamed template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '201':
+          description: The created template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id or body is invalid, or `template_name` is blank or too long.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: >-
+            Another of your templates has the name, ignoring case, or the id belongs to another user's template.
+
+  /workouts:
+    get:
+      tags: [Workouts]
+      operationId: getWorkouts
+      summary: List your own and friends' workouts
+      description: Newest first, by `completed_at`. The parameters can be combined.
+      parameters:
+        - $ref: '#/components/parameters/ListUserId'
+        - name: until
+          in: query
+          description: Leaves out workouts with a later `completed_at`.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Limit'
+        - name: template_id
+          in: query
+          description: Leaves out workouts logged under other templates.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The workouts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutsResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: A parameter is invalid, or `user_id` is missing.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotFriends'
+        '404':
+          $ref: '#/components/responses/Error'
+          description: The `template_id` isn't a template of any of the users.
+
+  /workouts/{workoutId}:
+    parameters:
+      - name: workoutId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Workouts]
+      operationId: getWorkout
+      summary: Get your own or a friend's workout
+      responses:
+        '200':
+          description: The workout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/Error'
+          description: There is no such workout, or it's neither yours nor a friend's.
+    put:
+      tags: [Workouts]
+      operationId: putWorkout
+      summary: Create or replace a workout
+      description: |
+        Replacing a workout replaces its times and all its sets.
+
+        With a `template_id`, the workout is logged under that template. Without one, a new workout is logged under a new
+        template named `template_name`, and an existing one keeps its template.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutWorkoutRequest'
+      responses:
+        '200':
+          description: The replaced workout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '201':
+          description: The created workout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: |
+            The id or body is invalid, or:
+            - there are no sets, or a set has no reps or too heavy a weight
+            - a time is missing, or `started_at` is after `completed_at`
+            - an `exercise_id` is neither global nor yours, or the `template_id` isn't yours
+            - the workout is new and has neither `template_id` nor `template_name`
+            - `template_name` is too long
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: |
+            The id belongs to another user's workout, or a new template was needed and you already have one named
+            `template_name`, ignoring case.
+    delete:
+      tags: [Workouts]
+      operationId: deleteWorkout
+      summary: Delete a workout
+      description: Its template stays.
+      responses:
+        '204':
+          description: The workout is deleted, or you had no such workout.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /measurements:
+    get:
+      tags: [Measurements]
+      operationId: getMeasurements
+      summary: List your own and friends' measurements
+      description: Newest first, by `measured_at`. The parameters can be combined.
+      parameters:
+        - $ref: '#/components/parameters/ListUserId'
+        - name: until
+          in: query
+          description: Leaves out measurements with a later `measured_at`.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The measurements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeasurementsResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: A parameter is invalid, or `user_id` is missing.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotFriends'
+
+  /measurements/{measurementId}:
+    parameters:
+      - name: measurementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [Measurements]
+      operationId: putMeasurement
+      summary: Create or replace a measurement
+      description: Replacing a measurement also removes the values that are left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutMeasurementRequest'
+      responses:
+        '200':
+          description: The replaced measurement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Measurement'
+        '201':
+          description: The created measurement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Measurement'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: >-
+            The id or body is invalid, `measured_at` is missing, there are no values, or a value is out of range.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Error'
+          description: The id belongs to another user's measurement.
+    delete:
+      tags: [Measurements]
+      operationId: deleteMeasurement
+      summary: Delete a measurement
+      responses:
+        '204':
+          description: The measurement is deleted, or you had no such measurement.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /friends:
+    get:
+      tags: [Friends]
+      operationId: getFriends
+      summary: List your friends and friend requests
+      description: Each list is sorted by name.
+      responses:
+        '200':
+          description: The friends and friend requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /friends/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UserId'
+    put:
+      tags: [Friends]
+      operationId: acceptFriendRequest
+      summary: Accept a friend request
+      responses:
+        '204':
+          description: You are friends, also if you already were.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/Error'
+          description: The user hasn't sent you a friend request, or doesn't exist.
+    delete:
+      tags: [Friends]
+      operationId: removeFriend
+      summary: Remove a friend, or decline or cancel a friend request
+      responses:
+        '204':
+          description: You are not friends and there is no request between you, also if that was already so.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /friend-requests:
+    post:
+      tags: [Friends]
+      operationId: sendFriendRequest
+      summary: Send a friend request
+      description: If the user has already sent you one, you become friends instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendFriendRequestRequest'
+      responses:
+        '204':
+          description: The request is sent, or you are friends. Sending it again, or to a friend, changes nothing.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The body is invalid, or `user_name` is your own.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/Error'
+          description: There is no user with exactly that `user_name`.
+
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Check that the backend can reach its database
+      security: []
+      responses:
+        '200':
+          description: It can.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: It can't.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      description: The `session_id` from `POST /login`.
+
+  parameters:
+    ListUserId:
+      name: user_id
+      in: query
+      required: true
+      description: |
+        Whose to list: your own id, a friend's, or several, as in `?user_id=1&user_id=2`.
+      schema:
+        type: array
+        minItems: 1
+        items:
+          $ref: '#/components/schemas/UserId'
+    Limit:
+      name: limit
+      in: query
+      description: The most to list. Without it, all are listed.
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    Error:
+      description: Something is wrong with the request.
+      content:
+        text/plain:
+          schema:
+            type: string
+    Unauthorized:
+      description: The `session_id` is missing, invalid or no longer in use.
+      content:
+        text/plain:
+          schema:
+            type: string
+    NotFriends:
+      description: A `user_id` is neither yours nor a friend's, whether or not the user exists.
+      content:
+        text/plain:
+          schema:
+            type: string
+
+  schemas:
+    UserId:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      examples: [1]
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          examples: [alice]
+        password:
+          type: string
+          examples: [secret]
+    LoginResponse:
+      type: object
+      required: [session_id, user_id]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        user_id:
+          $ref: '#/components/schemas/UserId'
+
+    Exercise:
+      type: object
+      required: [exercise_id, user_id, exercise_name]
+      properties:
+        exercise_id:
+          type: string
+          format: uuid
+        user_id:
+          type: [integer, 'null']
+          description: Whose exercise it is, or `null` for a global one.
+          examples: [1]
+        exercise_name:
+          type: string
+          examples: [Zercher Squat]
+    ExercisesResponse:
+      type: object
+      required: [exercises]
+      properties:
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exercise'
+    CreateExerciseRequest:
+      type: object
+      required: [exercise_name]
+      properties:
+        exercise_id:
+          type: string
+          format: uuid
+          description: The id to create it under. Without it, the backend chooses one.
+        exercise_name:
+          $ref: '#/components/schemas/ExerciseName'
+    ModifyExerciseRequest:
+      type: object
+      required: [exercise_name]
+      properties:
+        exercise_name:
+          $ref: '#/components/schemas/ExerciseName'
+    ExerciseName:
+      type: string
+      description: Can't be blank.
+      minLength: 1
+      maxLength: 100
+      examples: [Zercher Squat]
+
+    Template:
+      type: object
+      required: [template_id, template_name]
+      properties:
+        template_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+          examples: [Push Day]
+    TemplateWithLatestWorkout:
+      type: object
+      required: [template_id, template_name, latest_workout]
+      properties:
+        template_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+          examples: [Push Day]
+        latest_workout:
+          description: The latest workout logged under the template, or `null` if there is none.
+          oneOf:
+            - $ref: '#/components/schemas/LatestWorkout'
+            - type: 'null'
+    LatestWorkout:
+      type: object
+      required: [workout_id, started_at, completed_at, exercises]
+      properties:
+        workout_id:
+          type: string
+          format: uuid
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExerciseSets'
+    TemplatesResponse:
+      type: object
+      required: [templates]
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateWithLatestWorkout'
+    PutTemplateRequest:
+      type: object
+      required: [template_name]
+      properties:
+        template_name:
+          type: string
+          description: Can't be blank.
+          minLength: 1
+          maxLength: 100
+          examples: [Push Day]
+
+    Set:
+      type: object
+      required: [reps, weight_grams]
+      properties:
+        reps:
+          type: integer
+          minimum: 1
+          maximum: 255
+          examples: [8]
+        weight_grams:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          examples: [60000]
+    ExerciseSets:
+      type: object
+      required: [exercise_id, exercise_name, sets]
+      properties:
+        exercise_id:
+          type: string
+          format: uuid
+        exercise_name:
+          type: string
+          examples: [Bench Press (Barbell)]
+        sets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Set'
+    Workout:
+      type: object
+      required: [workout_id, user_id, template_id, template_name, started_at, completed_at, exercises]
+      properties:
+        workout_id:
+          type: string
+          format: uuid
+        user_id:
+          $ref: '#/components/schemas/UserId'
+        template_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+          examples: [Push Day]
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        exercises:
+          type: array
+          description: In the order they were sent, with each exercise only once.
+          items:
+            $ref: '#/components/schemas/ExerciseSets'
+    WorkoutsResponse:
+      type: object
+      required: [workouts]
+      properties:
+        workouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workout'
+    PutWorkoutRequest:
+      type: object
+      required: [started_at, completed_at, exercises]
+      properties:
+        template_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+          description: The name of the new template. Only used when the workout is new and there is no `template_id`.
+          maxLength: 100
+          examples: [Push Day]
+        started_at:
+          type: string
+          format: date-time
+          description: Can't be after `completed_at`.
+        completed_at:
+          type: string
+          format: date-time
+        exercises:
+          type: array
+          description: Must have at least one set in all.
+          minItems: 1
+          items:
+            type: object
+            required: [exercise_id, sets]
+            properties:
+              exercise_id:
+                type: string
+                format: uuid
+              sets:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Set'
+
+    Measurement:
+      type: object
+      description: What wasn't measured is left out.
+      required: [measurement_id, user_id, measured_at]
+      properties:
+        measurement_id:
+          type: string
+          format: uuid
+        user_id:
+          $ref: '#/components/schemas/UserId'
+        measured_at:
+          type: string
+          format: date-time
+        weight_grams:
+          $ref: '#/components/schemas/WeightGrams'
+        shoulders_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        chest_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        waist_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        hips_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_arm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_arm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_forearm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_forearm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_thigh_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_thigh_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_calf_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_calf_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+    MeasurementsResponse:
+      type: object
+      required: [measurements]
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Measurement'
+    PutMeasurementRequest:
+      type: object
+      description: Leave out what wasn't measured. At least one value is needed.
+      required: [measured_at]
+      minProperties: 2
+      properties:
+        measured_at:
+          type: string
+          format: date-time
+        weight_grams:
+          $ref: '#/components/schemas/WeightGrams'
+        shoulders_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        chest_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        waist_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        hips_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_arm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_arm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_forearm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_forearm_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_thigh_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_thigh_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        left_calf_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+        right_calf_millimeters:
+          $ref: '#/components/schemas/Millimeters'
+    WeightGrams:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      examples: [82500]
+    Millimeters:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      examples: [385]
+
+    User:
+      type: object
+      required: [user_id, user_name, first_name, last_name]
+      properties:
+        user_id:
+          $ref: '#/components/schemas/UserId'
+        user_name:
+          type: string
+          examples: [bob]
+        first_name:
+          type: string
+          examples: [Bob]
+        last_name:
+          type: string
+          examples: [Brown]
+    FriendsResponse:
+      type: object
+      required: [friends, incoming_requests, sent_requests]
+      properties:
+        friends:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        incoming_requests:
+          type: array
+          description: Users who have sent you a friend request.
+          items:
+            $ref: '#/components/schemas/User'
+        sent_requests:
+          type: array
+          description: Users you have sent a friend request.
+          items:
+            $ref: '#/components/schemas/User'
+    SendFriendRequestRequest:
+      type: object
+      required: [user_name]
+      properties:
+        user_name:
+          type: string
+          examples: [bob]
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]

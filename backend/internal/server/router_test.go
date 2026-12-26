@@ -66,7 +66,15 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// newTestRouter returns the backend's router, on the test database. Everything sent through it is checked
+// against contract/openapi.yaml.
 func newTestRouter(t *testing.T) http.Handler {
+	t.Helper()
+	return checkedAgainstDocument(t, newUncheckedTestRouter(t))
+}
+
+// newUncheckedTestRouter is newTestRouter for sending what contract/openapi.yaml doesn't describe.
+func newUncheckedTestRouter(t *testing.T) http.Handler {
 	t.Helper()
 	ctx := t.Context()
 
@@ -828,13 +836,13 @@ func TestIntegration_PutWorkout_ReplacesAndGetItBack(t *testing.T) {
 }
 
 func TestIntegration_PutWorkout_MovesToAnotherTemplate(t *testing.T) {
-	router := newTestRouter(t)
+	router := newUncheckedTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 	created := mustCreateWorkout(t, router, token, createPushWorkoutBody())
 	templateId := uuid.NewV7()
 	assertStatus(t, putTemplate(router, token, templateId, "Moved To Day"), http.StatusCreated)
 
-	// Sending back a GET response's fields, with a different template_id.
+	// Sending back a GET response's fields, with a different template_id. Those a request doesn't have are ignored.
 	rec := putWorkout(router, token, created.WorkoutId, fmt.Sprintf(`{
 		"workout_id": %q,
 		"template_id": %q,
@@ -1660,4 +1668,42 @@ func TestIntegration_EditAndDeleteMeasurement(t *testing.T) {
 	if got := decodeBody[measurement.MeasurementsResponse](t, send(http.MethodGet, "/measurements?user_id=1", "")).Measurements; len(got) != 0 {
 		t.Errorf("expected no measurements, got %+v", got)
 	}
+}
+
+func TestIntegration_InvalidPathsAndParameters(t *testing.T) {
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "alice", "secret")
+
+	tests := []struct {
+		method string
+		path   string
+		want   int
+	}{
+		{http.MethodDelete, "/exercises/abc", http.StatusBadRequest},
+		{http.MethodDelete, "/exercises/" + benchPressId.String(), http.StatusForbidden},
+		{http.MethodDelete, "/workouts/abc", http.StatusBadRequest},
+		{http.MethodGet, "/measurements", http.StatusBadRequest},
+		{http.MethodPut, "/measurements/abc", http.StatusBadRequest},
+		{http.MethodDelete, "/measurements/abc", http.StatusBadRequest},
+		{http.MethodPut, "/friends/abc", http.StatusBadRequest},
+		{http.MethodDelete, "/friends/abc", http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			assertStatus(t, send(router, tt.method, token, tt.path), tt.want)
+		})
+	}
+}
+
+func TestIntegration_PutMeasurement_IdOfAnotherUsersMeasurement(t *testing.T) {
+	router := newTestRouter(t)
+	alice := mustLogin(t, router, "alice", "secret")
+	bob := mustLogin(t, router, "bob", "secret")
+	path := "/measurements/" + uuid.NewV7().String()
+	body := `{"measured_at": "2024-05-01T07:00:00Z", "weight_grams": 80000}`
+
+	assertStatus(t, sendBody(router, http.MethodPut, bob, path, body), http.StatusCreated)
+	t.Cleanup(func() { send(router, http.MethodDelete, bob, path) })
+	assertStatus(t, sendBody(router, http.MethodPut, alice, path, body), http.StatusConflict)
 }

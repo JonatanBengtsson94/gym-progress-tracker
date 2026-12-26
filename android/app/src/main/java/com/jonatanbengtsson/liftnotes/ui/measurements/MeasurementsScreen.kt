@@ -1,0 +1,159 @@
+package com.jonatanbengtsson.liftnotes.ui.measurements
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jonatanbengtsson.liftnotes.R
+import com.jonatanbengtsson.liftnotes.data.Measurement
+import com.jonatanbengtsson.liftnotes.data.MeasurementType
+import com.jonatanbengtsson.liftnotes.ui.SecondaryText
+import com.jonatanbengtsson.liftnotes.ui.TitleWithTabs
+import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
+import java.time.Instant
+import kotlin.uuid.Uuid
+
+private enum class MeasurementsTab(@StringRes val title: Int) {
+    Log(R.string.measurements_tab_log),
+    History(R.string.measurements_tab_history)
+}
+
+/** [newMeasurementViewModel] holds the measurement being logged. */
+@Composable
+fun MeasurementsScreen(
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
+    newMeasurementViewModel: EditMeasurementViewModel,
+    modifier: Modifier = Modifier,
+    viewModel: MeasurementsViewModel = viewModel(factory = MeasurementsViewModel.Factory)
+) {
+    MeasurementsContent(
+        uiState = viewModel.uiState,
+        newMeasurement = newMeasurementViewModel.uiState,
+        onInputChange = newMeasurementViewModel::updateInput,
+        onSave = newMeasurementViewModel::save,
+        onStartNew = newMeasurementViewModel::startNew,
+        onMeasurementClick = onMeasurementClick,
+        modifier = modifier
+    )
+}
+
+/** A form to log a measurement and, in a tab of its own, the ones logged so far, which is shown once one is saved. */
+@Composable
+fun MeasurementsContent(
+    uiState: MeasurementsUiState,
+    newMeasurement: EditMeasurementUiState,
+    onInputChange: (MeasurementType, String) -> Unit,
+    onSave: () -> Unit,
+    onStartNew: () -> Unit,
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedTab by rememberSaveable { mutableStateOf(MeasurementsTab.Log) }
+
+    LaunchedEffect(newMeasurement.isDone) {
+        if (newMeasurement.isDone) {
+            selectedTab = MeasurementsTab.History
+            onStartNew()
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        TitleWithTabs(
+            title = stringResource(R.string.measurements_title),
+            tabTitles = MeasurementsTab.entries.map { it.title },
+            selectedIndex = selectedTab.ordinal,
+            onSelect = { selectedTab = MeasurementsTab.entries[it] },
+            modifier = Modifier.padding(top = 24.dp)
+        )
+        when (selectedTab) {
+            MeasurementsTab.Log -> MeasurementForm(
+                uiState = newMeasurement,
+                saveText = stringResource(R.string.measurements_save),
+                onInputChange = onInputChange,
+                onSave = onSave,
+                modifier = Modifier.weight(1f)
+            )
+            MeasurementsTab.History -> MeasurementList(uiState.measurements, onMeasurementClick, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun MeasurementList(
+    measurements: List<Measurement>?,
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
+    modifier: Modifier
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (measurements?.isEmpty() == true) {
+            item {
+                SecondaryText(stringResource(R.string.measurements_empty))
+            }
+        }
+        // Keys must be saveable in instance state, which a Uuid isn't.
+        itemsIndexed(measurements.orEmpty(), key = { _, measurement -> measurement.id.toString() }) { index, measurement ->
+            Column {
+                if (index > 0) HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
+                MeasurementRow(measurement, onClick = { onMeasurementClick(measurement.id) })
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun MeasurementsContentPreview() {
+    LiftnotesTheme {
+        MeasurementsContent(
+            uiState = MeasurementsUiState(emptyList()),
+            newMeasurement = EditMeasurementUiState(inputs = mapOf(MeasurementType.Weight to "82.5")),
+            onInputChange = { _, _ -> },
+            onSave = {},
+            onStartNew = {},
+            onMeasurementClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun MeasurementListPreview() {
+    LiftnotesTheme {
+        MeasurementList(
+            measurements = listOf(
+                Measurement(
+                    id = Uuid.fromLongs(0, 2),
+                    measuredAt = Instant.parse("2026-10-09T06:30:00Z"),
+                    values = MeasurementType.entries.associateWith { if (it == MeasurementType.Weight) 82500 else 385 }
+                ),
+                Measurement(
+                    id = Uuid.fromLongs(0, 1),
+                    measuredAt = Instant.parse("2026-10-02T06:30:00Z"),
+                    values = mapOf(MeasurementType.Weight to 83100)
+                )
+            ),
+            onMeasurementClick = {},
+            modifier = Modifier
+        )
+    }
+}

@@ -1,0 +1,140 @@
+package com.jonatanbengtsson.liftnotes.ui.user
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jonatanbengtsson.liftnotes.R
+import com.jonatanbengtsson.liftnotes.ui.SecondaryText
+import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
+import java.time.LocalDate
+import kotlin.uuid.Uuid
+
+@Composable
+fun UserScreen(
+    onLogIn: () -> Unit,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: UserViewModel = viewModel(factory = UserViewModel.Factory)
+) {
+    UserContent(
+        uiState = viewModel.uiState,
+        today = rememberToday(),
+        onLogIn = onLogIn,
+        onWorkoutClick = onWorkoutClick,
+        onMeasurementClick = onMeasurementClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun UserContent(
+    uiState: UserUiState,
+    today: LocalDate,
+    onLogIn: () -> Unit,
+    onWorkoutClick: (workoutId: Uuid) -> Unit,
+    onMeasurementClick: (measurementId: Uuid) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (uiState.username == null) {
+                Text(text = stringResource(R.string.user_not_logged_in), style = MaterialTheme.typography.headlineMedium)
+            } else {
+                Text(
+                    text = stringResource(if (uiState.isLoggedIn) R.string.user_logged_in_as else R.string.user_logged_out),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(text = uiState.username, style = MaterialTheme.typography.headlineMedium)
+            }
+            SyncStatus(uiState)
+        }
+        if (!uiState.isLoggedIn) {
+            Button(onClick = onLogIn, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.user_log_in_to_sync))
+            }
+        }
+        HorizontalDivider()
+        LoggedDays(uiState.workoutsByDay, uiState.measurementsByDay, today, onWorkoutClick, onMeasurementClick)
+    }
+}
+
+/** How syncing is going, or how many changes are waiting for it. */
+@Composable
+private fun SyncStatus(uiState: UserUiState) {
+    when {
+        uiState.isSyncing -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            SecondaryText(stringResource(R.string.user_syncing))
+        }
+        uiState.isLoggedIn && uiState.syncErrorMessage != null -> Text(
+            text = stringResource(uiState.syncErrorMessage),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        uiState.pendingChanges > 0 ->
+            SecondaryText(pluralStringResource(R.plurals.user_pending, uiState.pendingChanges, uiState.pendingChanges))
+        uiState.isLoggedIn -> SecondaryText(stringResource(R.string.user_all_synced))
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun UserContentPreview() {
+    LiftnotesTheme {
+        UserContent(
+            uiState = UserUiState(
+                username = "alice",
+                isLoggedIn = true,
+                pendingChanges = 2,
+                workoutsByDay = mapOf(LocalDate.of(2026, 10, 5) to emptyList(), LocalDate.of(2026, 10, 9) to emptyList())
+            ),
+            today = LocalDate.of(2026, 10, 16),
+            onLogIn = {},
+            onWorkoutClick = {},
+            onMeasurementClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun UserContentNotLoggedInPreview() {
+    LiftnotesTheme {
+        UserContent(uiState = UserUiState(pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {}, onMeasurementClick = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun UserContentLoggedOutPreview() {
+    LiftnotesTheme {
+        UserContent(uiState = UserUiState(username = "alice", pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {}, onMeasurementClick = {})
+    }
+}

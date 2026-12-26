@@ -30,7 +30,7 @@ val gitCommitCount: Int = providers.exec {
 }.standardOutput.asText.get().trim().toInt()
 
 android {
-    namespace = "com.jonatanbengtsson.gymprogresstracker"
+    namespace = "com.jonatanbengtsson.liftnotes"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -38,6 +38,7 @@ android {
     }
 
     defaultConfig {
+        // Android treats an app with another ID as a different one, so installed apps would no longer get updates.
         applicationId = "com.jonatanbengtsson.gymprogresstracker"
         minSdk = 36
         targetSdk = 37

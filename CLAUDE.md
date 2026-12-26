@@ -17,6 +17,24 @@ A comment is still worth writing when it states what something is or does (a KDo
 
 When unsure, leave the comment out.
 
+# App components
+
+Things that look the same must behave the same, wherever they are in the app. A workout or a measurement is shown by one shared composable on every screen, with the same content, the same tap action and the same confirmation before something is lost. Anything else is confusing.
+
+- Look for an existing component before writing one. Those that aren't about one kind of thing, such as `ConfirmationDialog`, `NameDialog` and `SecondaryText`, are directly in `ui/`.
+- Extend the shared component instead of making a variant for one screen.
+- When changing how something looks or behaves, change every screen that has it, even if only one was mentioned.
+
+What a friend has logged looks the same as the user's own but can't be edited, so leave out those actions there.
+
+# API design
+
+The API exposes resources, such as `/workouts`, `/measurements` and `/exercises`, and knows nothing about the app's screens. The app fetches the resources it needs and puts them together itself.
+
+- Don't add endpoints for a screen, such as `/feed` or `/history`. The feed is the friends' workouts and measurements, merged and sorted in the app.
+- When a screen needs something the API can't give, add a general filter or field to the resource, such as `user_id`, `until` and `limit` on `GET /workouts`.
+- Don't have two endpoints that return the same thing.
+
 # App database version
 
 Only raise the version in `GymDatabase.kt` when the current one has been released, i.e. is in the latest `v*` tag. Check with:

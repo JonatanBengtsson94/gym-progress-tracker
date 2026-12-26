@@ -81,6 +81,10 @@ Debug builds talk to `http://10.0.2.2:8080`, which is the host machine as seen f
 
 Plain HTTP is only allowed in debug builds.
 
+On Android 17 (API 37) or newer, both the emulator and a physical device need permission to reach your machine, or logging in fails with "Could not reach the server". Grant it once the app is installed, and again if you clear its data or reinstall it:
+
+    adb shell pm grant com.jonatanbengtsson.gymprogresstracker.debug android.permission.ACCESS_LOCAL_NETWORK
+
 #### Run
 Open `android/` in Android Studio and run the `app` configuration, or from `android/`:
 

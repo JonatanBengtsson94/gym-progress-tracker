@@ -28,8 +28,8 @@ class UserScreenTest {
     private class FakeSessionRepository(session: SessionState) : SessionRepository {
         override val session = MutableStateFlow(session)
 
-        override suspend fun logIn(username: String, sessionId: String) {
-            session.value = SessionState.LoggedIn(sessionId, username)
+        override suspend fun logIn(username: String, userId: Int, sessionId: String) {
+            session.value = SessionState.LoggedIn(sessionId, userId, username)
         }
 
         override suspend fun endSession(sessionId: String) = error("Not used on the user screen")
@@ -67,7 +67,7 @@ class UserScreenTest {
     fun loggingInHidesTheButton() {
         setContent(SessionState.LoggedOut("alice"))
 
-        composeRule.runOnIdle { sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice") }
+        composeRule.runOnIdle { sessionRepository.session.value = SessionState.LoggedIn("session-123", 1, "alice") }
 
         composeRule.onNodeWithText(str(R.string.user_logged_in_as)).assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.user_log_in_to_sync)).assertDoesNotExist()
@@ -75,7 +75,7 @@ class UserScreenTest {
 
     @Test
     fun showsASyncInProgress() {
-        setContent(SessionState.LoggedIn("session-123", "alice"))
+        setContent(SessionState.LoggedIn("session-123", 1, "alice"))
 
         composeRule.runOnIdle { syncState.value = AutoSyncState(isSyncing = true) }
 

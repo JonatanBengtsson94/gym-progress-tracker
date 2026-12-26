@@ -24,12 +24,12 @@ type Filter struct {
 }
 
 // ParseFilter reads the filter from the request's query parameters, writing a BadRequest response and
-// returning ok=false if one is invalid. All are optional:
+// returning ok=false if one is invalid or user_id is missing:
 //
-//   - user_id is whose things to list, and can be repeated. Without it they are userId's own.
-//   - until is an RFC 3339 time, which leaves out things from after it.
-//   - limit is the most things to list, at least 1.
-func ParseFilter(w http.ResponseWriter, r *http.Request, userId uint32) (filter Filter, ok bool) {
+//   - user_id is whose things to list. It's required, and can be repeated.
+//   - until is an RFC 3339 time, which leaves out things from after it. It's optional.
+//   - limit is the most things to list, at least 1. It's optional.
+func ParseFilter(w http.ResponseWriter, r *http.Request) (filter Filter, ok bool) {
 	query := r.URL.Query()
 
 	for _, value := range query["user_id"] {
@@ -41,7 +41,8 @@ func ParseFilter(w http.ResponseWriter, r *http.Request, userId uint32) (filter 
 		filter.UserIds = append(filter.UserIds, id)
 	}
 	if len(filter.UserIds) == 0 {
-		filter.UserIds = []uint32{userId}
+		http.Error(w, "user_id is required", http.StatusBadRequest)
+		return Filter{}, false
 	}
 
 	if query.Has("until") {

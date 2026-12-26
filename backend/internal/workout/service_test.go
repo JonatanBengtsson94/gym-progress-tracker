@@ -17,23 +17,18 @@ import (
 )
 
 type mockWorkoutRepository struct {
-	getWorkoutFunc    func(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error)
-	getWorkoutsFunc   func(ctx context.Context, filter listing.Filter) ([]workout.Workout, error)
-	getByTemplateFunc func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error)
+	getWorkoutFunc    func(ctx context.Context, workoutId uuid.UUID) (workout.Workout, error)
+	getWorkoutsFunc   func(ctx context.Context, filter workout.Filter) ([]workout.Workout, error)
 	putWorkoutFunc    func(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error)
 	deleteWorkoutFunc func(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
 
-func (m *mockWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error) {
-	return m.getWorkoutFunc(ctx, userId, workoutId)
+func (m *mockWorkoutRepository) GetWorkoutByWorkoutId(ctx context.Context, workoutId uuid.UUID) (workout.Workout, error) {
+	return m.getWorkoutFunc(ctx, workoutId)
 }
 
-func (m *mockWorkoutRepository) GetWorkouts(ctx context.Context, filter listing.Filter) ([]workout.Workout, error) {
+func (m *mockWorkoutRepository) GetWorkouts(ctx context.Context, filter workout.Filter) ([]workout.Workout, error) {
 	return m.getWorkoutsFunc(ctx, filter)
-}
-
-func (m *mockWorkoutRepository) GetWorkoutsByUserIdAndTemplateId(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-	return m.getByTemplateFunc(ctx, userId, templateId)
 }
 
 func (m *mockWorkoutRepository) PutWorkout(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error) {
@@ -51,17 +46,15 @@ func TestWorkoutService_GetWorkout(t *testing.T) {
 	expected := workout.Workout{
 		WorkoutId:   wantWorkoutId,
 		CompletedAt: time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC),
-		Template:    template.Template{TemplateName: "Push Day"},
+		Template:    template.Template{UserId: wantUserId, TemplateName: "Push Day"},
 		Sets: []set.Set{
 			{Reps: 8, WeightGrams: 60000},
 		},
 	}
 
-	var gotUserId uint32
 	var gotWorkoutId uuid.UUID
 	repo := &mockWorkoutRepository{
-		getWorkoutFunc: func(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error) {
-			gotUserId = userId
+		getWorkoutFunc: func(ctx context.Context, workoutId uuid.UUID) (workout.Workout, error) {
 			gotWorkoutId = workoutId
 			return expected, nil
 		},
@@ -74,9 +67,6 @@ func TestWorkoutService_GetWorkout(t *testing.T) {
 		t.Fatalf("GetWorkout returned error: %v", err)
 	}
 
-	if gotUserId != wantUserId {
-		t.Errorf("expected repo to receive userId %d, got %d", wantUserId, gotUserId)
-	}
 	if gotWorkoutId != wantWorkoutId {
 		t.Errorf("expected repo to receive workoutId %v, got %v", wantWorkoutId, gotWorkoutId)
 	}
@@ -100,7 +90,7 @@ func TestWorkoutService_GetWorkout_RepoError(t *testing.T) {
 	wantErr := workout.ErrWorkoutNotFound
 
 	repo := &mockWorkoutRepository{
-		getWorkoutFunc: func(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error) {
+		getWorkoutFunc: func(ctx context.Context, workoutId uuid.UUID) (workout.Workout, error) {
 			return workout.Workout{}, wantErr
 		},
 	}
@@ -263,10 +253,13 @@ func TestWorkoutService_GetWorkouts(t *testing.T) {
 		{WorkoutId: testutil.Id(1), CompletedAt: time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC), Template: template.Template{TemplateId: testutil.Id(1), TemplateName: "Push Day"}},
 	}
 
-	filter := listing.Filter{UserIds: []uint32{wantUserId}, Until: new(time.Date(2024, 1, 17, 0, 0, 0, 0, time.UTC)), Limit: new(2)}
-	var gotFilter listing.Filter
+	filter := workout.Filter{
+		Filter:     listing.Filter{UserIds: []uint32{wantUserId}, Until: new(time.Date(2024, 1, 17, 0, 0, 0, 0, time.UTC)), Limit: new(2)},
+		TemplateId: new(testutil.Id(1)),
+	}
+	var gotFilter workout.Filter
 	repo := &mockWorkoutRepository{
-		getWorkoutsFunc: func(ctx context.Context, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, filter workout.Filter) ([]workout.Workout, error) {
 			gotFilter = filter
 			return expected, nil
 		},
@@ -291,68 +284,16 @@ func TestWorkoutService_GetWorkouts_RepositoryError(t *testing.T) {
 	ctx := t.Context()
 	wantErr := errors.New("db exploded")
 	repo := &mockWorkoutRepository{
-		getWorkoutsFunc: func(ctx context.Context, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, filter workout.Filter) ([]workout.Workout, error) {
 			return nil, wantErr
 		},
 	}
 
 	service := workout.NewWorkoutService(repo, nil)
 
-	_, err := service.GetWorkouts(ctx, 1, listing.Filter{UserIds: []uint32{1}})
+	_, err := service.GetWorkouts(ctx, 1, workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}}})
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("Expected %v, got %v", wantErr, err)
-	}
-}
-
-func TestWorkoutService_GetWorkoutsByTemplate(t *testing.T) {
-	ctx := t.Context()
-	const wantUserId = 1
-	wantTemplateId := testutil.Id(3)
-	expected := []workout.Workout{
-		{WorkoutId: testutil.Id(2), CompletedAt: time.Date(2024, 1, 16, 10, 0, 0, 0, time.UTC), Template: template.Template{TemplateId: wantTemplateId, TemplateName: "Push Day"}},
-		{WorkoutId: testutil.Id(1), CompletedAt: time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC), Template: template.Template{TemplateId: wantTemplateId, TemplateName: "Push Day"}},
-	}
-
-	var gotUserId uint32
-	var gotTemplateId uuid.UUID
-	repo := &mockWorkoutRepository{
-		getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-			gotUserId, gotTemplateId = userId, templateId
-			return expected, nil
-		},
-	}
-
-	service := workout.NewWorkoutService(repo, nil)
-
-	got, err := service.GetWorkoutsByTemplate(ctx, wantUserId, wantTemplateId)
-	if err != nil {
-		t.Fatalf("GetWorkoutsByTemplate returned error: %v", err)
-	}
-
-	if gotUserId != wantUserId || gotTemplateId != wantTemplateId {
-		t.Errorf("expected repo to receive userId %d and templateId %v, got %d and %v", wantUserId, wantTemplateId, gotUserId, gotTemplateId)
-	}
-	if len(got) != len(expected) || got[0].WorkoutId != testutil.Id(2) || got[1].WorkoutId != testutil.Id(1) {
-		t.Errorf("GetWorkoutsByTemplate() = %+v, want %+v (in the repository's order)", got, expected)
-	}
-}
-
-func TestWorkoutService_GetWorkoutsByTemplate_RepositoryErrors(t *testing.T) {
-	for _, wantErr := range []error{workout.ErrTemplateNotFound, errors.New("db exploded")} {
-		t.Run(wantErr.Error(), func(t *testing.T) {
-			repo := &mockWorkoutRepository{
-				getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-					return nil, wantErr
-				},
-			}
-
-			service := workout.NewWorkoutService(repo, nil)
-
-			_, err := service.GetWorkoutsByTemplate(t.Context(), 1, testutil.Id(3))
-			if !errors.Is(err, wantErr) {
-				t.Fatalf("Expected %v, got %v", wantErr, err)
-			}
-		})
 	}
 }
 
@@ -362,6 +303,46 @@ type mockFriendRepository struct {
 
 func (m *mockFriendRepository) AreFriends(ctx context.Context, userId uint32, otherId uint32) (bool, error) {
 	return m.areFriendsFunc(ctx, userId, otherId)
+}
+
+func TestWorkoutService_GetWorkout_OnlyOfFriends(t *testing.T) {
+	dbErr := errors.New("db exploded")
+	for name, tt := range map[string]struct {
+		areFriends bool
+		friendsErr error
+		wantErr    error
+	}{
+		"friend":         {areFriends: true},
+		"not a friend":   {areFriends: false, wantErr: workout.ErrWorkoutNotFound},
+		"friends failed": {friendsErr: dbErr, wantErr: dbErr},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &mockWorkoutRepository{
+				getWorkoutFunc: func(ctx context.Context, workoutId uuid.UUID) (workout.Workout, error) {
+					return workout.Workout{WorkoutId: workoutId, Template: template.Template{UserId: 2}}, nil
+				},
+			}
+			friendRepo := &mockFriendRepository{
+				areFriendsFunc: func(ctx context.Context, userId uint32, otherId uint32) (bool, error) {
+					if userId != 1 || otherId != 2 {
+						t.Errorf("expected to check users 1 and 2, got %d and %d", userId, otherId)
+					}
+					return tt.areFriends, tt.friendsErr
+				},
+			}
+
+			got, err := workout.NewWorkoutService(repo, friendRepo).GetWorkout(t.Context(), 1, testutil.Id(42))
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
+			}
+			if tt.wantErr == nil && got.WorkoutId != testutil.Id(42) {
+				t.Errorf("expected the friend's workout, got %+v", got)
+			}
+			if tt.wantErr != nil && got.WorkoutId != uuid.Nil() {
+				t.Errorf("expected no workout with the error, got %+v", got)
+			}
+		})
+	}
 }
 
 func TestWorkoutService_GetWorkouts_OnlyOfFriends(t *testing.T) {
@@ -374,7 +355,7 @@ func TestWorkoutService_GetWorkouts_OnlyOfFriends(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := &mockWorkoutRepository{
-				getWorkoutsFunc: func(ctx context.Context, filter listing.Filter) ([]workout.Workout, error) {
+				getWorkoutsFunc: func(ctx context.Context, filter workout.Filter) ([]workout.Workout, error) {
 					if tt.wantErr != nil {
 						t.Error("the workouts should not be read")
 					}
@@ -387,7 +368,7 @@ func TestWorkoutService_GetWorkouts_OnlyOfFriends(t *testing.T) {
 				},
 			}
 
-			got, err := workout.NewWorkoutService(repo, friendRepo).GetWorkouts(t.Context(), 1, listing.Filter{UserIds: []uint32{2}})
+			got, err := workout.NewWorkoutService(repo, friendRepo).GetWorkouts(t.Context(), 1, workout.Filter{Filter: listing.Filter{UserIds: []uint32{2}}})
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("expected error %v, got %v", tt.wantErr, err)
 			}

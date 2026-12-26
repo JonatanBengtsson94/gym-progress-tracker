@@ -22,7 +22,7 @@ class FriendsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", "alice"))
+    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice"))
     private val friendsRepository = FakeFriendsRepository()
     private val bob = Friend(2, "bob", "Bob", "Brown")
 
@@ -54,7 +54,7 @@ class FriendsViewModelTest {
         assertEquals(FriendsUiState(), viewModel.uiState)
         assertEquals(emptyList<String>(), friendsRepository.calls)
 
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
+        sessionRepository.session.value = SessionState.LoggedIn("session-123", 1, "alice")
 
         assertTrue(viewModel.uiState.isLoggedIn)
         assertEquals(listOf("refresh"), friendsRepository.calls)

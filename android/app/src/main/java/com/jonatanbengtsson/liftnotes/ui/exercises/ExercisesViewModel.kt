@@ -32,7 +32,6 @@ class ExercisesViewModel(private val exercisesRepository: ExercisesRepository) :
         viewModelScope.launch {
             exercisesRepository.ownExerciseIds.collect { ids -> uiState = uiState.copy(ownExerciseIds = ids) }
         }
-        viewModelScope.launch { exercisesRepository.fetchGlobalIfNoneStored() }
     }
 
     /** Creates one of the user's own exercises named [name], unless there's one with that name already. */

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -25,8 +24,7 @@ import (
 
 type mockWorkoutService struct {
 	getWorkoutFunc    func(ctx context.Context, userId uint32, workoutId uuid.UUID) (workout.Workout, error)
-	getWorkoutsFunc   func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error)
-	getByTemplateFunc func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error)
+	getWorkoutsFunc   func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error)
 	putWorkoutFunc    func(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error)
 	deleteWorkoutFunc func(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
@@ -35,12 +33,8 @@ func (m *mockWorkoutService) GetWorkout(ctx context.Context, userId uint32, work
 	return m.getWorkoutFunc(ctx, userId, workoutId)
 }
 
-func (m *mockWorkoutService) GetWorkouts(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+func (m *mockWorkoutService) GetWorkouts(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 	return m.getWorkoutsFunc(ctx, userId, filter)
-}
-
-func (m *mockWorkoutService) GetWorkoutsByTemplate(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-	return m.getByTemplateFunc(ctx, userId, templateId)
 }
 
 func (m *mockWorkoutService) PutWorkout(ctx context.Context, userId uint32, w workout.Workout) (workout.Workout, bool, error) {
@@ -568,7 +562,7 @@ func TestWorkoutHandler_PutWorkout_ServiceErrors(t *testing.T) {
 		{"missing template", template.ErrTemplateNameRequired, http.StatusBadRequest},
 		{"template name too long", template.ErrTemplateNameTooLong, http.StatusBadRequest},
 		{"unknown exercise", workout.ErrExerciseNotFound, http.StatusBadRequest},
-		{"unknown template", workout.ErrTemplateNotFound, http.StatusNotFound},
+		{"unknown template", workout.ErrTemplateNotFound, http.StatusBadRequest},
 		{"duplicate template name", template.ErrTemplateAlreadyExists, http.StatusConflict},
 		{"workout id taken", workout.ErrWorkoutIdTaken, http.StatusConflict},
 		{"unexpected error", errors.New("db exploded"), http.StatusInternalServerError},
@@ -597,7 +591,7 @@ func TestWorkoutHandler_PutWorkout_ServiceErrors(t *testing.T) {
 }
 
 func newGetWorkoutsRequest(userId uint32, authenticated bool) *http.Request {
-	req := httptest.NewRequest(http.MethodGet, "/workouts", nil)
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/workouts?user_id=%d", userId), nil)
 	if authenticated {
 		req = req.WithContext(identity.ContextWithUserId(req.Context(), userId))
 	}
@@ -614,7 +608,7 @@ func TestWorkoutHandler_GetWorkouts_Success(t *testing.T) {
 
 	var gotUserId uint32
 	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 			gotUserId = userId
 			return serviceWorkouts, nil
 		},
@@ -659,7 +653,7 @@ func TestWorkoutHandler_GetWorkouts_Success(t *testing.T) {
 
 func TestWorkoutHandler_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testing.T) {
 	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 			return []workout.Workout{{
 				WorkoutId:   testutil.Id(1),
 				StartedAt:   time.Date(2024, 1, 15, 9, 0, 0, 0, time.UTC),
@@ -720,7 +714,7 @@ func TestWorkoutHandler_GetWorkouts_EmptyListIsEmptyArray(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			service := &mockWorkoutService{
-				getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+				getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 					return serviceResult, nil
 				},
 			}
@@ -747,7 +741,7 @@ func TestWorkoutHandler_GetWorkouts_EmptyListIsEmptyArray(t *testing.T) {
 
 func TestWorkoutHandler_GetWorkouts_Unauthorized(t *testing.T) {
 	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 			t.Fatal("GetWorkouts should not be called without an authenticated user")
 			return nil, nil
 		},
@@ -767,7 +761,7 @@ func TestWorkoutHandler_GetWorkouts_Unauthorized(t *testing.T) {
 
 func TestWorkoutHandler_GetWorkouts_ServiceError(t *testing.T) {
 	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 			return nil, errors.New("db exploded")
 		},
 	}
@@ -784,268 +778,20 @@ func TestWorkoutHandler_GetWorkouts_ServiceError(t *testing.T) {
 	}
 }
 
-func newGetWorkoutsByTemplateRequest(userId uint32, templateId string, authenticated bool) *http.Request {
-	req := httptest.NewRequest(http.MethodGet, "/workouts?template_id="+url.QueryEscape(templateId), nil)
-	if authenticated {
-		req = req.WithContext(identity.ContextWithUserId(req.Context(), userId))
-	}
-	return req
-}
-
-func TestWorkoutHandler_GetWorkouts_ByTemplate_Success(t *testing.T) {
-	newest := time.Date(2024, 1, 16, 10, 0, 0, 0, time.UTC)
-	oldest := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
-	serviceWorkouts := []workout.Workout{
-		{WorkoutId: testutil.Id(2), CompletedAt: newest, Template: template.Template{TemplateId: testutil.Id(3), TemplateName: "Push Day"}},
-		{WorkoutId: testutil.Id(1), CompletedAt: oldest, Template: template.Template{TemplateId: testutil.Id(3), TemplateName: "Push Day"}},
-	}
-
-	var gotUserId uint32
-	var gotTemplateId uuid.UUID
-	service := &mockWorkoutService{
-		getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-			gotUserId, gotTemplateId = userId, templateId
-			return serviceWorkouts, nil
-		},
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
-			t.Fatal("GetWorkouts should not be called when filtering by template")
-			return nil, nil
-		},
-	}
-
-	handler := workout.NewWorkoutHandler(service)
-
-	req := newGetWorkoutsByTemplateRequest(1, testutil.Id(3).String(), true)
-	rec := httptest.NewRecorder()
-
-	handler.GetWorkouts(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("Expected status 200, got %d", res.StatusCode)
-	}
-	if ct := res.Header.Get("Content-Type"); ct != "application/json" {
-		t.Errorf("Expected Content-Type application/json, got %q", ct)
-	}
-	if gotUserId != 1 || gotTemplateId != testutil.Id(3) {
-		t.Errorf("expected service to receive userId 1 and templateId 3, got %d and %v", gotUserId, gotTemplateId)
-	}
-
-	var got workout.WorkoutsResponse
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-
-	if len(got.Workouts) != 2 {
-		t.Fatalf("expected 2 workouts, got %d: %+v", len(got.Workouts), got.Workouts)
-	}
-	first, second := got.Workouts[0], got.Workouts[1]
-	if first.WorkoutId != testutil.Id(2) || first.TemplateId != testutil.Id(3) || first.TemplateName != "Push Day" || !first.CompletedAt.Equal(newest) {
-		t.Errorf("unexpected first workout: %+v", first)
-	}
-	if second.WorkoutId != testutil.Id(1) || second.TemplateId != testutil.Id(3) || second.TemplateName != "Push Day" || !second.CompletedAt.Equal(oldest) {
-		t.Errorf("unexpected second workout: %+v", second)
-	}
-}
-
-func TestWorkoutHandler_GetWorkouts_ByTemplate_ResponseContainsOnlyExpectedFields(t *testing.T) {
-	service := &mockWorkoutService{
-		getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-			return []workout.Workout{{
-				WorkoutId:   testutil.Id(1),
-				StartedAt:   time.Date(2024, 1, 15, 9, 0, 0, 0, time.UTC),
-				CompletedAt: time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC),
-				Template:    template.Template{TemplateId: testutil.Id(3), TemplateName: "Push Day", UserId: 99},
-				Sets: []set.Set{
-					{Exercise: exercise.Exercise{ExerciseId: testutil.Id(1), ExerciseName: "Bench Press"}, Reps: 8, WeightGrams: 60000},
-				},
-			}}, nil
-		},
-	}
-
-	handler := workout.NewWorkoutHandler(service)
-
-	req := newGetWorkoutsByTemplateRequest(1, testutil.Id(3).String(), true)
-	rec := httptest.NewRecorder()
-
-	handler.GetWorkouts(rec, req)
-
-	var got map[string][]map[string]any
-	if err := json.NewDecoder(rec.Result().Body).Decode(&got); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-
-	if len(got) != 1 || len(got["workouts"]) != 1 {
-		t.Fatalf("Expected an envelope with exactly one workout, got %v", got)
-	}
-
-	want := map[string]any{
-		"workout_id":    "00000000-0000-0000-0000-000000000001",
-		"user_id":       99.0,
-		"template_id":   "00000000-0000-0000-0000-000000000003",
-		"template_name": "Push Day",
-		"started_at":    "2024-01-15T09:00:00Z",
-		"completed_at":  "2024-01-15T10:00:00Z",
-		"exercises": []any{map[string]any{
-			"exercise_id":   "00000000-0000-0000-0000-000000000001",
-			"exercise_name": "Bench Press",
-			"sets":          []any{map[string]any{"reps": 8.0, "weight_grams": 60000.0}},
-		}},
-	}
-	if !reflect.DeepEqual(got["workouts"][0], want) {
-		t.Errorf("GetWorkouts() response fields = %v, want exactly %v", got["workouts"][0], want)
-	}
-}
-
-func TestWorkoutHandler_GetWorkouts_ByTemplate_EmptyListIsEmptyArray(t *testing.T) {
-	for name, serviceResult := range map[string][]workout.Workout{
-		"nil":   nil,
-		"empty": {},
-	} {
-		t.Run(name, func(t *testing.T) {
-			service := &mockWorkoutService{
-				getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-					return serviceResult, nil
-				},
-			}
-
-			handler := workout.NewWorkoutHandler(service)
-
-			req := newGetWorkoutsByTemplateRequest(1, testutil.Id(3).String(), true)
-			rec := httptest.NewRecorder()
-
-			handler.GetWorkouts(rec, req)
-
-			if rec.Result().StatusCode != http.StatusOK {
-				t.Fatalf("Expected status 200, got %d", rec.Result().StatusCode)
-			}
-
-			var got map[string]any
-			if err := json.NewDecoder(rec.Result().Body).Decode(&got); err != nil {
-				t.Fatalf("Failed to decode response body: %v", err)
-			}
-
-			workouts, ok := got["workouts"].([]any)
-			if !ok || len(workouts) != 0 {
-				t.Errorf("Expected \"workouts\" to be an empty array, got %#v", got["workouts"])
-			}
-		})
-	}
-}
-
-func TestWorkoutHandler_GetWorkouts_ByTemplate_Unauthorized(t *testing.T) {
-	service := &mockWorkoutService{
-		getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-			t.Fatal("GetWorkoutsByTemplate should not be called without an authenticated user")
-			return nil, nil
-		},
-	}
-
-	handler := workout.NewWorkoutHandler(service)
-
-	req := newGetWorkoutsByTemplateRequest(0, testutil.Id(3).String(), false)
-	rec := httptest.NewRecorder()
-
-	handler.GetWorkouts(rec, req)
-
-	if rec.Result().StatusCode != http.StatusUnauthorized {
-		t.Fatalf("Expected status 401, got %d", rec.Result().StatusCode)
-	}
-}
-
-func TestWorkoutHandler_GetWorkouts_ByTemplate_InvalidTemplateId(t *testing.T) {
-	for _, templateId := range []string{"abc", "1", ""} {
-		t.Run(templateId, func(t *testing.T) {
-			service := &mockWorkoutService{
-				getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-					t.Fatal("GetWorkoutsByTemplate should not be called with an invalid template id")
-					return nil, nil
-				},
-			}
-
-			handler := workout.NewWorkoutHandler(service)
-
-			req := newGetWorkoutsByTemplateRequest(1, templateId, true)
-			rec := httptest.NewRecorder()
-
-			handler.GetWorkouts(rec, req)
-
-			if rec.Result().StatusCode != http.StatusBadRequest {
-				t.Fatalf("Expected status 400, got %d", rec.Result().StatusCode)
-			}
-		})
-	}
-}
-
-func TestWorkoutHandler_GetWorkouts_ByTemplate_ServiceErrors(t *testing.T) {
-	tests := []struct {
-		name       string
-		err        error
-		wantStatus int
-	}{
-		{"template not found", workout.ErrTemplateNotFound, http.StatusNotFound},
-		{"wrapped template not found", fmt.Errorf("lookup: %w", workout.ErrTemplateNotFound), http.StatusNotFound},
-		{"unexpected", errors.New("db exploded"), http.StatusInternalServerError},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			service := &mockWorkoutService{
-				getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-					return nil, tt.err
-				},
-			}
-
-			handler := workout.NewWorkoutHandler(service)
-
-			req := newGetWorkoutsByTemplateRequest(1, testutil.Id(3).String(), true)
-			rec := httptest.NewRecorder()
-
-			handler.GetWorkouts(rec, req)
-
-			if rec.Result().StatusCode != tt.wantStatus {
-				t.Fatalf("Expected status %d, got %d", tt.wantStatus, rec.Result().StatusCode)
-			}
-		})
-	}
-}
-
-func TestWorkoutHandler_GetWorkouts_WithoutTemplateIdIsUnfiltered(t *testing.T) {
-	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
-			return nil, nil
-		},
-		getByTemplateFunc: func(ctx context.Context, userId uint32, templateId uuid.UUID) ([]workout.Workout, error) {
-			t.Fatal("GetWorkoutsByTemplate should not be called without a template_id")
-			return nil, nil
-		},
-	}
-
-	handler := workout.NewWorkoutHandler(service)
-
-	req := newGetWorkoutsRequest(1, true)
-	rec := httptest.NewRecorder()
-
-	handler.GetWorkouts(rec, req)
-
-	if rec.Result().StatusCode != http.StatusOK {
-		t.Fatalf("Expected status 200, got %d", rec.Result().StatusCode)
-	}
-}
-
 func TestWorkoutHandler_GetWorkouts_Filter(t *testing.T) {
 	until := time.Date(2024, 1, 16, 10, 0, 0, 0, time.UTC)
-	want := listing.Filter{UserIds: []uint32{2, 3}, Until: &until, Limit: new(30)}
-	var got listing.Filter
+	want := workout.Filter{
+		Filter:     listing.Filter{UserIds: []uint32{2, 3}, Until: &until, Limit: new(30)},
+		TemplateId: new(testutil.Id(3)),
+	}
+	var got workout.Filter
 	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 			got = filter
 			return nil, nil
 		},
 	}
-	req := httptest.NewRequest(http.MethodGet, "/workouts?user_id=2&user_id=3&until=2024-01-16T10:00:00Z&limit=30", nil)
+	req := httptest.NewRequest(http.MethodGet, "/workouts?user_id=2&user_id=3&until=2024-01-16T10:00:00Z&limit=30&template_id="+testutil.Id(3).String(), nil)
 	rec := httptest.NewRecorder()
 
 	workout.NewWorkoutHandler(service).GetWorkouts(rec, req.WithContext(identity.ContextWithUserId(req.Context(), 1)))
@@ -1059,17 +805,30 @@ func TestWorkoutHandler_GetWorkouts_Filter(t *testing.T) {
 }
 
 func TestWorkoutHandler_GetWorkouts_FilterErrors(t *testing.T) {
+	template := "template_id=" + testutil.Id(3).String()
+	own := "user_id=1&"
 	for name, tt := range map[string]struct {
 		query      string
 		err        error
 		wantStatus int
 	}{
-		"not friends":  {"user_id=2", listing.ErrNotFriends, http.StatusForbidden},
-		"invalid user": {"user_id=abc", nil, http.StatusBadRequest},
+		"not friends":               {"user_id=2", listing.ErrNotFriends, http.StatusForbidden},
+		"invalid user":              {"user_id=abc", nil, http.StatusBadRequest},
+		"no user":                   {template, nil, http.StatusBadRequest},
+		"template not found":        {own + template, workout.ErrTemplateNotFound, http.StatusNotFound},
+		"invalid template":          {own + "template_id=abc", nil, http.StatusBadRequest},
+		"numeric template":          {own + "template_id=1", nil, http.StatusBadRequest},
+		"empty template":            {own + "template_id=", nil, http.StatusBadRequest},
+		"invalid user of template":  {template + "&user_id=abc", nil, http.StatusBadRequest},
+		"invalid until of template": {own + template + "&until=abc", nil, http.StatusBadRequest},
+		"invalid limit of template": {own + template + "&limit=abc", nil, http.StatusBadRequest},
 	} {
 		t.Run(name, func(t *testing.T) {
 			service := &mockWorkoutService{
-				getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+				getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
+					if tt.err == nil {
+						t.Error("GetWorkouts should not be called with an invalid filter")
+					}
 					return nil, tt.err
 				},
 			}

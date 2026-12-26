@@ -1,6 +1,8 @@
 package com.jonatanbengtsson.liftnotes.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -41,26 +43,37 @@ class DataStoreSessionRepositoryTest {
     fun `logging in starts a session`() = runTest {
         val repository = repository(backgroundScope)
 
-        repository.logIn("alice", "session-123")
+        repository.logIn("alice", 1, "session-123")
 
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), repository.awaitSession(SessionState.LoggedIn("session-123", "alice")))
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), repository.awaitSession(SessionState.LoggedIn("session-123", 1, "alice")))
     }
 
     @Test
     fun `a session survives a restart`() = runTest {
         val firstRun = newRunScope()
-        repository(firstRun).logIn("alice", "session-123")
+        repository(firstRun).logIn("alice", 1, "session-123")
         firstRun.cancel()
 
         val repository = repository(backgroundScope)
 
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), repository.loadedSession())
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), repository.loadedSession())
+    }
+
+    @Test
+    fun `a saved session without a user id is over, but remembers who the device belongs to`() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        dataStore.edit {
+            it[stringPreferencesKey("session_id")] = "session-123"
+            it[stringPreferencesKey("username")] = "alice"
+        }
+
+        assertEquals(SessionState.LoggedOut("alice"), DataStoreSessionRepository(dataStore, backgroundScope).loadedSession())
     }
 
     @Test
     fun `ending the session logs out but remembers who the device belongs to`() = runTest {
         val repository = repository(backgroundScope)
-        repository.logIn("alice", "session-123")
+        repository.logIn("alice", 1, "session-123")
 
         repository.endSession("session-123")
 
@@ -71,7 +84,7 @@ class DataStoreSessionRepositoryTest {
     fun `who the device belongs to survives a restart`() = runTest {
         val firstRun = newRunScope()
         repository(firstRun).apply {
-            logIn("alice", "session-123")
+            logIn("alice", 1, "session-123")
             endSession("session-123")
         }
         firstRun.cancel()
@@ -84,11 +97,11 @@ class DataStoreSessionRepositoryTest {
     @Test
     fun `ending a session that has been replaced is ignored`() = runTest {
         val repository = repository(backgroundScope)
-        repository.logIn("alice", "session-1")
-        repository.logIn("alice", "session-2")
+        repository.logIn("alice", 1, "session-1")
+        repository.logIn("alice", 1, "session-2")
 
         repository.endSession("session-1")
 
-        assertEquals(SessionState.LoggedIn("session-2", "alice"), repository.awaitSession(SessionState.LoggedIn("session-2", "alice")))
+        assertEquals(SessionState.LoggedIn("session-2", 1, "alice"), repository.awaitSession(SessionState.LoggedIn("session-2", 1, "alice")))
     }
 }

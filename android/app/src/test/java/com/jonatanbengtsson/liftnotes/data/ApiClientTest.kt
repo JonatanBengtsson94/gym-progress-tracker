@@ -19,7 +19,7 @@ import kotlin.uuid.Uuid
 class ApiClientTest {
 
     private lateinit var server: MockWebServer
-    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", "alice"))
+    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice"))
     private lateinit var client: ApiClient
 
     @Before
@@ -93,7 +93,7 @@ class ApiClientTest {
         runCurrent()
         assertFalse(name.isCompleted)
 
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
+        sessionRepository.session.value = SessionState.LoggedIn("session-123", 1, "alice")
         assertEquals(ApiResult.Success("Bench"), name.await())
     }
 
@@ -110,13 +110,13 @@ class ApiClientTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 // The user logs in again while the request is on its way.
-                sessionRepository.session.value = SessionState.LoggedIn("session-456", "alice")
+                sessionRepository.session.value = SessionState.LoggedIn("session-456", 1, "alice")
                 return MockResponse().setResponseCode(401)
             }
         }
 
         assertEquals(ApiResult.Unauthorized, getName())
-        assertEquals(SessionState.LoggedIn("session-456", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-456", 1, "alice"), sessionRepository.session.value)
     }
 
     @Test
@@ -126,7 +126,7 @@ class ApiClientTest {
 
             assertEquals(ApiResult.Rejected(status), getName())
         }
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
     }
 
     @Test
@@ -136,7 +136,7 @@ class ApiClientTest {
 
             assertEquals(ApiResult.ServerError, getName())
         }
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
     }
 
     @Test
@@ -166,6 +166,6 @@ class ApiClientTest {
 
         assertEquals(ApiResult.Unauthorized, client.sendWithoutSession("POST", "/login", JSONObject()) { it.getString("session_id") })
         assertNull(server.takeRequest().getHeader("Authorization"))
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
     }
 }

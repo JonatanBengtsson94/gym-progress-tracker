@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +30,13 @@ import (
 )
 
 var testPool *pgxpool.Pool
+
+// The ids of the seeded users.
+const (
+	aliceId uint32 = 1
+	bobId   uint32 = 2
+	carolId uint32 = 3
+)
 
 // The ids of the global exercises the tests log sets for.
 var benchPressId, dumbbellBenchPressId uuid.UUID
@@ -80,8 +88,6 @@ func newTestRouter(t *testing.T) http.Handler {
 	templateHandler := template.NewTemplateHandler(templateService)
 
 	userRepo := user.NewPostgresUserRepository(testPool)
-	userService := user.NewUserService(userRepo)
-	userHandler := user.NewUserHandler(userService)
 
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
@@ -97,7 +103,7 @@ func newTestRouter(t *testing.T) http.Handler {
 
 	healthHandler := health.NewHealthHandler(testPool)
 
-	return server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
+	return server.NewRouter(exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
 }
 
 func TestIntegration_LoginAndAccessProtectedRoute(t *testing.T) {
@@ -118,6 +124,9 @@ func TestIntegration_LoginAndAccessProtectedRoute(t *testing.T) {
 	if err := json.NewDecoder(loginRes.Body).Decode(&loginResponse); err != nil {
 		t.Fatalf("failed to decode login response: %v", err)
 	}
+	if loginResponse.UserId != aliceId {
+		t.Errorf("expected alice's user id %d, got %d", aliceId, loginResponse.UserId)
+	}
 
 	exercisesReq := httptest.NewRequest(http.MethodGet, "/exercises", nil)
 	exercisesReq.Header.Set("Authorization", "Bearer "+loginResponse.SessionId)
@@ -137,21 +146,16 @@ func TestIntegration_LoginAndAccessProtectedRoute(t *testing.T) {
 	}
 	exercises := exercisesBody.Exercises
 
-	found := false
-	for _, e := range exercises {
-		if e.ExerciseName == "Custom Test Exercise" {
-			found = true
-			break
-		}
+	if want := (exercise.ExerciseResponse{ExerciseId: testutil.Id(1), UserId: new(aliceId), ExerciseName: "Custom Test Exercise"}); !containsExercise(exercises, want) {
+		t.Errorf("expected alice's own exercise %+v, got %+v", want, exercises)
 	}
-	if !found {
-		t.Errorf("expected to find alice's custom exercise, got %+v", exercises)
+	if want := (exercise.ExerciseResponse{ExerciseId: benchPressId, ExerciseName: "Bench Press (Barbell)"}); !containsExercise(exercises, want) {
+		t.Errorf("expected the global exercise %+v, got %+v", want, exercises)
 	}
-	for _, e := range exercises {
-		if e.ExerciseId == benchPressId {
-			t.Errorf("expected only alice's own exercises, got the global %+v", e)
-		}
-	}
+}
+
+func containsExercise(exercises []exercise.ExerciseResponse, want exercise.ExerciseResponse) bool {
+	return slices.ContainsFunc(exercises, func(e exercise.ExerciseResponse) bool { return reflect.DeepEqual(e, want) })
 }
 
 func TestIntegration_Health_NeedsNoToken(t *testing.T) {
@@ -166,28 +170,6 @@ func TestIntegration_Health_NeedsNoToken(t *testing.T) {
 	}
 	if status := decodeBody[health.HealthResponse](t, rec).Status; status != "ok" {
 		t.Errorf("expected status \"ok\", got %q", status)
-	}
-}
-
-func TestIntegration_GlobalExercises_NeedNoToken(t *testing.T) {
-	router := newTestRouter(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/global-exercises", nil)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	if rec.Result().StatusCode != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", rec.Result().StatusCode)
-	}
-
-	exercises := decodeBody[exercise.ExercisesResponse](t, rec).Exercises
-	if len(exercises) != 69 {
-		t.Errorf("expected the 69 global exercises, got %d", len(exercises))
-	}
-	for _, e := range exercises {
-		if e.ExerciseName == "Custom Test Exercise" {
-			t.Errorf("expected no user's own exercises, got %+v", e)
-		}
 	}
 }
 
@@ -256,72 +238,6 @@ func decodeBody[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
 	return body
-}
-
-func TestIntegration_LoginAndGetOwnUser(t *testing.T) {
-	router := newTestRouter(t)
-	token := mustLogin(t, router, "alice", "secret")
-
-	req := httptest.NewRequest(http.MethodGet, "/users/me", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", res.StatusCode)
-	}
-
-	var got user.UserResponse
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatalf("failed to decode user response: %v", err)
-	}
-
-	want := user.UserResponse{UserId: 1, UserName: "alice", FirstName: "Alice", LastName: "Anderson"}
-	if got != want {
-		t.Errorf("GET /users/me = %+v, want %+v", got, want)
-	}
-}
-
-func TestIntegration_GetOwnUser_ScopedToSession(t *testing.T) {
-	router := newTestRouter(t)
-	token := mustLogin(t, router, "bob", "secret")
-
-	req := httptest.NewRequest(http.MethodGet, "/users/me", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", res.StatusCode)
-	}
-
-	var got user.UserResponse
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatalf("failed to decode user response: %v", err)
-	}
-
-	want := user.UserResponse{UserId: 2, UserName: "bob", FirstName: "Bob", LastName: "Brown"}
-	if got != want {
-		t.Errorf("GET /users/me with bob's session = %+v, want %+v", got, want)
-	}
-}
-
-func TestIntegration_GetOwnUser_NoToken(t *testing.T) {
-	router := newTestRouter(t)
-
-	req := httptest.NewRequest(http.MethodGet, "/users/me", nil)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	if rec.Result().StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected status 401, got %d", rec.Result().StatusCode)
-	}
 }
 
 func TestIntegration_CreateExerciseAndSeeItInList(t *testing.T) {
@@ -396,7 +312,7 @@ func TestIntegration_CreateExercise_ExistingName(t *testing.T) {
 		name string
 		want exercise.ExerciseResponse
 	}{
-		{"custom test exercise", exercise.ExerciseResponse{ExerciseId: testutil.Id(1), ExerciseName: "Custom Test Exercise"}},
+		{"custom test exercise", exercise.ExerciseResponse{ExerciseId: testutil.Id(1), UserId: new(aliceId), ExerciseName: "Custom Test Exercise"}},
 		{"bench press (barbell)", exercise.ExerciseResponse{ExerciseId: benchPressId, ExerciseName: "Bench Press (Barbell)"}},
 	}
 
@@ -407,7 +323,7 @@ func TestIntegration_CreateExercise_ExistingName(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Fatalf("expected status 200, got %d", rec.Code)
 			}
-			if got := decodeBody[exercise.ExerciseResponse](t, rec); got != tt.want {
+			if got := decodeBody[exercise.ExerciseResponse](t, rec); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("expected the existing exercise %+v, got %+v", tt.want, got)
 			}
 		})
@@ -428,8 +344,8 @@ func TestIntegration_CreateExercise_SafeToRetry(t *testing.T) {
 	if first.Body.String() != retry.Body.String() {
 		t.Errorf("expected the retry to return the same exercise, got %q and %q", first.Body.String(), retry.Body.String())
 	}
-	want := exercise.ExerciseResponse{ExerciseId: exerciseId, ExerciseName: "Zercher Squat"}
-	if got := decodeBody[exercise.ExerciseResponse](t, first); got != want {
+	want := exercise.ExerciseResponse{ExerciseId: exerciseId, UserId: new(aliceId), ExerciseName: "Zercher Squat"}
+	if got := decodeBody[exercise.ExerciseResponse](t, first); !reflect.DeepEqual(got, want) {
 		t.Errorf("expected %+v, got %+v", want, got)
 	}
 }
@@ -451,7 +367,7 @@ func TestIntegration_CreateExercise_OfflineOnTwoDevices(t *testing.T) {
 		t.Fatalf("expected the phone to get the existing exercise with status 200, got %d", rec.Code)
 	}
 	got := decodeBody[exercise.ExerciseResponse](t, rec)
-	if want := (exercise.ExerciseResponse{ExerciseId: tabletId, ExerciseName: "Cossack Squat"}); got != want {
+	if want := (exercise.ExerciseResponse{ExerciseId: tabletId, UserId: new(aliceId), ExerciseName: "Cossack Squat"}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("expected the tablet's exercise %+v, got %+v", want, got)
 	}
 
@@ -747,8 +663,8 @@ func TestIntegration_PutNewWorkout_OtherUsersTemplate(t *testing.T) {
 
 	rec := putWorkout(router, token, uuid.NewV7(), createPushWorkoutBody())
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("expected status 404, got %d", rec.Code)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected status 400, got %d", rec.Code)
 	}
 }
 
@@ -822,6 +738,7 @@ func TestIntegration_PutWorkout_RejectsInvalidValues(t *testing.T) {
 		{"weight above column range", body(pushDay, bench, `{"reps":8,"weight_grams":3000000000}`)},
 		{"numeric exercise id", body(pushDay, "1", `{"reps":8,"weight_grams":60000}`)},
 		{"numeric template id", body("1", bench, `{"reps":8,"weight_grams":60000}`)},
+		{"unknown template", body(fmt.Sprintf("%q", uuid.NewV7()), bench, `{"reps":8,"weight_grams":60000}`)},
 		{"unknown exercise", body(pushDay, fmt.Sprintf("%q", uuid.NewV7()), `{"reps":8,"weight_grams":60000}`)},
 		{"missing started_at", fmt.Sprintf(`{"template_id":%s,"completed_at":"2024-03-02T18:00:00Z","exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
 		{"missing completed_at", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
@@ -865,7 +782,7 @@ func TestIntegration_PutWorkout_SafeToRepeat(t *testing.T) {
 	}
 
 	listed := 0
-	for _, w := range mustListWorkouts(t, router, token).Workouts {
+	for _, w := range mustListWorkouts(t, router, token, aliceId).Workouts {
 		if w.WorkoutId == workoutId {
 			listed++
 		}
@@ -910,28 +827,30 @@ func TestIntegration_PutWorkout_ReplacesAndGetItBack(t *testing.T) {
 	}
 }
 
-func TestIntegration_PutWorkout_IgnoresTemplateFieldsOfExistingWorkout(t *testing.T) {
+func TestIntegration_PutWorkout_MovesToAnotherTemplate(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
-
 	created := mustCreateWorkout(t, router, token, createPushWorkoutBody())
+	templateId := uuid.NewV7()
+	assertStatus(t, putTemplate(router, token, templateId, "Moved To Day"), http.StatusCreated)
 
-	// Sending back a GET response's fields, with a different template, must not swap it.
+	// Sending back a GET response's fields, with a different template_id.
 	rec := putWorkout(router, token, created.WorkoutId, fmt.Sprintf(`{
 		"workout_id": %q,
 		"template_id": %q,
-		"template_name": "Sneaky Day",
+		"template_name": "Push Day",
 		"started_at": "2024-03-01T17:00:00Z",
 		"completed_at": "2024-03-01T18:00:00Z",
 		"exercises": [{"exercise_id": %q, "exercise_name": "Bench Press", "sets": [{"reps": 8, "weight_grams": 60000}]}]
-	}`, uuid.NewV7(), uuid.NewV7(), benchPressId))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", rec.Code)
-	}
+	}`, uuid.NewV7(), templateId, benchPressId))
+	assertStatus(t, rec, http.StatusOK)
 
 	got := mustGetWorkout(t, router, token, created.WorkoutId)
-	if got.WorkoutId != created.WorkoutId || got.TemplateId != testutil.Id(1) || got.TemplateName != "Push Day" {
-		t.Errorf("expected workout and template to be unchanged, got %+v", got)
+	if got.WorkoutId != created.WorkoutId || got.TemplateId != templateId || got.TemplateName != "Moved To Day" {
+		t.Errorf("expected workout %v under the new template, got %+v", created.WorkoutId, got)
+	}
+	if put := decodeBody[workout.WorkoutResponse](t, rec); !reflect.DeepEqual(put, got) {
+		t.Errorf("expected the response to be the stored workout %+v, got %+v", got, put)
 	}
 }
 
@@ -1028,10 +947,10 @@ func createWorkoutBodyAt(completedAt string) string {
 	}`, testutil.Id(1), completed.Add(-time.Hour).Format(time.RFC3339), completedAt, benchPressId)
 }
 
-func mustListWorkouts(t *testing.T, router http.Handler, token string) workout.WorkoutsResponse {
+func mustListWorkouts(t *testing.T, router http.Handler, token string, userId uint32) workout.WorkoutsResponse {
 	t.Helper()
 
-	req := httptest.NewRequest(http.MethodGet, "/workouts", nil)
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/workouts?user_id=%d", userId), nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -1064,7 +983,7 @@ func TestIntegration_GetWorkouts(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 
-	list := mustListWorkouts(t, router, token)
+	list := mustListWorkouts(t, router, token, aliceId)
 
 	// Workout 1 is seeded for alice.
 	i := indexOfWorkout(list, testutil.Id(1))
@@ -1087,7 +1006,7 @@ func TestIntegration_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testing.T
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 
-	req := httptest.NewRequest(http.MethodGet, "/workouts", nil)
+	req := httptest.NewRequest(http.MethodGet, "/workouts?user_id=1", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -1117,7 +1036,7 @@ func TestIntegration_GetWorkouts_NewestFirst(t *testing.T) {
 	older := mustCreateWorkout(t, router, token, createWorkoutBodyAt("2032-05-01T10:00:00Z"))
 	newer := mustCreateWorkout(t, router, token, createWorkoutBodyAt("2032-05-02T10:00:00Z"))
 
-	list := mustListWorkouts(t, router, token)
+	list := mustListWorkouts(t, router, token, aliceId)
 
 	olderAt, newerAt := indexOfWorkout(list, older.WorkoutId), indexOfWorkout(list, newer.WorkoutId)
 	if olderAt == -1 || newerAt == -1 {
@@ -1146,7 +1065,7 @@ func TestIntegration_GetWorkouts_ReflectsModifiedCompletedAt(t *testing.T) {
 		t.Fatalf("expected modify status 200, got %d", rec.Result().StatusCode)
 	}
 
-	list := mustListWorkouts(t, router, token)
+	list := mustListWorkouts(t, router, token, aliceId)
 
 	firstAt, secondAt := indexOfWorkout(list, first.WorkoutId), indexOfWorkout(list, second.WorkoutId)
 	if firstAt == -1 || secondAt == -1 {
@@ -1164,11 +1083,11 @@ func TestIntegration_GetWorkouts_OnlyOwnWorkouts(t *testing.T) {
 
 	created := mustCreateWorkout(t, router, aliceToken, createWorkoutBodyAt("2034-05-01T10:00:00Z"))
 
-	if indexOfWorkout(mustListWorkouts(t, router, aliceToken), created.WorkoutId) == -1 {
+	if indexOfWorkout(mustListWorkouts(t, router, aliceToken, aliceId), created.WorkoutId) == -1 {
 		t.Error("expected alice to see her own workout")
 	}
 
-	bobList := mustListWorkouts(t, router, bobToken)
+	bobList := mustListWorkouts(t, router, bobToken, bobId)
 	if indexOfWorkout(bobList, created.WorkoutId) != -1 || indexOfWorkout(bobList, testutil.Id(1)) != -1 {
 		t.Errorf("expected bob not to see alice's workouts, got %+v", bobList.Workouts)
 	}
@@ -1181,7 +1100,7 @@ func TestIntegration_GetWorkouts_OnlyOwnWorkouts(t *testing.T) {
 func TestIntegration_GetWorkouts_NoToken(t *testing.T) {
 	router := newTestRouter(t)
 
-	req := httptest.NewRequest(http.MethodGet, "/workouts", nil)
+	req := httptest.NewRequest(http.MethodGet, "/workouts?user_id=1", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -1259,6 +1178,18 @@ func TestIntegration_ModifyExercise_NameRequired(t *testing.T) {
 	if rec.Result().StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected status 400, got %d", rec.Result().StatusCode)
 	}
+}
+
+func TestIntegration_Exercise_NameLength(t *testing.T) {
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "alice", "secret")
+	longest := strings.Repeat("ö", exercise.MaxExerciseNameLength)
+
+	created := mustCreateExercise(t, router, token, longest)
+	path := "/exercises/" + created.ExerciseId.String()
+
+	assertStatus(t, postExercise(router, token, uuid.NewV7(), longest+"a"), http.StatusBadRequest)
+	assertStatus(t, sendBody(router, http.MethodPut, token, path, fmt.Sprintf(`{"exercise_name":%q}`, longest+"a")), http.StatusBadRequest)
 }
 
 func TestIntegration_ModifyExercise_InvalidExerciseId(t *testing.T) {
@@ -1523,8 +1454,8 @@ func mustGetTemplates(t *testing.T, router http.Handler, token string) template.
 	return body
 }
 
-func listWorkoutsByTemplate(router http.Handler, token string, templateId any) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/workouts?template_id=%v", templateId), nil)
+func listWorkoutsByTemplate(router http.Handler, token string, userId uint32, templateId any) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/workouts?user_id=%d&template_id=%v", userId, templateId), nil)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -1533,10 +1464,10 @@ func listWorkoutsByTemplate(router http.Handler, token string, templateId any) *
 	return rec
 }
 
-func mustListWorkoutsByTemplate(t *testing.T, router http.Handler, token string, templateId uuid.UUID) workout.WorkoutsResponse {
+func mustListWorkoutsByTemplate(t *testing.T, router http.Handler, token string, userId uint32, templateId uuid.UUID) workout.WorkoutsResponse {
 	t.Helper()
 
-	rec := listWorkoutsByTemplate(router, token, templateId)
+	rec := listWorkoutsByTemplate(router, token, userId, templateId)
 	res := rec.Result()
 	defer res.Body.Close()
 
@@ -1565,7 +1496,7 @@ func TestIntegration_GetWorkoutsByTemplate(t *testing.T) {
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 8, "weight_grams": 60000}]}]
 	}`, benchPressId))
 
-	list := mustListWorkoutsByTemplate(t, router, token, testutil.Id(1))
+	list := mustListWorkoutsByTemplate(t, router, token, aliceId, testutil.Id(1))
 
 	olderAt, newerAt := indexOfWorkout(list, older.WorkoutId), indexOfWorkout(list, newer.WorkoutId)
 	if olderAt == -1 || newerAt == -1 || indexOfWorkout(list, testutil.Id(1)) == -1 {
@@ -1583,7 +1514,7 @@ func TestIntegration_GetWorkoutsByTemplate(t *testing.T) {
 		}
 	}
 
-	otherList := mustListWorkoutsByTemplate(t, router, token, other.TemplateId)
+	otherList := mustListWorkoutsByTemplate(t, router, token, aliceId, other.TemplateId)
 	if len(otherList.Workouts) != 1 || otherList.Workouts[0].WorkoutId != other.WorkoutId {
 		t.Errorf("expected only workout %v under the new template, got %+v", other.WorkoutId, otherList.Workouts)
 	}
@@ -1593,7 +1524,7 @@ func TestIntegration_GetWorkoutsByTemplate_ResponseContainsOnlyExpectedFields(t 
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 
-	rec := listWorkoutsByTemplate(router, token, testutil.Id(1))
+	rec := listWorkoutsByTemplate(router, token, aliceId, testutil.Id(1))
 
 	var raw map[string][]map[string]any
 	if err := json.NewDecoder(rec.Result().Body).Decode(&raw); err != nil {
@@ -1619,7 +1550,7 @@ func TestIntegration_GetWorkoutsByTemplate_EmptyTemplate(t *testing.T) {
 		t.Fatalf("create template failed: expected status 201, got %d", rec.Code)
 	}
 
-	list := mustListWorkoutsByTemplate(t, router, token, templateId)
+	list := mustListWorkoutsByTemplate(t, router, token, aliceId, templateId)
 	if list.Workouts == nil || len(list.Workouts) != 0 {
 		t.Errorf("expected an empty array, got %#v", list.Workouts)
 	}
@@ -1633,20 +1564,21 @@ func TestIntegration_GetWorkoutsByTemplate_Errors(t *testing.T) {
 	tests := []struct {
 		name       string
 		token      string
+		userId     uint32
 		templateId any
 		wantStatus int
 	}{
-		{"no token", "", testutil.Id(1), http.StatusUnauthorized},
-		{"other user's template", bobToken, testutil.Id(1), http.StatusNotFound},
-		{"unknown template", aliceToken, uuid.NewV7(), http.StatusNotFound},
-		{"numeric id", aliceToken, 1, http.StatusBadRequest},
-		{"invalid id", aliceToken, "abc", http.StatusBadRequest},
-		{"empty id", aliceToken, "", http.StatusBadRequest},
+		{"no token", "", aliceId, testutil.Id(1), http.StatusUnauthorized},
+		{"other user's template", bobToken, bobId, testutil.Id(1), http.StatusNotFound},
+		{"unknown template", aliceToken, aliceId, uuid.NewV7(), http.StatusNotFound},
+		{"numeric id", aliceToken, aliceId, 1, http.StatusBadRequest},
+		{"invalid id", aliceToken, aliceId, "abc", http.StatusBadRequest},
+		{"empty id", aliceToken, aliceId, "", http.StatusBadRequest},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := listWorkoutsByTemplate(router, tt.token, tt.templateId)
+			rec := listWorkoutsByTemplate(router, tt.token, tt.userId, tt.templateId)
 			if rec.Result().StatusCode != tt.wantStatus {
 				t.Fatalf("expected status %d, got %d", tt.wantStatus, rec.Result().StatusCode)
 			}
@@ -1718,14 +1650,14 @@ func TestIntegration_EditAndDeleteMeasurement(t *testing.T) {
 	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","weight_grams":82000}`); rec.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d: %s", rec.Code, rec.Body)
 	}
-	if got := send(http.MethodGet, "/measurements", "").Body.String(); !strings.Contains(got, `"weight_grams":82000`) || strings.Contains(got, "hips") {
+	if got := send(http.MethodGet, "/measurements?user_id=1", "").Body.String(); !strings.Contains(got, `"weight_grams":82000`) || strings.Contains(got, "hips") {
 		t.Errorf("expected only the edited measurement, got %s", got)
 	}
 
 	if rec := send(http.MethodDelete, path, ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("expected status 204, got %d: %s", rec.Code, rec.Body)
 	}
-	if got := decodeBody[measurement.MeasurementsResponse](t, send(http.MethodGet, "/measurements", "")).Measurements; len(got) != 0 {
+	if got := decodeBody[measurement.MeasurementsResponse](t, send(http.MethodGet, "/measurements?user_id=1", "")).Measurements; len(got) != 0 {
 		t.Errorf("expected no measurements, got %+v", got)
 	}
 }

@@ -15,17 +15,16 @@ import (
 func TestParseFilter(t *testing.T) {
 	until := time.Date(2026, 9, 30, 6, 30, 0, 123000000, time.UTC)
 	for query, want := range map[string]listing.Filter{
-		"":                                       {UserIds: []uint32{1}},
-		"?user_id=2":                             {UserIds: []uint32{2}},
-		"?user_id=2&user_id=3":                   {UserIds: []uint32{2, 3}},
-		"?until=2026-09-30T06:30:00.123Z":        {UserIds: []uint32{1}, Until: &until},
-		"?until=2026-09-30T08:30:00.123%2B02:00": {UserIds: []uint32{1}, Until: &until},
-		"?limit=30":                              {UserIds: []uint32{1}, Limit: new(30)},
+		"user_id=2":           {UserIds: []uint32{2}},
+		"user_id=2&user_id=3": {UserIds: []uint32{2, 3}},
+		"user_id=2&until=2026-09-30T06:30:00.123Z":        {UserIds: []uint32{2}, Until: &until},
+		"user_id=2&until=2026-09-30T08:30:00.123%2B02:00": {UserIds: []uint32{2}, Until: &until},
+		"user_id=2&limit=30":                              {UserIds: []uint32{2}, Limit: new(30)},
 	} {
 		t.Run(query, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 
-			got, ok := listing.ParseFilter(rec, httptest.NewRequest(http.MethodGet, "/workouts"+query, nil), 1)
+			got, ok := listing.ParseFilter(rec, httptest.NewRequest(http.MethodGet, "/workouts?"+query, nil))
 
 			if !ok {
 				t.Fatalf("expected the filter to be valid, got status %d", rec.Code)
@@ -39,14 +38,14 @@ func TestParseFilter(t *testing.T) {
 
 func TestParseFilter_Invalid(t *testing.T) {
 	for _, query := range []string{
-		"user_id=", "user_id=abc", "user_id=-1", "user_id=2&user_id=abc",
-		"until=", "until=yesterday", "until=2026-09-30",
-		"limit=", "limit=0", "limit=-1", "limit=many",
+		"", "limit=30", "user_id=", "user_id=abc", "user_id=me", "user_id=-1", "user_id=2&user_id=abc",
+		"user_id=2&until=", "user_id=2&until=yesterday", "user_id=2&until=2026-09-30",
+		"user_id=2&limit=", "user_id=2&limit=0", "user_id=2&limit=-1", "user_id=2&limit=many",
 	} {
 		t.Run(query, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 
-			_, ok := listing.ParseFilter(rec, httptest.NewRequest(http.MethodGet, "/workouts?"+query, nil), 1)
+			_, ok := listing.ParseFilter(rec, httptest.NewRequest(http.MethodGet, "/workouts?"+query, nil))
 
 			if ok || rec.Code != http.StatusBadRequest {
 				t.Errorf("expected status 400, got ok = %t and status %d", ok, rec.Code)

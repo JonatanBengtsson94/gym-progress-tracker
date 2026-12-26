@@ -27,8 +27,12 @@ type loginRequest struct {
 
 type LoginResponse struct {
 	SessionId string `json:"session_id"`
+	UserId    uint32 `json:"user_id"`
 }
 
+// Login starts a session for the user with the username and password in the body, and responds with its
+// session_id, which other requests send as a bearer token, and the user's user_id. Wrong credentials are
+// 401 Unauthorized, whether or not the username exists.
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
 	if !httpx.DecodeJSONBody(w, r, &req) {
@@ -46,5 +50,5 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, LoginResponse{SessionId: session.SessionId.String()})
+	httpx.WriteJSON(w, http.StatusOK, LoginResponse{SessionId: session.SessionId.String(), UserId: session.UserId})
 }

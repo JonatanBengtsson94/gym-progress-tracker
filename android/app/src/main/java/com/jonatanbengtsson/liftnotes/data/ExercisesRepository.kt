@@ -16,7 +16,8 @@ import kotlin.uuid.Uuid
 interface ExercisesRepository {
     /**
      * The global and the user's own exercises, with what was created, renamed and deleted on the device,
-     * sorted by name, ignoring case. Holds only those created on the device until the rest have been fetched.
+     * sorted by name, ignoring case. The global ones are the [builtInExercises] until the server's have been
+     * fetched.
      */
     val exercises: Flow<List<Exercise>>
 
@@ -51,19 +52,14 @@ interface ExercisesRepository {
     /**
      * Sends the exercises created, renamed and deleted on the device. Where the server already has one
      * with a created one's name, the server's takes its place, also in the workout in progress and the
-     * saved workouts. Stops at the first network error, leaving the rest for next time. A rename or
-     * deletion the server refuses is dropped, and any other change it refuses or fails is kept; either is
-     * reported as [SyncResult.ServerError].
+     * saved workouts. So does the server's with the name of one of the [builtInExercises], which is created
+     * as the user's own if there is none. Stops at the first network error, leaving the rest for next time.
+     * A rename or deletion the server refuses is dropped, and any other change it refuses or fails is kept;
+     * either is reported as [SyncResult.ServerError].
      */
     suspend fun sendChanges(): SyncResult
 
-    /** Fetches the global exercises if none are stored yet, as on a fresh install. Needs no session. */
-    suspend fun fetchGlobalIfNoneStored()
-
-    /**
-     * Replaces the stored global exercises, then the user's own, with the server's. Only the user's
-     * own need a session. Stops at the first that fails, keeping what's stored.
-     */
+    /** Replaces the stored global exercises and the user's own with the server's. They're kept as they are if that fails. */
     suspend fun refresh(): RefreshResult
 }
 
@@ -85,8 +81,9 @@ class RoomExercisesRepository(
     ) { stored, created, renames, deleted ->
         val names = renames.associate { it.exerciseId to it.name }
         val deletedIds = deleted.map { it.exerciseId }.toSet()
-        // The two are read separately, so an exercise can be in both just after it's sent.
-        (stored.map { ExerciseEntity(it.exerciseId, names[it.exerciseId] ?: it.name, it.isGlobal) } +
+        val builtIn = if (stored.none { it.isGlobal }) builtInExercises.map { ExerciseEntity(it.id, it.name, isGlobal = true) } else emptyList()
+        // The stored and the created are read separately, so an exercise can be in both just after it's sent.
+        (builtIn + stored.map { ExerciseEntity(it.exerciseId, names[it.exerciseId] ?: it.name, it.isGlobal) } +
             created.map { ExerciseEntity(it.exerciseId, it.name, isGlobal = false) })
             .distinctBy { it.exerciseId }
             .sortedWith(compareBy({ it.name.lowercase() }, { it.exerciseId.toString() }))
@@ -138,7 +135,7 @@ class RoomExercisesRepository(
         if (exerciseId !in ownExerciseIds.first()) return
         val onlyOnDevice = dao.observeCreatedExercises().first().any { it.exerciseId == exerciseId }
         // The server has to have an exercise for the workouts logged with it, even a deleted one.
-        if (onlyOnDevice && !isInUnsavedWorkout && !isInWorkouts(exerciseId)) {
+        if (onlyOnDevice && !isInUnsavedWorkout && exerciseId !in exerciseIdsInWorkouts()) {
             dao.deleteCreatedExercise(exerciseId)
         } else {
             dao.markDeleted(DeletedExerciseEntity(exerciseId))
@@ -147,9 +144,10 @@ class RoomExercisesRepository(
 
     override suspend fun sendChanges(): SyncResult {
         var rejected = false
-        // Deletions and renames can free a name that a later change takes. Exercises that were created and
-        // deleted on the device can only be deleted once they've been created, so deletions are sent again.
-        for (send in listOf(::sendDeletions, ::sendRenames, ::sendCreated, ::sendDeletions)) {
+        // Replacing the built-in exercises can create some. Deletions and renames can free a name that a later
+        // change takes. Exercises that were created and deleted on the device can only be deleted once they've
+        // been created, so deletions are sent again.
+        for (send in listOf(::replaceBuiltIn, ::sendDeletions, ::sendRenames, ::sendCreated, ::sendDeletions)) {
             when (val sent = send()) {
                 SyncResult.Success -> {}
                 SyncResult.ServerError -> rejected = true
@@ -157,6 +155,26 @@ class RoomExercisesRepository(
             }
         }
         return if (rejected) SyncResult.ServerError else SyncResult.Success
+    }
+
+    /**
+     * Puts the exercises with the same names in place of the [builtInExercises] in the workout in progress and
+     * the saved workouts, creating those the server doesn't have.
+     */
+    private suspend fun replaceBuiltIn(): SyncResult {
+        if (dao.observeExercises().first().none { it.isGlobal }) {
+            when (refresh()) {
+                RefreshResult.Success -> {}
+                RefreshResult.NotLoggedIn -> return SyncResult.NotLoggedIn
+                RefreshResult.NetworkError -> return SyncResult.NetworkError
+                RefreshResult.ServerError -> return SyncResult.ServerError
+            }
+        }
+        val usedIds = exerciseIdsInWorkouts()
+        for (builtIn in builtInExercises.filter { it.id in usedIds }) {
+            create(builtIn.name)?.let { replaceInWorkouts(builtIn.id, it) }
+        }
+        return SyncResult.Success
     }
 
     /** Skips the exercises the server doesn't have yet. */
@@ -200,10 +218,10 @@ class RoomExercisesRepository(
         for (created in dao.observeCreatedExercises().first()) {
             when (val result = api.createExercise(Exercise(created.exerciseId, created.name))) {
                 is ApiResult.Success -> {
-                    val stored = result.value
+                    val (stored, isGlobal) = result.value
                     if (stored.id != created.exerciseId) replaceInWorkouts(created.exerciseId, stored)
                     // Removed last, so an interrupted replacement is done again by the next sync.
-                    dao.replaceCreatedExercise(created.exerciseId, ExerciseEntity(stored.id, stored.name, isGlobal = false))
+                    dao.replaceCreatedExercise(created.exerciseId, ExerciseEntity(stored.id, stored.name, isGlobal))
                 }
                 ApiResult.ServerError, is ApiResult.Rejected -> rejected = true
                 ApiResult.NetworkError -> return SyncResult.NetworkError
@@ -213,9 +231,10 @@ class RoomExercisesRepository(
         return if (rejected) SyncResult.ServerError else SyncResult.Success
     }
 
-    private suspend fun isInWorkouts(exerciseId: Uuid): Boolean =
-        activeWorkoutRepository.workout.filterNotNull().first().exercises.any { it.exercise.id == exerciseId } ||
-            pendingWorkoutsRepository.workouts.first().any { pending -> pending.workout.exercises.any { it.exerciseId == exerciseId } }
+    /** The ids of the exercises in the workout in progress and the saved workouts. */
+    private suspend fun exerciseIdsInWorkouts(): Set<Uuid> =
+        activeWorkoutRepository.workout.filterNotNull().first().exercises.map { it.exercise.id }.toSet() +
+            pendingWorkoutsRepository.workouts.first().flatMap { pending -> pending.workout.exercises.map { it.exerciseId } }
 
     /** Puts [replacement] in place of the exercise in the workout in progress and the saved workouts. */
     private suspend fun replaceInWorkouts(exerciseId: Uuid, replacement: Exercise) {
@@ -225,19 +244,9 @@ class RoomExercisesRepository(
         pendingWorkoutsRepository.replaceExercise(exerciseId, replacement)
     }
 
-    override suspend fun fetchGlobalIfNoneStored() {
-        if (dao.observeExercises().first().none { it.isGlobal }) replace(isGlobal = true, api.getGlobalExercises())
-    }
-
-    override suspend fun refresh(): RefreshResult {
-        val global = replace(isGlobal = true, api.getGlobalExercises())
-        if (global != RefreshResult.Success) return global
-        return replace(isGlobal = false, api.getExercises())
-    }
-
-    private suspend fun replace(isGlobal: Boolean, result: ApiResult<List<Exercise>>): RefreshResult = when (result) {
+    override suspend fun refresh(): RefreshResult = when (val result = api.getExercises()) {
         is ApiResult.Success -> {
-            dao.replaceExercises(isGlobal, result.value.map { ExerciseEntity(it.id, it.name, isGlobal) })
+            dao.replaceExercises(result.value.map { (exercise, isGlobal) -> ExerciseEntity(exercise.id, exercise.name, isGlobal) })
             RefreshResult.Success
         }
         ApiResult.Unauthorized -> RefreshResult.NotLoggedIn

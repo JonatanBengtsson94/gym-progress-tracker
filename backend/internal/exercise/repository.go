@@ -26,13 +26,9 @@ func NewPostgresExerciseRepository(ctx context.Context, db *pgxpool.Pool) (*Post
 	return &PostgresExerciseRepository{db: db, globalExercises: globalExercises}, nil
 }
 
-// GetGlobalExercises returns the exercises every user can see, read once when the repository was created.
-func (r *PostgresExerciseRepository) GetGlobalExercises(ctx context.Context) ([]Exercise, error) {
-	return slices.Clone(r.globalExercises), nil
-}
-
-// GetExercisesByUserId returns the user's own exercises, without the global and the deleted ones.
-func (r *PostgresExerciseRepository) GetExercisesByUserId(ctx context.Context, userId uint32) ([]Exercise, error) {
+// GetExercises returns the global exercises, read once when the repository was created, and the user's
+// own, without the deleted ones.
+func (r *PostgresExerciseRepository) GetExercises(ctx context.Context, userId uint32) ([]Exercise, error) {
 	query := `
 		SELECT exercise_id, exercise_name
 		FROM exercises
@@ -44,7 +40,7 @@ func (r *PostgresExerciseRepository) GetExercisesByUserId(ctx context.Context, u
 	}
 	defer rows.Close()
 
-	var exercises []Exercise
+	exercises := slices.Clone(r.globalExercises)
 
 	for rows.Next() {
 		exercise := Exercise{UserId: userId}

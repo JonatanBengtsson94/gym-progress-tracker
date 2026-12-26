@@ -20,7 +20,7 @@ class HttpTemplatesApiTest {
     fun setUp() {
         server = MockWebServer()
         server.start()
-        val client = ApiClient(server.url("").toString().removeSuffix("/"), FakeSessionRepository(SessionState.LoggedIn("session-123", "alice")))
+        val client = ApiClient(server.url("").toString().removeSuffix("/"), FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice")))
         api = HttpTemplatesApi(client)
     }
 

@@ -31,9 +31,10 @@ interface MeasurementsApi {
 
 class HttpMeasurementsApi(private val client: ApiClient) : MeasurementsApi {
 
-    override suspend fun getMeasurements(): ApiResult<List<Measurement>> = client.send("GET", "/measurements") { json ->
-        json.getJSONArray("measurements").objects().map(::parseMeasurement)
-    }
+    override suspend fun getMeasurements(): ApiResult<List<Measurement>> =
+        client.getOwn({ userId -> "/measurements" + userListQuery(listOf(userId)) }) { json ->
+            json.getJSONArray("measurements").objects().map(::parseMeasurement)
+        }
 
     override suspend fun getMeasurementsOf(
         userIds: Collection<Int>,

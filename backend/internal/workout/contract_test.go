@@ -12,7 +12,6 @@ import (
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
-	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
@@ -49,7 +48,7 @@ func TestWorkoutContract_GetWorkout(t *testing.T) {
 
 func TestWorkoutContract_GetWorkouts(t *testing.T) {
 	service := &mockWorkoutService{
-		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter listing.Filter) ([]workout.Workout, error) {
+		getWorkoutsFunc: func(ctx context.Context, userId uint32, filter workout.Filter) ([]workout.Workout, error) {
 			return []workout.Workout{contractWorkout()}, nil
 		},
 	}

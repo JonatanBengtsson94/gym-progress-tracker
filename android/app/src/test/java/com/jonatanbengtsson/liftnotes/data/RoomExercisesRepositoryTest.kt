@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
@@ -22,8 +23,8 @@ class RoomExercisesRepositoryTest {
 
         override fun observeExercises() = exercises
 
-        override suspend fun replaceExercises(isGlobal: Boolean, exercises: List<ExerciseEntity>) {
-            this.exercises.value = this.exercises.value.filter { it.isGlobal != isGlobal } + exercises
+        override suspend fun replaceExercises(exercises: List<ExerciseEntity>) {
+            this.exercises.value = exercises
         }
 
         override fun observeCreatedExercises() = created
@@ -87,20 +88,16 @@ class RoomExercisesRepositoryTest {
             exercises.value = exercises.value.filter { it.exerciseId != exerciseId }
         }
 
-        override suspend fun deleteExercises(isGlobal: Boolean) = error("Replaced as a whole by replaceExercises")
+        override suspend fun deleteExercises() = error("Replaced as a whole by replaceExercises")
         override suspend fun insertExercises(exercises: List<ExerciseEntity>) = error("Replaced as a whole by replaceExercises")
     }
 
-    private class FakeExercisesApi(
-        var globalResult: ApiResult<List<Exercise>>,
-        var ownResult: ApiResult<List<Exercise>>
-    ) : ExercisesApi {
-        var globalCalls = 0
-        var ownCalls = 0
+    private class FakeExercisesApi(var listResult: ApiResult<List<ServerExercise>>) : ExercisesApi {
+        var listCalls = 0
         val sent = mutableListOf<Exercise>()
 
         /** Answers a create, by default storing the exercise as it was sent. */
-        var onCreate: (Exercise) -> ApiResult<Exercise> = { ApiResult.Success(it) }
+        var onCreate: (Exercise) -> ApiResult<ServerExercise> = { ApiResult.Success(ServerExercise(it, isGlobal = false)) }
 
         /** The renames and deletions received, in order. */
         val changes = mutableListOf<String>()
@@ -116,20 +113,15 @@ class RoomExercisesRepositoryTest {
             return changeResult
         }
 
-        override suspend fun createExercise(exercise: Exercise): ApiResult<Exercise> {
+        override suspend fun createExercise(exercise: Exercise): ApiResult<ServerExercise> {
             sent += exercise
             changes += "create ${exercise.id}"
             return onCreate(exercise)
         }
 
-        override suspend fun getGlobalExercises(): ApiResult<List<Exercise>> {
-            globalCalls++
-            return globalResult
-        }
-
-        override suspend fun getExercises(): ApiResult<List<Exercise>> {
-            ownCalls++
-            return ownResult
+        override suspend fun getExercises(): ApiResult<List<ServerExercise>> {
+            listCalls++
+            return listResult
         }
     }
 
@@ -137,15 +129,33 @@ class RoomExercisesRepositoryTest {
     private val squat = Exercise(testId(2), "Squat (Barbell)")
     private val landminePress = Exercise(testId(3), "Landmine Press")
 
+    private fun serverHas(global: List<Exercise>, own: List<Exercise>) =
+        ApiResult.Success(global.map { ServerExercise(it, isGlobal = true) } + own.map { ServerExercise(it, isGlobal = false) })
+
     private val dao = FakeExerciseDao()
-    private val api = FakeExercisesApi(ApiResult.Success(listOf(benchPress, squat)), ApiResult.Success(listOf(landminePress)))
+    private val api = FakeExercisesApi(serverHas(global = listOf(benchPress, squat), own = listOf(landminePress)))
     private val activeWorkoutRepository = FakeActiveWorkoutRepository()
     private val pendingWorkoutsRepository = FakePendingWorkoutsRepository()
     private val repository = RoomExercisesRepository(api, dao, activeWorkoutRepository, pendingWorkoutsRepository)
 
     @Test
-    fun `nothing is stored until the first fetch`() = runTest {
-        assertEquals(emptyList<Exercise>(), repository.exercises.first())
+    fun `the built-in exercises are listed as global until the first refresh`() = runTest {
+        val created = checkNotNull(repository.create("Zercher Squat"))
+
+        assertEquals(builtInExercises + created, repository.exercises.first())
+        assertEquals(setOf(created.id), repository.ownExerciseIds.first())
+        assertEquals(1, repository.pendingCount.first())
+
+        repository.refresh()
+
+        assertEquals(listOf(benchPress, landminePress, squat, created), repository.exercises.first())
+    }
+
+    @Test
+    fun `the user's own exercises alone don't replace the built-in ones`() = runTest {
+        dao.exercises.value = listOf(ExerciseEntity(landminePress.id, landminePress.name, isGlobal = false))
+
+        assertEquals((builtInExercises + landminePress).toSet(), repository.exercises.first().toSet())
     }
 
     @Test
@@ -164,7 +174,7 @@ class RoomExercisesRepositoryTest {
 
     @Test
     fun `both kinds are listed together, sorted by name ignoring case`() = runTest {
-        api.ownResult = ApiResult.Success(listOf(landminePress, Exercise(testId(4), "bench press (barbell)")))
+        api.listResult = serverHas(global = listOf(benchPress, squat), own = listOf(landminePress, Exercise(testId(4), "bench press (barbell)")))
 
         repository.refresh()
 
@@ -177,8 +187,7 @@ class RoomExercisesRepositoryTest {
     @Test
     fun `a refresh replaces what was stored`() = runTest {
         repository.refresh()
-        api.globalResult = ApiResult.Success(listOf(squat))
-        api.ownResult = ApiResult.Success(emptyList())
+        api.listResult = serverHas(global = listOf(squat), own = emptyList())
 
         repository.refresh()
 
@@ -186,77 +195,97 @@ class RoomExercisesRepositoryTest {
     }
 
     @Test
-    fun `without a session the global exercises are still refreshed`() = runTest {
-        api.ownResult = ApiResult.Unauthorized
-
-        assertEquals(RefreshResult.NotLoggedIn, repository.refresh())
-
-        assertEquals(listOf(benchPress, squat), repository.exercises.first())
-    }
-
-    @Test
-    fun `a failed global refresh keeps everything stored and fetches nothing more`() = runTest {
+    fun `a failed refresh keeps what was stored`() = runTest {
         repository.refresh()
 
         for ((result, expected) in listOf(
             ApiResult.NetworkError to RefreshResult.NetworkError,
-            ApiResult.ServerError to RefreshResult.ServerError
+            ApiResult.ServerError to RefreshResult.ServerError,
+            ApiResult.Unauthorized to RefreshResult.NotLoggedIn
         )) {
-            api.globalResult = result
+            api.listResult = result
 
             assertEquals(expected, repository.refresh())
             assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
         }
-        assertEquals(1, api.ownCalls)
+    }
+
+    private val builtInSquat = builtInExercises.single { it.name == squat.name }
+
+    @Test
+    fun `sending puts the server's exercises in place of the built-in ones in the workouts`() = runTest {
+        activeWorkoutRepository.workout.value = ActiveWorkout(exercises = listOf(WorkoutExerciseEntry(builtInSquat)))
+        pendingWorkoutsRepository.add(savedWorkout(builtInSquat))
+
+        assertEquals(SyncResult.Success, repository.sendChanges())
+
+        assertEquals(listOf(WorkoutExerciseEntry(squat)), activeWorkoutRepository.workout.value?.exercises)
+        assertEquals(listOf(savedWorkout(squat)), pendingWorkoutsRepository.workouts.value)
+        assertEquals(emptyList<String>(), api.changes)
     }
 
     @Test
-    fun `a failed refresh of the user's own exercises keeps them`() = runTest {
+    fun `a built-in exercise in a workout is replaced also after the server's are stored`() = runTest {
         repository.refresh()
-        api.ownResult = ApiResult.NetworkError
+        pendingWorkoutsRepository.add(savedWorkout(builtInSquat))
 
-        assertEquals(RefreshResult.NetworkError, repository.refresh())
+        assertEquals(SyncResult.Success, repository.sendChanges())
 
-        assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
+        assertEquals(listOf(savedWorkout(squat)), pendingWorkoutsRepository.workouts.value)
     }
 
     @Test
-    fun `a fresh install fetches only the global exercises`() = runTest {
-        repository.fetchGlobalIfNoneStored()
+    fun `a built-in exercise the server doesn't have is created as the user's own if a workout has it`() = runTest {
+        api.listResult = serverHas(global = listOf(benchPress), own = emptyList())
+        pendingWorkoutsRepository.add(savedWorkout(builtInSquat))
 
-        assertEquals(1, api.globalCalls)
-        assertEquals(0, api.ownCalls)
-        assertEquals(listOf(benchPress, squat), repository.exercises.first())
+        assertEquals(SyncResult.Success, repository.sendChanges())
+
+        val created = api.sent.single()
+        assertEquals(squat.name, created.name)
+        // Another user of the server may have created it from the same built-in exercise.
+        assertNotEquals(builtInSquat.id, created.id)
+        assertEquals(listOf(savedWorkout(created)), pendingWorkoutsRepository.workouts.value)
+        assertEquals(setOf(created.id), repository.ownExerciseIds.first())
     }
 
     @Test
-    fun `the global exercises aren't fetched again once stored`() = runTest {
-        repository.fetchGlobalIfNoneStored()
+    fun `built-in exercises stay in the workouts until the server's can be fetched`() = runTest {
+        pendingWorkoutsRepository.add(savedWorkout(builtInSquat))
 
-        repository.fetchGlobalIfNoneStored()
+        for ((result, expected) in listOf(
+            ApiResult.NetworkError to SyncResult.NetworkError,
+            ApiResult.ServerError to SyncResult.ServerError,
+            ApiResult.Unauthorized to SyncResult.NotLoggedIn
+        )) {
+            api.listResult = result
 
-        assertEquals(1, api.globalCalls)
+            assertEquals(expected, repository.sendChanges())
+            assertEquals(listOf(savedWorkout(builtInSquat)), pendingWorkoutsRepository.workouts.value)
+            assertEquals(emptyList<String>(), api.changes)
+        }
     }
 
     @Test
-    fun `the user's own exercises alone don't stop the global ones being fetched`() = runTest {
-        dao.exercises.value = listOf(ExerciseEntity(landminePress.id, landminePress.name, isGlobal = false))
+    fun `sending doesn't fetch the exercises once they're stored`() = runTest {
+        repository.sendChanges()
 
-        repository.fetchGlobalIfNoneStored()
+        repository.sendChanges()
 
-        assertEquals(1, api.globalCalls)
+        assertEquals(1, api.listCalls)
     }
 
     @Test
-    fun `a failed fetch of the global exercises is tried again next time`() = runTest {
-        api.globalResult = ApiResult.NetworkError
-        repository.fetchGlobalIfNoneStored()
-        api.globalResult = ApiResult.Success(listOf(benchPress))
+    fun `a created exercise the server has as a global one becomes global`() = runTest {
+        repository.refresh()
+        repository.create("Pec Deck")
+        val pecDeck = Exercise(testId(9), "Pec Deck")
+        api.onCreate = { ApiResult.Success(ServerExercise(pecDeck, isGlobal = true)) }
 
-        repository.fetchGlobalIfNoneStored()
+        assertEquals(SyncResult.Success, repository.sendChanges())
 
-        assertEquals(2, api.globalCalls)
-        assertEquals(listOf(benchPress), repository.exercises.first())
+        assertEquals(listOf(benchPress, landminePress, pecDeck, squat), repository.exercises.first())
+        assertEquals(setOf(landminePress.id), repository.ownExerciseIds.first())
     }
 
     @Test
@@ -298,7 +327,8 @@ class RoomExercisesRepositoryTest {
 
         assertEquals(listOf(created), api.sent)
         assertEquals(emptyList<CreatedExerciseEntity>(), dao.created.value)
-        assertEquals(listOf(ExerciseEntity(created.id, "Zercher Squat", isGlobal = false)), dao.exercises.value)
+        assertEquals(listOf(benchPress, landminePress, squat, created), repository.exercises.first())
+        assertEquals(setOf(landminePress.id, created.id), repository.ownExerciseIds.first())
     }
 
     @Test
@@ -314,7 +344,7 @@ class RoomExercisesRepositoryTest {
                 FinishedWorkout("Push day", Instant.EPOCH, Instant.EPOCH, listOf(WorkoutExercise(created.id, created.name, sets)))
             )
         )
-        api.onCreate = { ApiResult.Success(landminePress) }
+        api.onCreate = { ApiResult.Success(ServerExercise(landminePress, isGlobal = false)) }
 
         assertEquals(SyncResult.Success, repository.sendChanges())
 
@@ -323,14 +353,14 @@ class RoomExercisesRepositoryTest {
             listOf(WorkoutExercise(landminePress.id, landminePress.name, sets)),
             pendingWorkoutsRepository.workouts.value.single().workout.exercises
         )
-        assertEquals(listOf(landminePress), repository.exercises.first())
+        assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
     }
 
     @Test
     fun `a refused or failed exercise is kept and the rest are sent`() = runTest {
         for (failure in listOf(ApiResult.ServerError, ApiResult.Rejected(409))) {
             dao.created.value = listOf(CreatedExerciseEntity(testId(5), "Refused"), CreatedExerciseEntity(testId(6), "Accepted"))
-            api.onCreate = { if (it.name == "Refused") failure else ApiResult.Success(it) }
+            api.onCreate = { if (it.name == "Refused") failure else ApiResult.Success(ServerExercise(it, isGlobal = false)) }
 
             assertEquals(SyncResult.ServerError, repository.sendChanges())
 
@@ -486,31 +516,33 @@ class RoomExercisesRepositoryTest {
         repository.sendChanges()
 
         assertEquals(emptyList<String>(), api.changes)
-        assertEquals(emptyList<Exercise>(), repository.exercises.first())
+        assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
     }
 
     @Test
     fun `an exercise a workout that isn't saved yet needs is created before it's deleted`() = runTest {
+        repository.refresh()
         val created = checkNotNull(repository.create("Zercher Squat"))
 
         repository.delete(created.id, isInUnsavedWorkout = true)
 
-        assertEquals(emptyList<Exercise>(), repository.exercises.first())
+        assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
         assertEquals(SyncResult.Success, repository.sendChanges())
         assertEquals(listOf("create ${created.id}", "delete ${created.id}"), api.changes)
     }
 
     @Test
     fun `an exercise a saved workout needs is created before it's deleted`() = runTest {
+        repository.refresh()
         val created = checkNotNull(repository.create("Zercher Squat"))
         pendingWorkoutsRepository.add(savedWorkout(created))
 
         repository.delete(created.id)
 
-        assertEquals(emptyList<Exercise>(), repository.exercises.first())
+        assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
         assertEquals(SyncResult.Success, repository.sendChanges())
         assertEquals(listOf("create ${created.id}", "delete ${created.id}"), api.changes)
-        assertEquals(emptyList<Exercise>(), repository.exercises.first())
+        assertEquals(listOf(benchPress, landminePress, squat), repository.exercises.first())
         assertEquals(emptyList<DeletedExerciseEntity>(), dao.deleted.value)
     }
 

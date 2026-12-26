@@ -2,6 +2,7 @@ package exercise_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"os"
@@ -36,71 +37,79 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func TestExerciseRepository_GetGlobalExercises(t *testing.T) {
+func TestExerciseRepository_GetExercises(t *testing.T) {
 	ctx := t.Context()
 	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
 	if err != nil {
 		t.Fatalf("NewExerciseRepository returned error: %v", err)
 	}
 
-	exercises, err := repo.GetGlobalExercises(ctx)
-	if err != nil {
-		t.Fatalf("GetGlobalExercises returned error: %v", err)
-	}
-
-	if len(exercises) != 69 {
-		t.Errorf("Expected 69 exercises got: %d", len(exercises))
-	}
-	for _, expected := range []string{"Bench Press (Barbell)", "Squat (Barbell)"} {
-		if !containsExerciseName(exercises, expected) {
-			t.Errorf("Expected exercise %q not found in results", expected)
-		}
-	}
-	for _, e := range exercises {
-		if e.UserId != 0 {
-			t.Errorf("Expected only global exercises, got %+v", e)
-		}
-	}
-}
-
-func TestExerciseRepository_GetGlobalExercises_ReturnsACopy(t *testing.T) {
-	ctx := t.Context()
-	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
-	if err != nil {
-		t.Fatalf("NewExerciseRepository returned error: %v", err)
-	}
-
-	first, err := repo.GetGlobalExercises(ctx)
-	if err != nil {
-		t.Fatalf("GetGlobalExercises returned error: %v", err)
-	}
-	want := first[0]
-	first[0] = exercise.Exercise{ExerciseName: "Changed by the caller"}
-
-	second, err := repo.GetGlobalExercises(ctx)
-	if err != nil {
-		t.Fatalf("GetGlobalExercises returned error: %v", err)
-	}
-	if second[0] != want {
-		t.Errorf("Expected the repository's exercises to be unchanged, got %+v, want %+v", second[0], want)
-	}
-}
-
-func TestExerciseRepository_GetUserExercises(t *testing.T) {
-	ctx := t.Context()
-	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
-	if err != nil {
-		t.Fatalf("NewExerciseRepository returned error: %v", err)
-	}
-
-	exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	exercises, err := repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
 
-	want := []exercise.Exercise{{ExerciseId: testutil.Id(1), UserId: 1, ExerciseName: "Custom Test Exercise"}}
-	if !slices.Equal(exercises, want) {
-		t.Errorf("GetExercisesByUserId() = %+v, want only the user's own %+v", exercises, want)
+	if !containsExerciseName(exercises, "Squat (Barbell)") {
+		t.Errorf("expected the global exercises to be listed, got %+v", exercises)
+	}
+	own := slices.DeleteFunc(exercises, func(e exercise.Exercise) bool { return e.UserId == 0 })
+	if want := []exercise.Exercise{{ExerciseId: testutil.Id(1), UserId: 1, ExerciseName: "Custom Test Exercise"}}; !slices.Equal(own, want) {
+		t.Errorf("expected only the user's own exercises %+v besides the global ones, got %+v", want, own)
+	}
+}
+
+// The app has the global exercises built in, so it can list them before it has reached the backend.
+func TestExerciseRepository_GetExercises_GlobalOnesMatchTheApps(t *testing.T) {
+	ctx := t.Context()
+	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
+	if err != nil {
+		t.Fatalf("NewExerciseRepository returned error: %v", err)
+	}
+	var want struct {
+		ExerciseNames []string `json:"exercise_names"`
+	}
+	if err := json.Unmarshal(testutil.ContractFile(t, "global_exercises.json"), &want); err != nil {
+		t.Fatalf("failed to parse the contract file: %v", err)
+	}
+
+	exercises, err := repo.GetExercises(ctx, 1)
+	if err != nil {
+		t.Fatalf("GetExercises returned error: %v", err)
+	}
+
+	var got []string
+	for _, e := range exercises {
+		if e.UserId == 0 {
+			got = append(got, e.ExerciseName)
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(want.ExerciseNames)
+	if !slices.Equal(got, want.ExerciseNames) {
+		t.Errorf("global exercises = %q\nwant those in contract/global_exercises.json: %q", got, want.ExerciseNames)
+	}
+}
+
+func TestExerciseRepository_GetExercises_CanBeChangedByTheCaller(t *testing.T) {
+	ctx := t.Context()
+	repo, err := exercise.NewPostgresExerciseRepository(ctx, testPool)
+	if err != nil {
+		t.Fatalf("NewExerciseRepository returned error: %v", err)
+	}
+
+	first, err := repo.GetExercises(ctx, 1)
+	if err != nil {
+		t.Fatalf("GetExercises returned error: %v", err)
+	}
+	want := first[0]
+	first[0] = exercise.Exercise{ExerciseName: "Changed by the caller"}
+
+	second, err := repo.GetExercises(ctx, 1)
+	if err != nil {
+		t.Fatalf("GetExercises returned error: %v", err)
+	}
+	if second[0] != want {
+		t.Errorf("expected the repository's exercises to be unchanged, got %+v, want %+v", second[0], want)
 	}
 }
 
@@ -111,12 +120,12 @@ func TestExerciseRepository_GetExercises_UsersDoNotSeeEachOthersCustomExercises(
 		t.Fatalf("NewExerciseRepository returned error: %v", err)
 	}
 
-	user1Exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	user1Exercises, err := repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
 
-	user2Exercises, err := repo.GetExercisesByUserId(ctx, 2)
+	user2Exercises, err := repo.GetExercises(ctx, 2)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
@@ -153,7 +162,7 @@ func TestExerciseRepository_CreateExercise(t *testing.T) {
 		t.Errorf("CreateExercise() = %+v, %v, want %+v, true", created, isNew, toCreate)
 	}
 
-	exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	exercises, err := repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
@@ -185,7 +194,7 @@ func TestExerciseRepository_CreateExercise_Retried(t *testing.T) {
 		}
 	}
 
-	exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	exercises, err := repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
@@ -349,7 +358,7 @@ func TestExerciseRepository_CreateExercise_IdOfAnotherUsersExercise(t *testing.T
 		t.Fatalf("Expected ErrExerciseIdTaken, got %v", err)
 	}
 
-	exercises, err := repo.GetExercisesByUserId(ctx, 2)
+	exercises, err := repo.GetExercises(ctx, 2)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
@@ -414,7 +423,7 @@ func TestExerciseRepository_ModifyExercise(t *testing.T) {
 		t.Errorf("expected ExerciseName %q, got %q", "Romanian Deadlift", modified.ExerciseName)
 	}
 
-	exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	exercises, err := repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
@@ -592,7 +601,7 @@ func TestExerciseRepository_DeleteExercise(t *testing.T) {
 	if err := repo.DeleteExercise(ctx, 2, created.ExerciseId); err != nil {
 		t.Fatalf("DeleteExercise returned error: %v", err)
 	}
-	exercises, err := repo.GetExercisesByUserId(ctx, 1)
+	exercises, err := repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}
@@ -606,7 +615,7 @@ func TestExerciseRepository_DeleteExercise(t *testing.T) {
 			t.Fatalf("DeleteExercise returned error: %v", err)
 		}
 	}
-	exercises, err = repo.GetExercisesByUserId(ctx, 1)
+	exercises, err = repo.GetExercises(ctx, 1)
 	if err != nil {
 		t.Fatalf("GetExercises returned error: %v", err)
 	}

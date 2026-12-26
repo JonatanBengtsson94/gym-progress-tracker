@@ -45,10 +45,10 @@ You will be prompted for the password twice. When stdin is not a terminal, the p
 
     echo 'secret' | docker compose exec -T backend createuser -username alice -first-name Alice -last-name Anderson
 
-Then log in and use the returned `session_id`:
+Then log in and use the returned `session_id` and `user_id`:
 
     curl -X POST localhost:8080/login -d '{"username":"alice","password":"secret"}'
-    curl localhost:8080/workouts -H "Authorization: Bearer <session_id>"
+    curl "localhost:8080/workouts?user_id=<user_id>" -H "Authorization: Bearer <session_id>"
 
 #### Database migrations
 The backend runs the migrations in `backend/migrations` that the database hasn't had yet each time it starts, with [golang-migrate](https://github.com/golang-migrate/migrate), which keeps the version in the `schema_migrations` table. If one fails, the backend logs why and doesn't start.

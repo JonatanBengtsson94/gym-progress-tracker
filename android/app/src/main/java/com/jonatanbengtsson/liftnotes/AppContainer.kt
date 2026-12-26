@@ -45,7 +45,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 
 /** The objects that live as long as the app, shared by the view models that need them. */
 class AppContainer(context: Context) {
@@ -114,10 +113,6 @@ class AppContainer(context: Context) {
     /** The workouts of the friend [friendId], once they have been fetched, or the user's own if it's null. */
     fun completedWorkouts(friendId: Int?): Flow<List<CompletedWorkout>> =
         if (friendId == null) workoutsRepository.completedWorkouts else friendsRepository.workouts(friendId).filterNotNull()
-
-    init {
-        applicationScope.launch { exercisesRepository.fetchGlobalIfNoneStored() }
-    }
 }
 
 /** The app's [AppContainer], for view model factories. */

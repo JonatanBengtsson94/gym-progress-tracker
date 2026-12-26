@@ -38,8 +38,8 @@ class LoginScreenTest {
     private class FakeSessionRepository(session: SessionState) : SessionRepository {
         override val session = MutableStateFlow(session)
 
-        override suspend fun logIn(username: String, sessionId: String) {
-            session.value = SessionState.LoggedIn(sessionId, username)
+        override suspend fun logIn(username: String, userId: Int, sessionId: String) {
+            session.value = SessionState.LoggedIn(sessionId, userId, username)
         }
 
         override suspend fun endSession(sessionId: String) = error("Not used when logging in")
@@ -71,23 +71,23 @@ class LoginScreenTest {
 
     @Test
     fun theFirstLoginStartsTheSessionAndLeaves() {
-        setContent(LoginResult.Success("session-123"))
+        setContent(LoginResult.Success("session-123", userId = 1))
 
         logIn()
 
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
         assertEquals(1, loggedInCalls)
     }
 
     @Test
     fun loggingInAgainLogsInAsTheOwner() {
-        setContent(LoginResult.Success("session-123"), session = SessionState.LoggedOut("alice"))
+        setContent(LoginResult.Success("session-123", userId = 1), session = SessionState.LoggedOut("alice"))
 
         composeRule.onNodeWithText("alice").assertIsDisplayed()
         logIn(username = null)
 
         assertEquals(listOf("alice"), authApi.usernames)
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
         assertEquals(1, loggedInCalls)
     }
 

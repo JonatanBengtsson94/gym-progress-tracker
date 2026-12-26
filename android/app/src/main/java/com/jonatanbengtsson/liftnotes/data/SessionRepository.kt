@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,7 +21,7 @@ sealed interface SessionState {
     /** [username] is who the device belongs to, or null if nobody has logged in on it yet. */
     data class LoggedOut(val username: String?) : SessionState
 
-    data class LoggedIn(val sessionId: String, val username: String) : SessionState
+    data class LoggedIn(val sessionId: String, val userId: Int, val username: String) : SessionState
 }
 
 /** Who the device belongs to, or null if nobody has logged in on it yet or the session is still loading. */
@@ -33,14 +34,14 @@ val SessionState.owner: String?
 
 /**
  * The session used to talk to the server, kept on the device so the user stays logged in across
- * restarts. The app works without one; only requests for the user's own data need it. The first
- * login makes that user the device's owner.
+ * restarts. The app works without one; only requests to the server need it. The first login makes that
+ * user the device's owner.
  */
 interface SessionRepository {
     val session: StateFlow<SessionState>
 
-    /** Starts [sessionId] for [username], who the device belongs to from then on. */
-    suspend fun logIn(username: String, sessionId: String)
+    /** Starts [sessionId] for the user [userId] named [username], who the device belongs to from then on. */
+    suspend fun logIn(username: String, userId: Int, sessionId: String)
 
     /** Ends [sessionId] once the server rejects it. Ignored if another session has started since. */
     suspend fun endSession(sessionId: String)
@@ -57,14 +58,20 @@ class DataStoreSessionRepository(
     override val session: StateFlow<SessionState> = preferences
         .map { preferences ->
             val sessionId = preferences[SESSION_ID]
+            val userId = preferences[USER_ID]
             val username = preferences[USERNAME]
-            if (sessionId != null && username != null) SessionState.LoggedIn(sessionId, username) else SessionState.LoggedOut(username)
+            if (sessionId != null && userId != null && username != null) {
+                SessionState.LoggedIn(sessionId, userId, username)
+            } else {
+                SessionState.LoggedOut(username)
+            }
         }
         .stateIn(externalScope, SharingStarted.Eagerly, SessionState.Loading)
 
-    override suspend fun logIn(username: String, sessionId: String) {
+    override suspend fun logIn(username: String, userId: Int, sessionId: String) {
         dataStore.edit { preferences ->
             preferences[USERNAME] = username
+            preferences[USER_ID] = userId
             preferences[SESSION_ID] = sessionId
         }
     }
@@ -76,6 +83,7 @@ class DataStoreSessionRepository(
     }
 
     private companion object {
+        val USER_ID = intPreferencesKey("user_id")
         val SESSION_ID = stringPreferencesKey("session_id")
 
         /** Who the device belongs to, kept after their session ends. */

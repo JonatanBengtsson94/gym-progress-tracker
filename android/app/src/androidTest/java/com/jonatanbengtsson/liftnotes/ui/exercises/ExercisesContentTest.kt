@@ -92,11 +92,4 @@ class ExercisesContentTest {
 
         assertEquals(listOf("delete ${squat.id}"), events)
     }
-
-    @Test
-    fun nothingIsSaidUntilTheExercisesHaveBeenRead() {
-        setContent(ExercisesUiState(exercises = null))
-
-        composeRule.onNodeWithText(str(R.string.workout_no_exercises)).assertDoesNotExist()
-    }
 }

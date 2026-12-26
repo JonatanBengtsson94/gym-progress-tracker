@@ -5,8 +5,9 @@
 ### Added
 - Feed tab on the friends screen with your friends' workouts and measurements, newest first. Tap a workout to open it, and pull down to check for new ones.
 - The user screen and your friends' profiles show the total number of workouts performed and measurements taken.
-- API: `GET /workouts` and `GET /measurements` can list friends' too, with `user_id`, which can be repeated. `until` and `limit` list only some of them.
+- API: `GET /workouts` and `GET /measurements` can list friends' too, by their `user_id`, which can be repeated. `until` and `limit` list only some of them. All can be combined, also with `template_id`.
 - API: workouts and measurements have the `user_id` of who logged them.
+- API: `POST /login` returns your `user_id` next to the `session_id`.
 
 ### Changed
 - Friends can see each other's measurements, not only their workouts. That includes the ones logged before this version.
@@ -20,12 +21,24 @@
 - An exercise's history has the trophies for sets that beat a record, as the completed workout does. Tap a workout in it to open it.
 - Typing replaces the old name when you rename an exercise, as when you rename a template.
 - The friends tab has a button to try again when your friends couldn't be fetched.
+- The app has the global exercises built in, so you can log your first workout without having been online.
+- API: `GET /workouts` and `GET /measurements` need a `user_id`, also for your own. Without one they get 400 Bad Request.
+- API: `GET /exercises` lists the global exercises too, not only your own. Every exercise has a `user_id`, which is `null` for a global one.
+- API: `GET /workouts/{workoutId}` can get a friend's workout too.
+- API: `PUT /workouts/{workoutId}` moves an existing workout to the `template_id` it's sent, instead of ignoring it.
+- API: `PUT /workouts/{workoutId}` with an unknown `template_id` gets 400 Bad Request instead of 404 Not Found, as with an unknown `exercise_id`.
 
 ### Removed
+- API: `GET /global-exercises`. The global exercises are in `GET /exercises`, which needs you to be logged in.
+- API: `GET /users/me`. `POST /login` returns your `user_id`.
 - API: `GET /users/{userId}/workouts`. Use `GET /workouts?user_id={userId}` instead.
 
+### Fixed
+- API: exercise names longer than 100 characters get 400 Bad Request instead of a server error.
+
 ### Upgrading
-1. Update the backend, then the app right after. A friend's workouts can only be seen once both are updated, and so can the feed.
+1. Update the backend, then the app right after. Until both are updated the app can't sync, and an older version says that syncing went wrong. What you log in the meantime stays on the device and is sent afterwards.
+2. Log in again in the app once it's updated.
 
 ## 0.5.0 - 2026-12-25
 

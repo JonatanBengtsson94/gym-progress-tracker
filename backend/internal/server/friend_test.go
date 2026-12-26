@@ -9,6 +9,7 @@ import (
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/friend"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/workout"
 )
@@ -92,11 +93,16 @@ func TestIntegration_ListsOfUsers_OnlyWhileFriends(t *testing.T) {
 	assertStatus(t, sendBody(router, http.MethodPut, carol, path, `{"measured_at":"2026-09-30T06:30:00Z","weight_grams":62500}`), http.StatusCreated)
 	defer send(router, http.MethodDelete, carol, path)
 	const workouts, measurements = "/workouts?user_id=2&user_id=3", "/measurements?user_id=2&user_id=3"
+	// Both are carol's.
+	carolsWorkout := "/workouts/" + testutil.Id(10).String()
+	carolsTemplate := "template_id=" + testutil.Id(10).String()
 
 	assertStatus(t, send(router, http.MethodGet, bob, workouts), http.StatusForbidden)
 	assertStatus(t, send(router, http.MethodGet, bob, measurements), http.StatusForbidden)
 	assertStatus(t, send(router, http.MethodGet, bob, "/workouts?user_id=999"), http.StatusForbidden)
 	assertStatus(t, send(router, http.MethodGet, bob, "/measurements?user_id=999"), http.StatusForbidden)
+	assertStatus(t, send(router, http.MethodGet, bob, carolsWorkout), http.StatusNotFound)
+	assertStatus(t, send(router, http.MethodGet, bob, "/workouts?user_id=3&"+carolsTemplate), http.StatusForbidden)
 
 	// Asking isn't enough.
 	assertStatus(t, post(router, bob, "/friend-requests", `{"user_name":"carol"}`), http.StatusNoContent)
@@ -113,9 +119,23 @@ func TestIntegration_ListsOfUsers_OnlyWhileFriends(t *testing.T) {
 			carols = append(carols, w)
 		}
 	}
-	if want := mustListWorkouts(t, router, carol).Workouts; !reflect.DeepEqual(carols, want) {
+	if want := mustListWorkouts(t, router, carol, carolId).Workouts; !reflect.DeepEqual(carols, want) {
 		t.Errorf("GET %s has %+v of carol, want the list she gets herself: %+v", workouts, carols, want)
 	}
+
+	rec = send(router, http.MethodGet, bob, carolsWorkout)
+	assertStatus(t, rec, http.StatusOK)
+	if got, want := decodeBody[workout.WorkoutResponse](t, rec), mustGetWorkout(t, router, carol, testutil.Id(10)); !reflect.DeepEqual(got, want) {
+		t.Errorf("GET %s = %+v, want what carol gets herself: %+v", carolsWorkout, got, want)
+	}
+
+	rec = send(router, http.MethodGet, bob, "/workouts?user_id=3&"+carolsTemplate)
+	assertStatus(t, rec, http.StatusOK)
+	if got := decodeBody[workout.WorkoutsResponse](t, rec).Workouts; len(got) != 1 || got[0].WorkoutId != testutil.Id(10) {
+		t.Errorf("expected carol's workout under the template, got %+v", got)
+	}
+	// The template isn't bob's.
+	assertStatus(t, send(router, http.MethodGet, bob, "/workouts?user_id=2&"+carolsTemplate), http.StatusNotFound)
 
 	rec = send(router, http.MethodGet, bob, measurements)
 	assertStatus(t, rec, http.StatusOK)
@@ -127,6 +147,7 @@ func TestIntegration_ListsOfUsers_OnlyWhileFriends(t *testing.T) {
 	assertStatus(t, send(router, http.MethodDelete, carol, "/friends/2"), http.StatusNoContent)
 	assertStatus(t, send(router, http.MethodGet, bob, workouts), http.StatusForbidden)
 	assertStatus(t, send(router, http.MethodGet, bob, measurements), http.StatusForbidden)
+	assertStatus(t, send(router, http.MethodGet, bob, carolsWorkout), http.StatusNotFound)
 }
 
 func TestIntegration_Friends_NoToken(t *testing.T) {

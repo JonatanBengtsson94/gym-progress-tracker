@@ -54,17 +54,17 @@ class LoginViewModelTest {
     @Test
     fun `success logs the user in`() {
         viewModel.login("alice", "pw")
-        authApi.response.complete(LoginResult.Success("session-123"))
+        authApi.response.complete(LoginResult.Success("session-123", userId = 1))
 
         assertEquals(listOf("alice" to "session-123"), sessionRepository.logIns)
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
         assertEquals(LoginUiState(isLoggedIn = true), viewModel.uiState)
     }
 
     @Test
     fun `login is ignored once logged in`() {
         viewModel.login("alice", "pw")
-        authApi.response.complete(LoginResult.Success("session-123"))
+        authApi.response.complete(LoginResult.Success("session-123", userId = 1))
 
         viewModel.login("alice", "pw")
 
@@ -83,10 +83,10 @@ class LoginViewModelTest {
         sessionRepository.session.value = SessionState.LoggedOut("alice")
 
         viewModel.login("bob", "pw")
-        authApi.response.complete(LoginResult.Success("session-123"))
+        authApi.response.complete(LoginResult.Success("session-123", userId = 1))
 
         assertEquals(listOf("alice" to "pw"), authApi.calls)
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
     }
 
     @Test
@@ -121,9 +121,9 @@ class LoginViewModelTest {
         viewModel.login("alice", "pw")
 
         assertEquals(LoginUiState(isLoading = true), viewModel.uiState)
-        authApi.response.complete(LoginResult.Success("session-123"))
+        authApi.response.complete(LoginResult.Success("session-123", userId = 1))
         assertEquals(LoginUiState(isLoggedIn = true), viewModel.uiState)
-        assertEquals(SessionState.LoggedIn("session-123", "alice"), sessionRepository.session.value)
+        assertEquals(SessionState.LoggedIn("session-123", 1, "alice"), sessionRepository.session.value)
     }
 
     private fun assertErrorFor(result: LoginResult, expectedMessage: Int) {

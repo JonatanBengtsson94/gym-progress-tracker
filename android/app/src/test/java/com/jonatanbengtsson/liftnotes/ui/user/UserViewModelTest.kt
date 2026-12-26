@@ -25,7 +25,7 @@ class UserViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", "alice"))
+    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice"))
     private val completedWorkouts = MutableStateFlow(emptyList<CompletedWorkout>())
     private val measurements = MutableStateFlow(emptyList<Measurement>())
     private val pendingChanges = MutableStateFlow(0)

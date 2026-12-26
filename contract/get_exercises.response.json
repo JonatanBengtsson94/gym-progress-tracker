@@ -1,6 +1,8 @@
 {
   "exercises": [
-    {"exercise_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d04", "exercise_name": "Landmine Press"},
-    {"exercise_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d02", "exercise_name": "Zercher Squat"}
+    {"exercise_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d01", "user_id": null, "exercise_name": "Bench Press (Barbell)"},
+    {"exercise_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d04", "user_id": 1, "exercise_name": "Landmine Press"},
+    {"exercise_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d03", "user_id": null, "exercise_name": "Squat (Barbell)"},
+    {"exercise_id": "0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d02", "user_id": 1, "exercise_name": "Zercher Squat"}
   ]
 }

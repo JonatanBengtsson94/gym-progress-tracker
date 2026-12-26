@@ -42,7 +42,7 @@ interface FeedRepository {
 class ApiFeedRepository(private val workoutsApi: WorkoutsApi, private val measurementsApi: MeasurementsApi) : FeedRepository {
 
     override suspend fun getPage(friends: List<Friend>, until: Instant?): ApiResult<FeedPage> = coroutineScope {
-        // Asked for nobody's, the backend lists the user's own.
+        // The backend refuses to list nobody's.
         if (friends.isEmpty()) return@coroutineScope ApiResult.Success(FeedPage(emptyList(), moreUntil = null))
 
         val friendsById = friends.associateBy { it.userId }

@@ -31,7 +31,7 @@ class HttpMeasurementsApiTest {
     fun setUp() {
         server = MockWebServer()
         server.start()
-        val client = ApiClient(server.url("").toString().removeSuffix("/"), FakeSessionRepository(SessionState.LoggedIn("session-123", "alice")))
+        val client = ApiClient(server.url("").toString().removeSuffix("/"), FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice")))
         api = HttpMeasurementsApi(client)
     }
 
@@ -48,7 +48,7 @@ class HttpMeasurementsApiTest {
 
         val request = server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/measurements", request.path)
+        assertEquals("/measurements?user_id=1", request.path)
     }
 
     @Test

@@ -68,7 +68,6 @@
     <string name="workout_set_record" tools:ignore="PluralsCandidate">Set %1$d beat a record</string>
     <string name="workout_remove_set">Remove set %1$d</string>
     <string name="workout_search_no_results">No exercises match \"%1$s\"</string>
-    <string name="workout_no_exercises">No exercises yet. They\'re downloaded once you\'re online.</string>
     <string name="workout_save">Save workout</string>
     <string name="workout_save_incomplete_title">Save workout?</string>
     <plurals name="workout_save_incomplete_text">

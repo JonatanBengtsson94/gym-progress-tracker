@@ -17,7 +17,6 @@ import (
 )
 
 type mockExerciseService struct {
-	getGlobalFunc      func(ctx context.Context) ([]exercise.Exercise, error)
 	getExercisesFunc   func(ctx context.Context, userId uint32) ([]exercise.Exercise, error)
 	createExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, bool, error)
 	modifyExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, error)
@@ -26,10 +25,6 @@ type mockExerciseService struct {
 
 func (m *mockExerciseService) DeleteExercise(ctx context.Context, userId uint32, exerciseId uuid.UUID) error {
 	return m.deleteExerciseFunc(ctx, userId, exerciseId)
-}
-
-func (m *mockExerciseService) GetGlobalExercises(ctx context.Context) ([]exercise.Exercise, error) {
-	return m.getGlobalFunc(ctx)
 }
 
 func (m *mockExerciseService) GetExercises(ctx context.Context, userId uint32) ([]exercise.Exercise, error) {
@@ -46,12 +41,12 @@ func (m *mockExerciseService) ModifyExercise(ctx context.Context, ex exercise.Ex
 
 func TestExerciseHandler_GetExercises_Success(t *testing.T) {
 	serviceExercises := []exercise.Exercise{
-		{ExerciseId: testutil.Id(1), UserId: 99, ExerciseName: "Test Exercise 1"},
-		{ExerciseId: testutil.Id(2), UserId: 99, ExerciseName: "Test Exercise 2"},
+		{ExerciseId: testutil.Id(1), ExerciseName: "Test Exercise 1"},
+		{ExerciseId: testutil.Id(2), UserId: 1, ExerciseName: "Test Exercise 2"},
 	}
 	expected := []exercise.ExerciseResponse{
 		{ExerciseId: testutil.Id(1), ExerciseName: "Test Exercise 1"},
-		{ExerciseId: testutil.Id(2), ExerciseName: "Test Exercise 2"},
+		{ExerciseId: testutil.Id(2), UserId: new(uint32(1)), ExerciseName: "Test Exercise 2"},
 	}
 
 	service := &mockExerciseService{
@@ -93,7 +88,7 @@ func TestExerciseHandler_GetExercises_ResponseContainsOnlyExpectedFields(t *test
 	service := &mockExerciseService{
 		getExercisesFunc: func(ctx context.Context, userId uint32) ([]exercise.Exercise, error) {
 			return []exercise.Exercise{
-				{ExerciseId: testutil.Id(1), UserId: 99, ExerciseName: "Test Exercise 1"},
+				{ExerciseId: testutil.Id(1), UserId: 1, ExerciseName: "Test Exercise 1"},
 			}, nil
 		},
 	}
@@ -124,6 +119,7 @@ func TestExerciseHandler_GetExercises_ResponseContainsOnlyExpectedFields(t *test
 
 	want := map[string]any{
 		"exercise_id":   "00000000-0000-0000-0000-000000000001",
+		"user_id":       float64(1),
 		"exercise_name": "Test Exercise 1",
 	}
 	if !reflect.DeepEqual(exercises[0], want) {
@@ -207,74 +203,6 @@ func TestExerciseHandler_GetExercises_ServiceError(t *testing.T) {
 	}
 }
 
-func TestExerciseHandler_GetGlobalExercises_NeedsNoSession(t *testing.T) {
-	service := &mockExerciseService{
-		getGlobalFunc: func(ctx context.Context) ([]exercise.Exercise, error) {
-			return []exercise.Exercise{{ExerciseId: testutil.Id(1), ExerciseName: "Squat (Barbell)"}}, nil
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/global-exercises", nil)
-	rec := httptest.NewRecorder()
-
-	exercise.NewExerciseHandler(service).GetGlobalExercises(rec, req)
-
-	res := rec.Result()
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("Expected status 200, got %d", res.StatusCode)
-	}
-
-	var got exercise.ExercisesResponse
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-
-	want := []exercise.ExerciseResponse{{ExerciseId: testutil.Id(1), ExerciseName: "Squat (Barbell)"}}
-	if !reflect.DeepEqual(got.Exercises, want) {
-		t.Errorf("GetGlobalExercises() got = %v, want %v", got.Exercises, want)
-	}
-}
-
-func TestExerciseHandler_GetGlobalExercises_EmptyListIsEmptyArray(t *testing.T) {
-	service := &mockExerciseService{
-		getGlobalFunc: func(ctx context.Context) ([]exercise.Exercise, error) {
-			return nil, nil
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/global-exercises", nil)
-	rec := httptest.NewRecorder()
-
-	exercise.NewExerciseHandler(service).GetGlobalExercises(rec, req)
-
-	var got map[string]any
-	if err := json.NewDecoder(rec.Result().Body).Decode(&got); err != nil {
-		t.Fatalf("Failed to decode response body: %v", err)
-	}
-	if exercises, ok := got["exercises"].([]any); !ok || len(exercises) != 0 {
-		t.Errorf("Expected \"exercises\" to be an empty array, got %#v", got["exercises"])
-	}
-}
-
-func TestExerciseHandler_GetGlobalExercises_ServiceError(t *testing.T) {
-	service := &mockExerciseService{
-		getGlobalFunc: func(ctx context.Context) ([]exercise.Exercise, error) {
-			return nil, errors.New("db exploded")
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/global-exercises", nil)
-	rec := httptest.NewRecorder()
-
-	exercise.NewExerciseHandler(service).GetGlobalExercises(rec, req)
-
-	if rec.Result().StatusCode != http.StatusInternalServerError {
-		t.Fatalf("Expected status 500, got %d", rec.Result().StatusCode)
-	}
-}
-
 func TestExerciseHandler_CreateExercise_Success(t *testing.T) {
 	created := exercise.Exercise{ExerciseId: testutil.Id(1), ExerciseName: "Lunge", UserId: 1}
 
@@ -311,8 +239,8 @@ func TestExerciseHandler_CreateExercise_Success(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatalf("Failed to decode response body: %v", err)
 	}
-	want := exercise.ExerciseResponse{ExerciseId: testutil.Id(1), ExerciseName: "Lunge"}
-	if body != want {
+	want := exercise.ExerciseResponse{ExerciseId: testutil.Id(1), UserId: new(uint32(1)), ExerciseName: "Lunge"}
+	if !reflect.DeepEqual(body, want) {
 		t.Errorf("CreateExercise() response = %+v, want %+v", body, want)
 	}
 }
@@ -369,8 +297,8 @@ func TestExerciseHandler_CreateExercise_ExistingExercise(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatalf("Failed to decode response body: %v", err)
 	}
-	want := exercise.ExerciseResponse{ExerciseId: testutil.Id(2), ExerciseName: "Lunge"}
-	if body != want {
+	want := exercise.ExerciseResponse{ExerciseId: testutil.Id(2), UserId: new(uint32(1)), ExerciseName: "Lunge"}
+	if !reflect.DeepEqual(body, want) {
 		t.Errorf("CreateExercise() response = %+v, want the existing exercise %+v", body, want)
 	}
 }
@@ -427,6 +355,7 @@ func TestExerciseHandler_CreateExercise_ResponseContainsOnlyExpectedFields(t *te
 
 	want := map[string]any{
 		"exercise_id":   "00000000-0000-0000-0000-000000000001",
+		"user_id":       float64(1),
 		"exercise_name": "Lunge",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -579,8 +508,8 @@ func TestExerciseHandler_ModifyExercise_Success(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatalf("Failed to decode response body: %v", err)
 	}
-	want := exercise.ExerciseResponse{ExerciseId: testutil.Id(1), ExerciseName: "Romanian Deadlift"}
-	if body != want {
+	want := exercise.ExerciseResponse{ExerciseId: testutil.Id(1), UserId: new(uint32(1)), ExerciseName: "Romanian Deadlift"}
+	if !reflect.DeepEqual(body, want) {
 		t.Errorf("ModifyExercise() response = %+v, want %+v", body, want)
 	}
 }
@@ -610,6 +539,7 @@ func TestExerciseHandler_ModifyExercise_ResponseContainsOnlyExpectedFields(t *te
 
 	want := map[string]any{
 		"exercise_id":   "00000000-0000-0000-0000-000000000001",
+		"user_id":       float64(1),
 		"exercise_name": "Romanian Deadlift",
 	}
 	if !reflect.DeepEqual(got, want) {

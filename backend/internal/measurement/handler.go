@@ -68,16 +68,17 @@ func toMeasurementResponse(m Measurement) MeasurementResponse {
 	}
 }
 
-// GetMeasurements lists the user's measurements, newest first. The query parameters of
-// listing.ParseFilter list friends' instead, or only some; until compares with measured_at. Asking for
-// the measurements of someone who isn't a friend is 403 Forbidden, whether or not they exist.
+// GetMeasurements lists measurements, newest first. The query parameters are those of
+// listing.ParseFilter: user_id says whose, which can be the user's own and their friends', and until
+// compares with measured_at. Asking for the measurements of someone who isn't a friend is 403 Forbidden,
+// whether or not they exist.
 func (h *MeasurementHandler) GetMeasurements(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
 		return
 	}
 
-	filter, ok := listing.ParseFilter(w, r, userId)
+	filter, ok := listing.ParseFilter(w, r)
 	if !ok {
 		return
 	}

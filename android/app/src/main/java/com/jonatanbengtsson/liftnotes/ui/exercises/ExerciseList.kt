@@ -100,9 +100,6 @@ internal fun ExerciseList(
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
             when {
-                exercises.isEmpty() -> item {
-                    SecondaryText(stringResource(R.string.workout_no_exercises), Modifier.padding(24.dp))
-                }
                 matchingExercises.isEmpty() && query.isNotBlank() -> item {
                     SecondaryText(stringResource(R.string.workout_search_no_results, query.trim()), Modifier.padding(24.dp))
                 }

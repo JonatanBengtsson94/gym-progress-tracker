@@ -72,7 +72,7 @@ func newHandler(repo *fakeRepository) *measurement.MeasurementHandler {
 }
 
 func newRequest(method, measurementId string, body []byte) *http.Request {
-	req := httptest.NewRequest(method, "/measurements", bytes.NewReader(body))
+	req := httptest.NewRequest(method, "/measurements?user_id=1", bytes.NewReader(body))
 	req.SetPathValue("measurementId", measurementId)
 	return req.WithContext(identity.ContextWithUserId(req.Context(), 1))
 }
@@ -92,10 +92,11 @@ func TestMeasurementHandler_GetMeasurements_Filter(t *testing.T) {
 		wantStatus int
 		want       []listing.Filter
 	}{
-		"own by default": {"", http.StatusOK, []listing.Filter{{UserIds: []uint32{1}}}},
-		"everything":     {"?user_id=2&user_id=1&until=2026-09-30T06:30:00Z&limit=30", http.StatusOK, []listing.Filter{{UserIds: []uint32{2, 1}, Until: &until, Limit: new(30)}}},
-		"not a friend":   {"?user_id=2&user_id=3", http.StatusForbidden, nil},
-		"invalid limit":  {"?limit=0", http.StatusBadRequest, nil},
+		"one's own":     {"?user_id=1", http.StatusOK, []listing.Filter{{UserIds: []uint32{1}}}},
+		"everything":    {"?user_id=2&user_id=1&until=2026-09-30T06:30:00Z&limit=30", http.StatusOK, []listing.Filter{{UserIds: []uint32{2, 1}, Until: &until, Limit: new(30)}}},
+		"not a friend":  {"?user_id=2&user_id=3", http.StatusForbidden, nil},
+		"no user":       {"?limit=30", http.StatusBadRequest, nil},
+		"invalid limit": {"?user_id=1&limit=0", http.StatusBadRequest, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := &fakeRepository{}

@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 )
@@ -19,6 +20,13 @@ var ErrStartedAtRequired = errors.New("started_at is required")
 var ErrCompletedAtRequired = errors.New("completed_at is required")
 var ErrStartedAfterCompleted = errors.New("started_at must not be after completed_at")
 var ErrWorkoutIdTaken = errors.New("workout id is already in use")
+
+// A Filter narrows a list of workouts, sorted newest first.
+type Filter struct {
+	listing.Filter
+	// TemplateId leaves out workouts logged under other templates, if set.
+	TemplateId *uuid.UUID
+}
 
 // A Workout with Template.TemplateId unset is stored under a newly created
 // template named Template.TemplateName.

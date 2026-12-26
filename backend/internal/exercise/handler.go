@@ -3,6 +3,7 @@ package exercise
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"uuid"
 
@@ -11,7 +12,6 @@ import (
 )
 
 type ExerciseService interface {
-	GetGlobalExercises(context.Context) ([]Exercise, error)
 	GetExercises(context.Context, uint32) ([]Exercise, error)
 	CreateExercise(context.Context, Exercise) (exercise Exercise, created bool, err error)
 	ModifyExercise(context.Context, Exercise) (Exercise, error)
@@ -35,27 +35,27 @@ type modifyExerciseRequest struct {
 	ExerciseName string `json:"exercise_name"`
 }
 
+// ExerciseResponse has a nil UserId for a global exercise.
 type ExerciseResponse struct {
 	ExerciseId   uuid.UUID `json:"exercise_id"`
+	UserId       *uint32   `json:"user_id"`
 	ExerciseName string    `json:"exercise_name"`
+}
+
+func toExerciseResponse(exercise Exercise) ExerciseResponse {
+	response := ExerciseResponse{ExerciseId: exercise.ExerciseId, ExerciseName: exercise.ExerciseName}
+	if exercise.UserId != 0 {
+		response.UserId = &exercise.UserId
+	}
+	return response
 }
 
 type ExercisesResponse struct {
 	Exercises []ExerciseResponse `json:"exercises"`
 }
 
-// GetGlobalExercises responds with the exercises every user can see. It needs no session.
-func (h *ExerciseHandler) GetGlobalExercises(w http.ResponseWriter, r *http.Request) {
-	exercises, err := h.service.GetGlobalExercises(r.Context())
-	if err != nil {
-		httpx.InternalError(w, err)
-		return
-	}
-	writeExercises(w, exercises)
-}
-
-// GetExercises responds with the user's own exercises, without the global ones, which are at
-// GET /global-exercises.
+// GetExercises lists the exercises the user can log sets of, sorted by name, ignoring case: the global
+// ones, which every user has and nobody can change, and the user's own.
 func (h *ExerciseHandler) GetExercises(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -67,15 +67,11 @@ func (h *ExerciseHandler) GetExercises(w http.ResponseWriter, r *http.Request) {
 		httpx.InternalError(w, err)
 		return
 	}
-	writeExercises(w, exercises)
-}
 
-func writeExercises(w http.ResponseWriter, exercises []Exercise) {
 	exercisesResponse := make([]ExerciseResponse, len(exercises))
 	for i, e := range exercises {
-		exercisesResponse[i] = ExerciseResponse{ExerciseId: e.ExerciseId, ExerciseName: e.ExerciseName}
+		exercisesResponse[i] = toExerciseResponse(e)
 	}
-
 	httpx.WriteJSON(w, http.StatusOK, ExercisesResponse{Exercises: exercisesResponse})
 }
 
@@ -85,7 +81,8 @@ func writeExercises(w http.ResponseWriter, exercises []Exercise) {
 // already has the name, ignoring case, nothing is created and that exercise is returned with
 // 200 OK. So retrying a create is safe, and a client that created the exercise offline gets back
 // the existing one, whose exercise_id it should use in place of its own. An exercise_id belonging
-// to another user's exercise is 409 Conflict.
+// to another user's exercise is 409 Conflict. A blank exercise_name, or one longer than
+// MaxExerciseNameLength characters, is 400 Bad Request.
 func (h *ExerciseHandler) CreateExercise(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -104,6 +101,9 @@ func (h *ExerciseHandler) CreateExercise(w http.ResponseWriter, r *http.Request)
 	case errors.Is(err, ErrExerciseNameRequired):
 		http.Error(w, "exercise_name is required", http.StatusBadRequest)
 		return
+	case errors.Is(err, ErrExerciseNameTooLong):
+		http.Error(w, fmt.Sprintf("exercise_name must be at most %d characters", MaxExerciseNameLength), http.StatusBadRequest)
+		return
 	case errors.Is(err, ErrExerciseIdTaken):
 		http.Error(w, "exercise_id is already in use", http.StatusConflict)
 		return
@@ -116,9 +116,13 @@ func (h *ExerciseHandler) CreateExercise(w http.ResponseWriter, r *http.Request)
 	if created {
 		status = http.StatusCreated
 	}
-	httpx.WriteJSON(w, status, ExerciseResponse{ExerciseId: stored.ExerciseId, ExerciseName: stored.ExerciseName})
+	httpx.WriteJSON(w, status, toExerciseResponse(stored))
 }
 
+// ModifyExercise renames the user's own exercise with the exercise_id in the path. If they have no such
+// exercise it is 404 Not Found, and a global one is 403 Forbidden. A name another of their exercises or
+// a global one has, ignoring case, is 409 Conflict. A blank exercise_name, or one longer than
+// MaxExerciseNameLength characters, is 400 Bad Request.
 func (h *ExerciseHandler) ModifyExercise(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -143,6 +147,9 @@ func (h *ExerciseHandler) ModifyExercise(w http.ResponseWriter, r *http.Request)
 	case errors.Is(err, ErrExerciseNameRequired):
 		http.Error(w, "exercise_name is required", http.StatusBadRequest)
 		return
+	case errors.Is(err, ErrExerciseNameTooLong):
+		http.Error(w, fmt.Sprintf("exercise_name must be at most %d characters", MaxExerciseNameLength), http.StatusBadRequest)
+		return
 	case errors.Is(err, ErrExerciseAlreadyExists):
 		http.Error(w, "Exercise already exists", http.StatusConflict)
 		return
@@ -157,7 +164,7 @@ func (h *ExerciseHandler) ModifyExercise(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, ExerciseResponse{ExerciseId: modifiedExercise.ExerciseId, ExerciseName: modifiedExercise.ExerciseName})
+	httpx.WriteJSON(w, http.StatusOK, toExerciseResponse(modifiedExercise))
 }
 
 // DeleteExercise deletes the user's own exercise with the exercise_id in the path and responds

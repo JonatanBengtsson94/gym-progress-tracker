@@ -52,17 +52,17 @@ class AutoSyncTest {
     fun `syncs when a session starts, also after the server ended the last one`() = runTest(UnconfinedTestDispatcher()) {
         autoSync()
 
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
+        sessionRepository.session.value = SessionState.LoggedIn("session-123", 1, "alice")
         finishSync(SyncResult.NotLoggedIn)
         sessionRepository.session.value = SessionState.LoggedOut("alice")
-        sessionRepository.session.value = SessionState.LoggedIn("session-456", "alice")
+        sessionRepository.session.value = SessionState.LoggedIn("session-456", 1, "alice")
 
         assertEquals(2, syncRepository.syncs)
     }
 
     @Test
     fun `logging out doesn't sync`() = runTest(UnconfinedTestDispatcher()) {
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
+        sessionRepository.session.value = SessionState.LoggedIn("session-123", 1, "alice")
         autoSync()
         finishSync(SyncResult.Success)
 

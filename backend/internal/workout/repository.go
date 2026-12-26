@@ -9,7 +9,6 @@ import (
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/database"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/exercise"
-	"github.com/JonatanBengtsson94/liftnotes/backend/internal/listing"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/set"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
 	"github.com/jackc/pgx/v5"
@@ -29,28 +28,30 @@ func NewPostgresWorkoutRepository(db *pgxpool.Pool) *PostgresWorkoutRepository {
 	return &PostgresWorkoutRepository{db: db}
 }
 
-func (r *PostgresWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.Context, userId uint32, workoutId uuid.UUID) (Workout, error) {
-	query := `SELECT w.started_at, w.completed_at, t.template_id, t.template_name, s.reps, s.weight_grams, e.exercise_id, e.exercise_name
+// GetWorkoutByWorkoutId returns the workout whoever it belongs to, which is its Template.UserId.
+func (r *PostgresWorkoutRepository) GetWorkoutByWorkoutId(ctx context.Context, workoutId uuid.UUID) (Workout, error) {
+	query := `SELECT w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name, s.reps, s.weight_grams, e.exercise_id, e.exercise_name
 		FROM workouts AS w
 		JOIN templates AS t ON w.template_id = t.template_id
 		JOIN sets AS s ON w.workout_id = s.workout_id
 		JOIN exercises AS e ON s.exercise_id = e.exercise_id
-		WHERE w.workout_id = $1 AND t.user_id = $2
+		WHERE w.workout_id = $1
 		ORDER BY s.set_id`
 
-	rows, err := r.db.Query(ctx, query, workoutId, userId)
+	rows, err := r.db.Query(ctx, query, workoutId)
 	if err != nil {
 		return Workout{}, fmt.Errorf("Get workout failed: %w", err)
 	}
 	defer rows.Close()
 
-	workout := Workout{WorkoutId: workoutId, Template: template.Template{UserId: userId}}
+	workout := Workout{WorkoutId: workoutId}
 	for rows.Next() {
 		var set set.Set
 		if err := rows.Scan(
 			&workout.StartedAt,
 			&workout.CompletedAt,
 			&workout.Template.TemplateId,
+			&workout.Template.UserId,
 			&workout.Template.TemplateName,
 			&set.Reps, &set.WeightGrams,
 			&set.Exercise.ExerciseId, &set.Exercise.ExerciseName); err != nil {
@@ -68,8 +69,17 @@ func (r *PostgresWorkoutRepository) GetWorkoutByUserIdAndWorkoutId(ctx context.C
 	return workout, nil
 }
 
-// GetWorkouts lists the workouts that match filter by when they were completed, newest first.
-func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter listing.Filter) ([]Workout, error) {
+// GetWorkouts lists the workouts that match filter by when they were completed, newest first. A
+// filter.TemplateId that isn't a template of one of filter.UserIds is ErrTemplateNotFound, so it can be
+// told apart from a template that simply has no workouts yet. The result is never nil, so an empty list
+// serializes as an empty array.
+func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter Filter) ([]Workout, error) {
+	if filter.TemplateId != nil {
+		if _, err := findTemplate(ctx, r.db, filter.UserIds, *filter.TemplateId); err != nil {
+			return nil, err
+		}
+	}
+
 	// A LIMIT of NULL is none.
 	query := `SELECT w.workout_id, w.started_at, w.completed_at, w.template_id, w.user_id, w.template_name,
 			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
@@ -77,49 +87,23 @@ func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter list
 			SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name
 			FROM workouts AS w
 			JOIN templates AS t ON w.template_id = t.template_id
-			WHERE t.user_id = ANY($1) AND ($2::timestamp IS NULL OR w.completed_at <= $2)
+			WHERE t.user_id = ANY($1)
+				AND ($2::timestamp IS NULL OR w.completed_at <= $2)
+				AND ($3::uuid IS NULL OR t.template_id = $3)
 			ORDER BY w.completed_at DESC, w.workout_id DESC
-			LIMIT $3
+			LIMIT $4
 		) AS w
 		LEFT JOIN sets AS s ON s.workout_id = w.workout_id
 		LEFT JOIN exercises AS e ON e.exercise_id = s.exercise_id
 		ORDER BY w.completed_at DESC, w.workout_id DESC, s.set_id`
 
-	return r.listWorkouts(ctx, query, filter.UserIds, filter.Until, filter.Limit)
-}
-
-// GetWorkoutsByUserIdAndTemplateId lists the workouts logged under one of the
-// user's templates, newest first. A template that doesn't exist or belongs to
-// another user is reported as ErrTemplateNotFound, so it can be told apart
-// from a template that simply has no workouts yet.
-func (r *PostgresWorkoutRepository) GetWorkoutsByUserIdAndTemplateId(ctx context.Context, userId uint32, templateId uuid.UUID) ([]Workout, error) {
-	if _, err := findTemplate(ctx, r.db, userId, templateId); err != nil {
-		return nil, err
-	}
-
-	query := `SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name,
-			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
-		FROM workouts AS w
-		JOIN templates AS t ON w.template_id = t.template_id
-		LEFT JOIN sets AS s ON s.workout_id = w.workout_id
-		LEFT JOIN exercises AS e ON e.exercise_id = s.exercise_id
-		WHERE t.template_id = $1 AND t.user_id = $2
-		ORDER BY w.completed_at DESC, w.workout_id DESC, s.set_id`
-
-	return r.listWorkouts(ctx, query, templateId, userId)
-}
-
-// listWorkouts runs a query selecting each set's workout_id, started_at, completed_at, template_id,
-// user_id, template_name, reps, weight_grams, exercise_id and exercise_name, with a workout's rows next
-// to each other and a single row of NULLs past template_name for a workout without sets. The result is
-// never nil, so an empty list serializes as an empty array.
-func (r *PostgresWorkoutRepository) listWorkouts(ctx context.Context, query string, args ...any) ([]Workout, error) {
-	rows, err := r.db.Query(ctx, query, args...)
+	rows, err := r.db.Query(ctx, query, filter.UserIds, filter.Until, filter.TemplateId, filter.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("Get workouts failed: %w", err)
 	}
 	defer rows.Close()
 
+	// Each row is one set of a workout, or a single row of NULLs past template_name when it has no sets.
 	workouts := make([]Workout, 0)
 	for rows.Next() {
 		var (
@@ -167,10 +151,11 @@ func (r *PostgresWorkoutRepository) listWorkouts(ctx context.Context, query stri
 // workout between PutWorkout finding no workout and inserting one.
 var errWorkoutCreatedConcurrently = errors.New("workout created concurrently")
 
-// PutWorkout replaces the times and all sets of the user's workout with
-// workout.WorkoutId, keeping its template, or creates the workout if there is
-// none, in one transaction either way. created reports which happened. An id
-// taken by another user's workout is ErrWorkoutIdTaken.
+// PutWorkout replaces the times, all sets and the template of the user's
+// workout with workout.WorkoutId, or creates the workout if there is none, in
+// one transaction either way. created reports which happened. An existing
+// workout keeps its template if Template.TemplateId is unset. An id taken by
+// another user's workout is ErrWorkoutIdTaken.
 func (r *PostgresWorkoutRepository) PutWorkout(ctx context.Context, userId uint32, workout Workout) (Workout, bool, error) {
 	// The columns have no time zone, and pgx would store the times as they read in the one they're in.
 	workout.StartedAt = workout.StartedAt.UTC()
@@ -199,8 +184,8 @@ func (r *PostgresWorkoutRepository) putWorkout(ctx context.Context, userId uint3
 		WHERE w.workout_id = $1
 		FOR UPDATE OF w
 	`
-	var ownerId uint32
-	err = tx.QueryRow(ctx, query, workout.WorkoutId).Scan(&ownerId, &workout.Template.TemplateId, &workout.Template.TemplateName)
+	var current template.Template
+	err = tx.QueryRow(ctx, query, workout.WorkoutId).Scan(&current.UserId, &current.TemplateId, &current.TemplateName)
 	created := errors.Is(err, pgx.ErrNoRows)
 	switch {
 	case created:
@@ -213,10 +198,14 @@ func (r *PostgresWorkoutRepository) putWorkout(ctx context.Context, userId uint3
 		}
 	case err != nil:
 		return Workout{}, false, fmt.Errorf("Get workout failed: %w", err)
-	case ownerId != userId:
+	case current.UserId != userId:
 		return Workout{}, false, ErrWorkoutIdTaken
 	default:
-		workout.Template.UserId = userId
+		if workout.Template.TemplateId == uuid.Nil() {
+			workout.Template = current
+		} else if workout.Template, err = findTemplate(ctx, tx, []uint32{userId}, workout.Template.TemplateId); err != nil {
+			return Workout{}, false, err
+		}
 		if err := replaceWorkout(ctx, tx, workout); err != nil {
 			return Workout{}, false, err
 		}
@@ -276,7 +265,7 @@ func insertWorkout(ctx context.Context, tx pgx.Tx, userId uint32, workout *Worko
 	var err error
 	switch {
 	case workout.Template.TemplateId != uuid.Nil():
-		workout.Template, err = findTemplate(ctx, tx, userId, workout.Template.TemplateId)
+		workout.Template, err = findTemplate(ctx, tx, []uint32{userId}, workout.Template.TemplateId)
 	case workout.Template.TemplateName != "":
 		workout.Template, err = createTemplate(ctx, tx, userId, workout.Template.TemplateName)
 	default:
@@ -299,15 +288,15 @@ func insertWorkout(ctx context.Context, tx pgx.Tx, userId uint32, workout *Worko
 	return nil
 }
 
-// replaceWorkout updates workout's times and deletes its sets, ready for the
-// new ones.
+// replaceWorkout updates workout's times and template and deletes its sets,
+// ready for the new ones.
 func replaceWorkout(ctx context.Context, tx pgx.Tx, workout Workout) error {
 	query := `
 		UPDATE workouts
-		SET started_at = $1, completed_at = $2, updated_at = CURRENT_TIMESTAMP
-		WHERE workout_id = $3
+		SET started_at = $1, completed_at = $2, template_id = $3, updated_at = CURRENT_TIMESTAMP
+		WHERE workout_id = $4
 	`
-	if _, err := tx.Exec(ctx, query, workout.StartedAt, workout.CompletedAt, workout.WorkoutId); err != nil {
+	if _, err := tx.Exec(ctx, query, workout.StartedAt, workout.CompletedAt, workout.Template.TemplateId, workout.WorkoutId); err != nil {
 		return fmt.Errorf("Modify workout failed: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM sets WHERE workout_id = $1`, workout.WorkoutId); err != nil {
@@ -339,14 +328,15 @@ type queryRower interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func findTemplate(ctx context.Context, db queryRower, userId uint32, templateId uuid.UUID) (template.Template, error) {
+// findTemplate returns the template if it belongs to one of userIds, and ErrTemplateNotFound otherwise.
+func findTemplate(ctx context.Context, db queryRower, userIds []uint32, templateId uuid.UUID) (template.Template, error) {
 	query := `
-		SELECT template_name
+		SELECT user_id, template_name
 		FROM templates
-		WHERE template_id = $1 AND user_id = $2
+		WHERE template_id = $1 AND user_id = ANY($2)
 	`
-	found := template.Template{UserId: userId, TemplateId: templateId}
-	if err := db.QueryRow(ctx, query, templateId, userId).Scan(&found.TemplateName); err != nil {
+	found := template.Template{TemplateId: templateId}
+	if err := db.QueryRow(ctx, query, templateId, userIds).Scan(&found.UserId, &found.TemplateName); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return template.Template{}, ErrTemplateNotFound
 		}

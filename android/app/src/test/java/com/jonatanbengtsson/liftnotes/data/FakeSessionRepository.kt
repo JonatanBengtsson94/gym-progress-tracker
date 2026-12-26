@@ -8,9 +8,9 @@ class FakeSessionRepository(session: SessionState = SessionState.LoggedOut(null)
     override val session = MutableStateFlow(session)
     val logIns = mutableListOf<Pair<String, String>>()
 
-    override suspend fun logIn(username: String, sessionId: String) {
+    override suspend fun logIn(username: String, userId: Int, sessionId: String) {
         logIns += username to sessionId
-        session.value = SessionState.LoggedIn(sessionId, username)
+        session.value = SessionState.LoggedIn(sessionId, userId, username)
     }
 
     override suspend fun endSession(sessionId: String) {

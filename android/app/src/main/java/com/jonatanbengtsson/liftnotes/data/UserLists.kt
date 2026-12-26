@@ -13,6 +13,6 @@ fun <T> JSONObject.toLoggedBy(parse: (JSONObject) -> T) = LoggedBy(getInt("user_
  * The query string that has the backend list what the users [userIds] have logged: at most [limit]
  * things, leaving out those from after [until], if they aren't null.
  */
-fun userListQuery(userIds: Collection<Int>, until: Instant?, limit: Int?): String =
+fun userListQuery(userIds: Collection<Int>, until: Instant? = null, limit: Int? = null): String =
     (userIds.map { "user_id=$it" } + listOfNotNull(until?.let { "until=$it" }, limit?.let { "limit=$it" }))
         .joinToString("&", prefix = "?")

@@ -50,9 +50,10 @@ interface WorkoutsApi {
 
 class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
 
-    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> = client.send("GET", "/workouts") { json ->
-        json.getJSONArray("workouts").objects().map(::parseWorkout)
-    }
+    override suspend fun getWorkouts(): ApiResult<List<CompletedWorkout>> =
+        client.getOwn({ userId -> "/workouts" + userListQuery(listOf(userId)) }) { json ->
+            json.getJSONArray("workouts").objects().map(::parseWorkout)
+        }
 
     override suspend fun getWorkoutsOf(
         userIds: Collection<Int>,

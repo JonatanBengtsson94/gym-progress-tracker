@@ -41,7 +41,7 @@ class FeedViewModelTest {
 
     private val bob = Friend(2, "bob", "Bob", "Brown")
     private val carol = Friend(3, "carol", "Carol", "Clark")
-    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", "alice"))
+    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice"))
     private val friendsRepository = FakeFriendsRepository().apply {
         friends.value = Friends(friends = listOf(bob))
         updateResult.complete(RefreshResult.Success)
@@ -89,7 +89,7 @@ class FeedViewModelTest {
         assertEquals(FeedUiState(), viewModel.uiState)
         assertEquals(emptyList<String>(), friendsRepository.calls)
 
-        sessionRepository.session.value = SessionState.LoggedIn("session-123", "alice")
+        sessionRepository.session.value = SessionState.LoggedIn("session-123", 1, "alice")
 
         assertEquals(FeedUiState(isLoggedIn = true, isRefreshing = true), viewModel.uiState)
     }
@@ -101,7 +101,7 @@ class FeedViewModelTest {
         sessionRepository.session.value = SessionState.LoggedOut("alice")
         friendsRepository.updateResult = CompletableDeferred()
 
-        sessionRepository.session.value = SessionState.LoggedIn("session-456", "dave")
+        sessionRepository.session.value = SessionState.LoggedIn("session-456", 4, "dave")
         assertEquals(1, feedRepository.requests.size)
         friendsRepository.friends.value = Friends(friends = listOf(carol))
         friendsRepository.updateResult.complete(RefreshResult.Success)

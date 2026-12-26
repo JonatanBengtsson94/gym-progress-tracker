@@ -1,18 +1,19 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/auth"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 )
 
 type mockAuthService struct {
@@ -24,7 +25,7 @@ func (m *mockAuthService) Login(ctx context.Context, username, password string) 
 }
 
 func TestAuthHandler_Login_Success(t *testing.T) {
-	wantSession := auth.Session{SessionId: uuid.New()}
+	wantSession := auth.Session{SessionId: uuid.New(), UserId: 7}
 	var gotUsername, gotPassword string
 
 	service := &mockAuthService{
@@ -59,44 +60,34 @@ func TestAuthHandler_Login_Success(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
 		t.Fatalf("failed to decode response body: %v", err)
 	}
-	want := auth.LoginResponse{SessionId: wantSession.SessionId.String()}
+	want := auth.LoginResponse{SessionId: wantSession.SessionId.String(), UserId: 7}
 	if got != want {
 		t.Errorf("Login() response = %+v, want %+v", got, want)
 	}
 }
 
-func TestAuthHandler_Login_ResponseContainsOnlyExpectedFields(t *testing.T) {
-	sessionId := uuid.New()
+func TestAuthContract_Login(t *testing.T) {
+	var gotUsername, gotPassword string
 	service := &mockAuthService{
 		loginFunc: func(ctx context.Context, username, password string) (auth.Session, error) {
+			gotUsername, gotPassword = username, password
 			return auth.Session{
-				UserId:    99,
-				SessionId: sessionId,
+				UserId:    1,
+				SessionId: uuid.MustParse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d50"),
 				ExpiresAt: time.Now().Add(time.Hour),
 			}, nil
 		},
 	}
-	handler := auth.NewAuthHandler(service)
 
-	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"username":"alice","password":"secret"}`))
+	req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(testutil.ContractFile(t, "login.request.json")))
 	rec := httptest.NewRecorder()
 
-	handler.Login(rec, req)
+	auth.NewAuthHandler(service).Login(rec, req)
 
-	res := rec.Result()
-	defer res.Body.Close()
-
-	var got map[string]any
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatalf("failed to decode response body: %v", err)
+	if gotUsername != "alice" || gotPassword != "secret" {
+		t.Errorf("expected Login called with (alice, secret), got (%s, %s)", gotUsername, gotPassword)
 	}
-
-	want := map[string]any{
-		"session_id": sessionId.String(),
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Login() response fields = %v, want exactly %v", got, want)
-	}
+	testutil.AssertJSONEqual(t, rec.Body.Bytes(), testutil.ContractFile(t, "login.response.json"))
 }
 
 func TestAuthHandler_Login_InvalidCredentials(t *testing.T) {

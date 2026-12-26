@@ -18,9 +18,8 @@ class ExercisesViewModelTest {
     private val viewModel by lazy { ExercisesViewModel(exercisesRepository) }
 
     @Test
-    fun `shows the stored exercises, fetching the global ones if none are stored yet`() {
+    fun `shows the exercises`() {
         assertEquals(ExercisesUiState(exercises = listOf(squat)), viewModel.uiState)
-        assertEquals(1, exercisesRepository.globalFetches)
     }
 
     @Test

@@ -2,6 +2,7 @@ package workout
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"uuid"
 
@@ -11,9 +12,8 @@ import (
 )
 
 type WorkoutRepository interface {
-	GetWorkoutByUserIdAndWorkoutId(context.Context, uint32, uuid.UUID) (Workout, error)
-	GetWorkouts(context.Context, listing.Filter) ([]Workout, error)
-	GetWorkoutsByUserIdAndTemplateId(context.Context, uint32, uuid.UUID) ([]Workout, error)
+	GetWorkoutByWorkoutId(context.Context, uuid.UUID) (Workout, error)
+	GetWorkouts(context.Context, Filter) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
 	DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
@@ -27,27 +27,39 @@ func NewWorkoutService(repo WorkoutRepository, friendRepo listing.FriendReposito
 	return &WorkoutServiceImpl{repo: repo, friendRepo: friendRepo}
 }
 
+// GetWorkout returns a workout to userId, who can see their own and their friends'. Anyone else's is
+// ErrWorkoutNotFound, as if it didn't exist.
 func (s *WorkoutServiceImpl) GetWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) (Workout, error) {
-	return s.repo.GetWorkoutByUserIdAndWorkoutId(ctx, userId, workoutId)
+	workout, err := s.repo.GetWorkoutByWorkoutId(ctx, workoutId)
+	if err != nil {
+		return Workout{}, err
+	}
+	owner := listing.Filter{UserIds: []uint32{workout.Template.UserId}}
+	err = owner.CheckAccess(ctx, s.friendRepo, userId)
+	if errors.Is(err, listing.ErrNotFriends) {
+		return Workout{}, ErrWorkoutNotFound
+	}
+	if err != nil {
+		return Workout{}, err
+	}
+	return workout, nil
 }
 
 // GetWorkouts lists workouts for userId, who can see their own and their friends'. Asking for anyone
-// else's is listing.ErrNotFriends.
-func (s *WorkoutServiceImpl) GetWorkouts(ctx context.Context, userId uint32, filter listing.Filter) ([]Workout, error) {
+// else's is listing.ErrNotFriends, and filtering by a template that isn't one of theirs is
+// ErrTemplateNotFound.
+func (s *WorkoutServiceImpl) GetWorkouts(ctx context.Context, userId uint32, filter Filter) ([]Workout, error) {
 	if err := filter.CheckAccess(ctx, s.friendRepo, userId); err != nil {
 		return nil, err
 	}
 	return s.repo.GetWorkouts(ctx, filter)
 }
 
-func (s *WorkoutServiceImpl) GetWorkoutsByTemplate(ctx context.Context, userId uint32, templateId uuid.UUID) ([]Workout, error) {
-	return s.repo.GetWorkoutsByUserIdAndTemplateId(ctx, userId, templateId)
-}
-
 // PutWorkout makes the user's workout with workout.WorkoutId match workout:
-// an existing one gets its times and sets replaced and keeps its template,
-// and a missing one is created, under its template or a new one named
-// Template.TemplateName. created reports which happened.
+// an existing one gets its times, sets and template replaced, and a missing
+// one is created. created reports which happened. Without a
+// Template.TemplateId, an existing workout keeps its template and a new one
+// gets a new template named Template.TemplateName.
 func (s *WorkoutServiceImpl) PutWorkout(ctx context.Context, userId uint32, workout Workout) (Workout, bool, error) {
 	if err := validateSets(workout.Sets); err != nil {
 		return Workout{}, false, err

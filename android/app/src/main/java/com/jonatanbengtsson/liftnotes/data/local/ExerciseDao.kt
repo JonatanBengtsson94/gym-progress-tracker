@@ -15,18 +15,17 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise")
     fun observeExercises(): Flow<List<ExerciseEntity>>
 
-    /** Replaces the global exercises, or the user's own, with [exercises], keeping the other kind. */
+    /** Replaces the global exercises and the user's own with [exercises]. */
     @Transaction
-    suspend fun replaceExercises(isGlobal: Boolean, exercises: List<ExerciseEntity>) {
-        deleteExercises(isGlobal)
+    suspend fun replaceExercises(exercises: List<ExerciseEntity>) {
+        deleteExercises()
         insertExercises(exercises)
     }
 
-    @Query("DELETE FROM exercise WHERE is_global = :isGlobal")
-    suspend fun deleteExercises(isGlobal: Boolean)
+    @Query("DELETE FROM exercise")
+    suspend fun deleteExercises()
 
-    /** Replaces any stored under the same id. */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertExercises(exercises: List<ExerciseEntity>)
 
     @Query("SELECT * FROM created_exercise")

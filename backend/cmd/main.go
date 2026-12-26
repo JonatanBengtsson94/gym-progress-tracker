@@ -67,8 +67,6 @@ func main() {
 	workoutHandler := workout.NewWorkoutHandler(workoutService)
 
 	userRepo := user.NewPostgresUserRepository(pool)
-	userService := user.NewUserService(userRepo)
-	userHandler := user.NewUserHandler(userService)
 
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
@@ -84,7 +82,7 @@ func main() {
 
 	healthHandler := health.NewHealthHandler(pool)
 
-	router := server.NewRouter(userHandler, exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
+	router := server.NewRouter(exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
 
 	slog.Info("Listening", "address", cfg.ListenAddr)
 	if err := http.ListenAndServe(cfg.ListenAddr, router); err != nil {

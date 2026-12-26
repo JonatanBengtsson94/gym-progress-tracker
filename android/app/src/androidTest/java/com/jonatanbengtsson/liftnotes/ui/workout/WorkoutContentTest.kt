@@ -463,20 +463,11 @@ class WorkoutContentTest {
     }
 
     @Test
-    fun withoutStoredExercisesThePickerSaysToSync() {
-        setContent(WorkoutUiState())
-        openExercisePicker()
-
-        composeRule.onNodeWithText(str(R.string.workout_no_exercises)).assertIsDisplayed()
-    }
-
-    @Test
-    fun storedExercisesShowInThePicker() {
+    fun theExercisesShowInThePicker() {
         setContent(WorkoutUiState(exercises = listOf(benchPress, squat)))
         openExercisePicker()
 
         composeRule.onNodeWithText(benchPress.name).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.workout_no_exercises)).assertDoesNotExist()
     }
 
     @Test

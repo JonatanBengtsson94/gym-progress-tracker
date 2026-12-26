@@ -96,7 +96,6 @@ class WorkoutViewModel(
         viewModelScope.launch {
             workoutsRepository.completedWorkouts.collect { completedWorkouts = it }
         }
-        viewModelScope.launch { exercisesRepository.fetchGlobalIfNoneStored() }
     }
 
     /** Ignores names longer than a template name can be. */

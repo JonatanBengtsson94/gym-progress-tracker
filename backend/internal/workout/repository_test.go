@@ -58,9 +58,9 @@ func TestWorkoutRepository_GetWorkout(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, testutil.Id(1))
+	got, err := repo.GetWorkoutByWorkoutId(ctx, testutil.Id(1))
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 
 	if got.WorkoutId != testutil.Id(1) {
@@ -136,9 +136,9 @@ func TestWorkoutRepository_PutWorkout_ExistingTemplate(t *testing.T) {
 		t.Errorf("expected exercise names to be resolved, got %q", created.Sets[0].Exercise.ExerciseName)
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if !got.StartedAt.Equal(startedAt) {
 		t.Errorf("expected StartedAt %v, got %v", startedAt, got.StartedAt)
@@ -172,9 +172,9 @@ func TestWorkoutRepository_PutWorkout_GeneratesTemplate(t *testing.T) {
 		t.Fatal("expected CreateWorkout to return a generated TemplateId")
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if got.Template.TemplateId != created.Template.TemplateId || got.Template.TemplateName != "Generated Leg Day" {
 		t.Errorf("expected workout to be stored under the generated template, got %+v", got.Template)
@@ -313,9 +313,9 @@ func TestWorkoutRepository_PutWorkout_SameWorkoutTwice(t *testing.T) {
 		t.Errorf("expected the second put to replace workout %v, got %v, created %v", toPut.WorkoutId, again.WorkoutId, isNew)
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, toPut.WorkoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, toPut.WorkoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if len(got.Sets) != 1 || got.Sets[0].Reps != 8 || !got.CompletedAt.Equal(toPut.CompletedAt) {
 		t.Errorf("expected putting the same workout twice to store it once, got %+v", got)
@@ -448,9 +448,9 @@ func TestWorkoutRepository_PutWorkout_CreatedWhileInserting(t *testing.T) {
 		t.Error("expected the put to replace the workout the other request created")
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, workoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, workoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if len(got.Sets) != 1 || !got.CompletedAt.Equal(time.Date(2024, 2, 12, 9, 30, 0, 0, time.UTC)) {
 		t.Errorf("expected the put's workout to be stored, got %+v", got)
@@ -521,7 +521,7 @@ func TestWorkoutRepository_GetWorkout_NotFound(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	_, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, uuid.NewV7())
+	_, err := repo.GetWorkoutByWorkoutId(ctx, uuid.NewV7())
 	if !errors.Is(err, workout.ErrWorkoutNotFound) {
 		t.Fatalf("Expected ErrWorkoutNotFound, got %v", err)
 	}
@@ -532,34 +532,23 @@ func TestWorkoutRepository_GetWorkout_NoSets(t *testing.T) {
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
 	// Workout 3 exists but has no sets recorded, so it should look not found.
-	_, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, testutil.Id(3))
+	_, err := repo.GetWorkoutByWorkoutId(ctx, testutil.Id(3))
 	if !errors.Is(err, workout.ErrWorkoutNotFound) {
 		t.Fatalf("Expected ErrWorkoutNotFound, got %v", err)
 	}
 }
 
-func TestWorkoutRepository_GetWorkout_WrongUser(t *testing.T) {
+func TestWorkoutRepository_GetWorkout_HasItsOwner(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	// Workout 2 belongs to user 2, so it should look not found to user 1.
-	_, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, testutil.Id(2))
-	if !errors.Is(err, workout.ErrWorkoutNotFound) {
-		t.Fatalf("Expected ErrWorkoutNotFound, got %v", err)
-	}
-}
-
-func TestWorkoutRepository_GetWorkout_UserSeesOwnWorkout(t *testing.T) {
-	ctx := t.Context()
-	repo := workout.NewPostgresWorkoutRepository(testPool)
-
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 2, testutil.Id(2))
+	got, err := repo.GetWorkoutByWorkoutId(ctx, testutil.Id(2))
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 
-	if got.Template.TemplateName != "Pull Day" {
-		t.Errorf("expected TemplateName %q, got %q", "Pull Day", got.Template.TemplateName)
+	if want := (template.Template{TemplateId: testutil.Id(2), UserId: 2, TemplateName: "Pull Day"}); got.Template != want {
+		t.Errorf("expected Template %+v, got %+v", want, got.Template)
 	}
 	if len(got.Sets) != 1 {
 		t.Fatalf("expected 1 set, got %d: %+v", len(got.Sets), got.Sets)
@@ -601,7 +590,7 @@ func TestWorkoutRepository_PutWorkout_ReplacesExistingWorkout(t *testing.T) {
 		WorkoutId:   created.WorkoutId,
 		StartedAt:   startedAt,
 		CompletedAt: completedAt,
-		// A workout keeps the template it was logged under.
+		// Without a TemplateId, a workout keeps the template it was logged under.
 		Template: template.Template{TemplateName: "Sneaky Day"},
 		Sets: []set.Set{
 			{Exercise: exercise.Exercise{ExerciseId: smithBenchPressId}, Reps: 10, WeightGrams: 40000},
@@ -623,9 +612,9 @@ func TestWorkoutRepository_PutWorkout_ReplacesExistingWorkout(t *testing.T) {
 		t.Errorf("expected 3 sets with resolved exercise names, got %+v", modified.Sets)
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if !got.StartedAt.Equal(startedAt) {
 		t.Errorf("expected StartedAt %v, got %v", startedAt, got.StartedAt)
@@ -644,6 +633,44 @@ func TestWorkoutRepository_PutWorkout_ReplacesExistingWorkout(t *testing.T) {
 		if s.Reps != wantReps[i] {
 			t.Errorf("set %d: expected Reps %d, got %d (sets must keep their submitted order)", i, wantReps[i], s.Reps)
 		}
+	}
+}
+
+func TestWorkoutRepository_PutWorkout_ReplacesTemplate(t *testing.T) {
+	ctx := t.Context()
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+	toPut := createModifiableWorkout(t, repo)
+	legDayId := uuid.NewV7()
+	if _, err := testPool.Exec(ctx,
+		`INSERT INTO templates (template_id, user_id, template_name) VALUES ($1, 1, 'Leg Day Replaces Template')`, legDayId,
+	); err != nil {
+		t.Fatalf("failed to insert template: %v", err)
+	}
+	want := template.Template{TemplateId: legDayId, UserId: 1, TemplateName: "Leg Day Replaces Template"}
+
+	toPut.Template = template.Template{TemplateId: legDayId, TemplateName: "Ignored"}
+	replaced, created, err := repo.PutWorkout(ctx, 1, toPut)
+	if err != nil {
+		t.Fatalf("PutWorkout returned error: %v", err)
+	}
+	if created || replaced.Template != want {
+		t.Errorf("expected the workout to be replaced with template %+v, got %+v, created %v", want, replaced.Template, created)
+	}
+
+	// Template 2 belongs to user 2, and the other doesn't exist.
+	for _, templateId := range []uuid.UUID{testutil.Id(2), uuid.NewV7()} {
+		toPut.Template = template.Template{TemplateId: templateId}
+		if _, _, err := repo.PutWorkout(ctx, 1, toPut); !errors.Is(err, workout.ErrTemplateNotFound) {
+			t.Errorf("template %v: expected ErrTemplateNotFound, got %v", templateId, err)
+		}
+	}
+
+	got, err := repo.GetWorkoutByWorkoutId(ctx, toPut.WorkoutId)
+	if err != nil {
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
+	}
+	if got.Template != want || len(got.Sets) != 2 {
+		t.Errorf("expected template %+v and 2 sets, got %+v", want, got)
 	}
 }
 
@@ -671,9 +698,9 @@ func TestWorkoutRepository_PutWorkout_StoresTimesFromOtherTimeZones(t *testing.T
 			t.Fatalf("put %d: got created %v", day, created)
 		}
 
-		got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, workoutId)
+		got, err := repo.GetWorkoutByWorkoutId(ctx, workoutId)
 		if err != nil {
-			t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+			t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 		}
 		if !got.StartedAt.Equal(startedAt) || !got.CompletedAt.Equal(completedAt) {
 			t.Errorf("put %d: expected %v to %v, got %v to %v", day, startedAt, completedAt, got.StartedAt, got.CompletedAt)
@@ -701,9 +728,9 @@ func TestWorkoutRepository_PutWorkout_ReplacingIsIdempotent(t *testing.T) {
 		}
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if len(got.Sets) != 1 {
 		t.Errorf("expected repeating the same modify to leave 1 set, got %d: %+v", len(got.Sets), got.Sets)
@@ -726,7 +753,7 @@ func TestWorkoutRepository_PutWorkout_NewWorkoutWithoutTemplate(t *testing.T) {
 	if !errors.Is(err, template.ErrTemplateNameRequired) {
 		t.Errorf("expected ErrTemplateNameRequired, got %v", err)
 	}
-	if _, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, workoutId); !errors.Is(err, workout.ErrWorkoutNotFound) {
+	if _, err := repo.GetWorkoutByWorkoutId(ctx, workoutId); !errors.Is(err, workout.ErrWorkoutNotFound) {
 		t.Errorf("expected nothing to be stored, got %v", err)
 	}
 }
@@ -750,9 +777,9 @@ func TestWorkoutRepository_PutWorkout_WrongUser(t *testing.T) {
 		t.Fatalf("Expected ErrWorkoutIdTaken, got %v", err)
 	}
 
-	got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId)
+	got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId)
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if len(got.Sets) != 2 || !got.CompletedAt.Equal(created.CompletedAt) {
 		t.Errorf("expected the workout to be untouched by another user, got %+v", got)
@@ -788,9 +815,9 @@ func TestWorkoutRepository_PutWorkout_ReplacingRollsBackOnInvalidSets(t *testing
 				t.Fatalf("Expected %v, got %v", tt.wantErr, err)
 			}
 
-			got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId)
+			got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId)
 			if err != nil {
-				t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+				t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 			}
 			if len(got.Sets) != 2 || !got.CompletedAt.Equal(created.CompletedAt) {
 				t.Errorf("expected the failed modify to be rolled back, got %+v", got)
@@ -833,7 +860,7 @@ func TestWorkoutRepository_GetWorkouts(t *testing.T) {
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
 	// User 2 only owns seeded workout 2, so the whole list can be asserted.
-	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{2}})
+	got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{UserIds: []uint32{2}}})
 	if err != nil {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
@@ -863,7 +890,7 @@ func TestWorkoutRepository_GetWorkouts_OnlyOwnWorkouts(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
+	got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}}})
 	if err != nil {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
@@ -885,7 +912,7 @@ func TestWorkoutRepository_GetWorkouts_WithTheirOwnSetsInTheOrderLogged(t *testi
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
+	got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}}})
 	if err != nil {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
@@ -894,9 +921,9 @@ func TestWorkoutRepository_GetWorkouts_WithTheirOwnSetsInTheOrderLogged(t *testi
 	if withSets == -1 || withoutSets == -1 {
 		t.Fatalf("expected user 1's seeded workouts to be listed, got %+v", got)
 	}
-	single, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, testutil.Id(1))
+	single, err := repo.GetWorkoutByWorkoutId(ctx, testutil.Id(1))
 	if err != nil {
-		t.Fatalf("GetWorkoutByUserIdAndWorkoutId returned error: %v", err)
+		t.Fatalf("GetWorkoutByWorkoutId returned error: %v", err)
 	}
 	if len(got[withSets].Sets) != 2 || len(single.Sets) != 2 {
 		t.Fatalf("expected workout 1 to have two sets, got %+v", got[withSets].Sets)
@@ -919,7 +946,7 @@ func TestWorkoutRepository_GetWorkouts_NewestFirst(t *testing.T) {
 	older := createWorkoutCompletedAt(t, repo, time.Date(2030, 1, 1, 10, 0, 0, 0, time.UTC))
 	newer := createWorkoutCompletedAt(t, repo, time.Date(2030, 1, 2, 10, 0, 0, 0, time.UTC))
 
-	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
+	got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}}})
 	if err != nil {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
@@ -949,7 +976,7 @@ func TestWorkoutRepository_GetWorkouts_TiesBrokenByNewestId(t *testing.T) {
 	first := createWorkoutCompletedAt(t, repo, completedAt)
 	second := createWorkoutCompletedAt(t, repo, completedAt)
 
-	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{1}})
+	got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}}})
 	if err != nil {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
@@ -970,15 +997,19 @@ func TestWorkoutRepository_GetWorkouts_Filter(t *testing.T) {
 	third := time.Date(2024, 1, 17, 9, 0, 0, 0, time.UTC)
 	second := time.Date(2024, 1, 16, 11, 0, 0, 0, time.UTC)
 	for name, tt := range map[string]struct {
-		filter listing.Filter
+		filter workout.Filter
 		want   []int
 	}{
-		"several users":               {listing.Filter{UserIds: []uint32{1, 2}, Until: &third}, []int{3, 2, 1}},
-		"one user":                    {listing.Filter{UserIds: []uint32{1}, Until: &third}, []int{3, 1}},
-		"until includes the time":     {listing.Filter{UserIds: []uint32{1, 2}, Until: &second}, []int{2, 1}},
-		"limit counts workouts":       {listing.Filter{UserIds: []uint32{1, 2}, Until: &second, Limit: new(1)}, []int{2}},
-		"limit isn't counting sets":   {listing.Filter{UserIds: []uint32{1, 2}, Until: &second, Limit: new(2)}, []int{2, 1}},
-		"until is before all of them": {listing.Filter{UserIds: []uint32{1, 2}, Until: new(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))}, nil},
+		"several users":               {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: &third}}, []int{3, 2, 1}},
+		"one user":                    {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}, Until: &third}}, []int{3, 1}},
+		"until includes the time":     {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: &second}}, []int{2, 1}},
+		"limit counts workouts":       {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: &second, Limit: new(1)}}, []int{2}},
+		"limit isn't counting sets":   {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: &second, Limit: new(2)}}, []int{2, 1}},
+		"until is before all of them": {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: new(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))}}, nil},
+		"template":                    {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: &third}, TemplateId: new(testutil.Id(1))}, []int{3, 1}},
+		"template of another user":    {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1, 2}, Until: &third}, TemplateId: new(testutil.Id(2))}, []int{2}},
+		"template and until":          {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}, Until: &second}, TemplateId: new(testutil.Id(1))}, []int{1}},
+		"template and limit":          {workout.Filter{Filter: listing.Filter{UserIds: []uint32{1}, Until: &third, Limit: new(1)}, TemplateId: new(testutil.Id(1))}, []int{3}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := repo.GetWorkouts(t.Context(), tt.filter)
@@ -1008,7 +1039,7 @@ func TestWorkoutRepository_GetWorkouts_NoWorkouts(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
-	got, err := repo.GetWorkouts(ctx, listing.Filter{UserIds: []uint32{999}})
+	got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{UserIds: []uint32{999}}})
 	if err != nil {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
@@ -1019,14 +1050,18 @@ func TestWorkoutRepository_GetWorkouts_NoWorkouts(t *testing.T) {
 	}
 }
 
+func templateFilter(userId uint32, templateId uuid.UUID) workout.Filter {
+	return workout.Filter{Filter: listing.Filter{UserIds: []uint32{userId}}, TemplateId: &templateId}
+}
+
 func TestWorkoutRepository_GetWorkoutsByTemplate(t *testing.T) {
 	ctx := t.Context()
 	repo := workout.NewPostgresWorkoutRepository(testPool)
 
 	// User 2 only has seeded workout 2 under template 2, so the whole list can be asserted.
-	got, err := repo.GetWorkoutsByUserIdAndTemplateId(ctx, 2, testutil.Id(2))
+	got, err := repo.GetWorkouts(ctx, templateFilter(2, testutil.Id(2)))
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserIdAndTemplateId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	if len(got) != 1 {
@@ -1069,9 +1104,9 @@ func TestWorkoutRepository_GetWorkoutsByTemplate_OnlyThatTemplate(t *testing.T) 
 	}
 	own := createWorkoutCompletedAt(t, repo, time.Date(2035, 1, 2, 10, 0, 0, 0, time.UTC))
 
-	got, err := repo.GetWorkoutsByUserIdAndTemplateId(ctx, 1, testutil.Id(1))
+	got, err := repo.GetWorkouts(ctx, templateFilter(1, testutil.Id(1)))
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserIdAndTemplateId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	if workoutIndex(got, own.WorkoutId) == -1 || workoutIndex(got, testutil.Id(1)) == -1 {
@@ -1086,9 +1121,9 @@ func TestWorkoutRepository_GetWorkoutsByTemplate_OnlyThatTemplate(t *testing.T) 
 		}
 	}
 
-	otherList, err := repo.GetWorkoutsByUserIdAndTemplateId(ctx, 1, other.Template.TemplateId)
+	otherList, err := repo.GetWorkouts(ctx, templateFilter(1, other.Template.TemplateId))
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserIdAndTemplateId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 	if len(otherList) != 1 || otherList[0].WorkoutId != other.WorkoutId {
 		t.Errorf("expected only workout %v under the new template, got %+v", other.WorkoutId, otherList)
@@ -1104,9 +1139,9 @@ func TestWorkoutRepository_GetWorkoutsByTemplate_NewestFirst(t *testing.T) {
 	first := createWorkoutCompletedAt(t, repo, completedAt)
 	second := createWorkoutCompletedAt(t, repo, completedAt)
 
-	got, err := repo.GetWorkoutsByUserIdAndTemplateId(ctx, 1, testutil.Id(1))
+	got, err := repo.GetWorkouts(ctx, templateFilter(1, testutil.Id(1)))
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserIdAndTemplateId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	olderAt, firstAt, secondAt := workoutIndex(got, older.WorkoutId), workoutIndex(got, first.WorkoutId), workoutIndex(got, second.WorkoutId)
@@ -1137,9 +1172,9 @@ func TestWorkoutRepository_GetWorkoutsByTemplate_NoWorkouts(t *testing.T) {
 		t.Fatalf("failed to insert template: %v", err)
 	}
 
-	got, err := repo.GetWorkoutsByUserIdAndTemplateId(ctx, 1, templateId)
+	got, err := repo.GetWorkouts(ctx, templateFilter(1, templateId))
 	if err != nil {
-		t.Fatalf("GetWorkoutsByUserIdAndTemplateId returned error: %v", err)
+		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
 	// A nil slice would serialize as null further up, so it must be non-nil.
@@ -1163,7 +1198,7 @@ func TestWorkoutRepository_GetWorkoutsByTemplate_TemplateNotFound(t *testing.T) 
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := repo.GetWorkoutsByUserIdAndTemplateId(ctx, tt.userId, tt.templateId)
+			_, err := repo.GetWorkouts(ctx, templateFilter(tt.userId, tt.templateId))
 			if !errors.Is(err, workout.ErrTemplateNotFound) {
 				t.Fatalf("Expected ErrTemplateNotFound, got %v", err)
 			}
@@ -1184,7 +1219,7 @@ func TestWorkoutRepository_DeleteWorkout(t *testing.T) {
 		}
 	}
 
-	if _, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, deleted.WorkoutId); !errors.Is(err, workout.ErrWorkoutNotFound) {
+	if _, err := repo.GetWorkoutByWorkoutId(ctx, deleted.WorkoutId); !errors.Is(err, workout.ErrWorkoutNotFound) {
 		t.Errorf("expected ErrWorkoutNotFound, got %v", err)
 	}
 	var sets int
@@ -1194,7 +1229,7 @@ func TestWorkoutRepository_DeleteWorkout(t *testing.T) {
 	if sets != 0 {
 		t.Errorf("expected its sets to be deleted, got %d", sets)
 	}
-	if got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, kept.WorkoutId); err != nil || len(got.Sets) != 2 {
+	if got, err := repo.GetWorkoutByWorkoutId(ctx, kept.WorkoutId); err != nil || len(got.Sets) != 2 {
 		t.Errorf("expected the other workout to be kept, got %+v, %v", got, err)
 	}
 }
@@ -1208,7 +1243,7 @@ func TestWorkoutRepository_DeleteWorkout_WrongUser(t *testing.T) {
 		t.Fatalf("DeleteWorkout returned error: %v", err)
 	}
 
-	if got, err := repo.GetWorkoutByUserIdAndWorkoutId(ctx, 1, created.WorkoutId); err != nil || len(got.Sets) != 2 {
+	if got, err := repo.GetWorkoutByWorkoutId(ctx, created.WorkoutId); err != nil || len(got.Sets) != 2 {
 		t.Errorf("expected the workout to be kept, got %+v, %v", got, err)
 	}
 }

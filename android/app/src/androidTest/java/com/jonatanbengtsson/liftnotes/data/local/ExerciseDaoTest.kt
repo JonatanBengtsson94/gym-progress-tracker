@@ -43,30 +43,18 @@ class ExerciseDaoTest {
 
     @Test
     fun storedExercisesAreReadBack() = runTest {
-        dao.replaceExercises(isGlobal = true, listOf(squat, benchPress))
-        dao.replaceExercises(isGlobal = false, listOf(landminePress))
+        dao.replaceExercises(listOf(squat, benchPress, landminePress))
 
         assertEquals(setOf(squat, benchPress, landminePress), stored())
     }
 
     @Test
-    fun replacingTheGlobalExercisesKeepsTheUsersOwn() = runTest {
-        dao.replaceExercises(isGlobal = true, listOf(squat, benchPress))
-        dao.replaceExercises(isGlobal = false, listOf(landminePress))
+    fun replacingTheExercisesRemovesTheOldOnes() = runTest {
+        dao.replaceExercises(listOf(squat, benchPress, landminePress))
 
-        dao.replaceExercises(isGlobal = true, listOf(squat))
+        dao.replaceExercises(listOf(squat.copy(name = "Back Squat")))
 
-        assertEquals(setOf(squat, landminePress), stored())
-    }
-
-    @Test
-    fun replacingTheUsersOwnKeepsTheGlobalExercises() = runTest {
-        dao.replaceExercises(isGlobal = true, listOf(squat, benchPress))
-        dao.replaceExercises(isGlobal = false, listOf(landminePress))
-
-        dao.replaceExercises(isGlobal = false, emptyList())
-
-        assertEquals(setOf(squat, benchPress), stored())
+        assertEquals(setOf(squat.copy(name = "Back Squat")), stored())
     }
 
     @Test
@@ -81,27 +69,19 @@ class ExerciseDaoTest {
     }
 
     @Test
-    fun replacingACreatedExerciseWithAGlobalOneKeepsItGlobal() = runTest {
-        dao.replaceExercises(isGlobal = true, listOf(squat))
+    fun replacingACreatedExerciseWithAStoredOneRemovesIt() = runTest {
+        dao.replaceExercises(listOf(squat))
         dao.insertCreatedExercise(CreatedExerciseEntity(testId(4), "squat (barbell)"))
 
-        dao.replaceCreatedExercise(testId(4), squat.copy(isGlobal = false))
+        dao.replaceCreatedExercise(testId(4), squat)
 
         assertEquals(setOf(squat), stored())
-    }
-
-    @Test
-    fun anExerciseStoredAsTheUsersOwnBecomesGlobalWhenTheServerListsItAsSuch() = runTest {
-        dao.replaceExercises(isGlobal = false, listOf(squat.copy(isGlobal = false)))
-
-        dao.replaceExercises(isGlobal = true, listOf(squat))
-
-        assertEquals(setOf(squat), stored())
+        assertEquals(emptyList<CreatedExerciseEntity>(), dao.observeCreatedExercises().first())
     }
 
     @Test
     fun anAppliedRenameIsStoredAndOnlyRemovedIfItsTheLatest() = runTest {
-        dao.replaceExercises(isGlobal = false, listOf(landminePress))
+        dao.replaceExercises(listOf(landminePress))
         val first = ExerciseRenameEntity(landminePress.exerciseId, "Landmine Row")
         val second = first.copy(name = "Landmine Squat")
         dao.upsertRename(first)
@@ -118,8 +98,7 @@ class ExerciseDaoTest {
 
     @Test
     fun anAppliedDeletionRemovesTheExerciseAndItsRename() = runTest {
-        dao.replaceExercises(isGlobal = true, listOf(squat))
-        dao.replaceExercises(isGlobal = false, listOf(landminePress))
+        dao.replaceExercises(listOf(squat, landminePress))
         dao.upsertRename(ExerciseRenameEntity(landminePress.exerciseId, "Landmine Row"))
         dao.markDeleted(DeletedExerciseEntity(landminePress.exerciseId))
         dao.markDeleted(DeletedExerciseEntity(landminePress.exerciseId))

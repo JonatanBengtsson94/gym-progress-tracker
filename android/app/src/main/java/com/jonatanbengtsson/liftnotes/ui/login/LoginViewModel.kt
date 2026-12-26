@@ -41,7 +41,7 @@ class LoginViewModel(
 
         viewModelScope.launch {
             val result = authApi.login(loginUsername, password)
-            if (result is LoginResult.Success) sessionRepository.logIn(loginUsername, result.sessionId)
+            if (result is LoginResult.Success) sessionRepository.logIn(loginUsername, result.userId, result.sessionId)
             uiState = uiState.copy(
                 isLoading = false,
                 isLoggedIn = result is LoginResult.Success,

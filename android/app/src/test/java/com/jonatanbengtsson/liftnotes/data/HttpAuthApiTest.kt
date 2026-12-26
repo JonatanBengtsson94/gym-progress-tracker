@@ -28,22 +28,20 @@ class HttpAuthApiTest {
 
     @Test
     fun `login posts credentials as JSON to the login endpoint`() = runTest {
-        server.enqueue(MockResponse().setBody("""{"session_id":"abc"}"""))
+        server.enqueue(MockResponse().setBody(contract("login.response.json")))
 
-        api.login("alice", "s3cret")
+        api.login("alice", "secret")
 
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/login", request.path)
         assertEquals("application/json", request.getHeader("Content-Type"))
-        val body = JSONObject(request.body.readUtf8())
-        assertEquals("alice", body.getString("username"))
-        assertEquals("s3cret", body.getString("password"))
+        assertEquals(JSONObject(contract("login.request.json")).toKotlin(), JSONObject(request.body.readUtf8()).toKotlin())
     }
 
     @Test
     fun `credentials with special characters are JSON-escaped`() = runTest {
-        server.enqueue(MockResponse().setBody("""{"session_id":"abc"}"""))
+        server.enqueue(MockResponse().setBody("""{"session_id":"abc","user_id":1}"""))
 
         api.login("al\"ice", "p\\ass\nwörd")
 
@@ -53,10 +51,10 @@ class HttpAuthApiTest {
     }
 
     @Test
-    fun `200 with session id returns Success`() = runTest {
-        server.enqueue(MockResponse().setBody("""{"session_id":"session-123"}"""))
+    fun `200 with session id and user id returns Success`() = runTest {
+        server.enqueue(MockResponse().setBody(contract("login.response.json")))
 
-        assertEquals(LoginResult.Success("session-123"), api.login("alice", "pw"))
+        assertEquals(LoginResult.Success("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d50", userId = 1), api.login("alice", "pw"))
     }
 
     @Test
@@ -88,10 +86,12 @@ class HttpAuthApiTest {
     }
 
     @Test
-    fun `200 without session id returns ServerError`() = runTest {
-        server.enqueue(MockResponse().setBody("""{"token":"abc"}"""))
+    fun `200 without session id or user id returns ServerError`() = runTest {
+        for (body in listOf("""{"user_id":1}""", """{"session_id":"session-123"}""")) {
+            server.enqueue(MockResponse().setBody(body))
 
-        assertEquals(LoginResult.ServerError, api.login("alice", "pw"))
+            assertEquals(LoginResult.ServerError, api.login("alice", "pw"))
+        }
     }
 
     @Test

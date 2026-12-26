@@ -3,6 +3,7 @@ package exercise_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -11,7 +12,6 @@ import (
 )
 
 type mockExerciseRepository struct {
-	getGlobalFunc      func(ctx context.Context) ([]exercise.Exercise, error)
 	getExerciseFunc    func(ctx context.Context, userId uint32) ([]exercise.Exercise, error)
 	createExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, bool, error)
 	modifyExerciseFunc func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, error)
@@ -22,11 +22,7 @@ func (m *mockExerciseRepository) DeleteExercise(ctx context.Context, userId uint
 	return m.deleteExerciseFunc(ctx, userId, exerciseId)
 }
 
-func (m *mockExerciseRepository) GetGlobalExercises(ctx context.Context) ([]exercise.Exercise, error) {
-	return m.getGlobalFunc(ctx)
-}
-
-func (m *mockExerciseRepository) GetExercisesByUserId(ctx context.Context, userId uint32) ([]exercise.Exercise, error) {
+func (m *mockExerciseRepository) GetExercises(ctx context.Context, userId uint32) ([]exercise.Exercise, error) {
 	return m.getExerciseFunc(ctx, userId)
 }
 
@@ -136,49 +132,6 @@ func TestExerciseService_GetExercises_RepoError(t *testing.T) {
 	}
 }
 
-func TestExerciseService_GetGlobalExercises_SortsByNameIgnoringCase(t *testing.T) {
-	ctx := t.Context()
-	repo := &mockExerciseRepository{
-		getGlobalFunc: func(ctx context.Context) ([]exercise.Exercise, error) {
-			return []exercise.Exercise{
-				{ExerciseId: testutil.Id(1), ExerciseName: "Squat (Barbell)"},
-				{ExerciseId: testutil.Id(3), ExerciseName: "bench press"},
-				{ExerciseId: testutil.Id(2), ExerciseName: "Bench Press"},
-			}, nil
-		},
-	}
-
-	got, err := exercise.NewExerciseService(repo).GetGlobalExercises(ctx)
-	if err != nil {
-		t.Fatalf("GetGlobalExercises returned error: %v", err)
-	}
-
-	wantIds := []uuid.UUID{testutil.Id(2), testutil.Id(3), testutil.Id(1)}
-	if len(got) != len(wantIds) {
-		t.Fatalf("Expected %d exercises, got %d", len(wantIds), len(got))
-	}
-	for i, ex := range got {
-		if ex.ExerciseId != wantIds[i] {
-			t.Errorf("exercise %d: got id %v (%q), want id %v", i, ex.ExerciseId, ex.ExerciseName, wantIds[i])
-		}
-	}
-}
-
-func TestExerciseService_GetGlobalExercises_RepoError(t *testing.T) {
-	ctx := t.Context()
-	wantErr := errors.New("db exploded")
-	repo := &mockExerciseRepository{
-		getGlobalFunc: func(ctx context.Context) ([]exercise.Exercise, error) {
-			return nil, wantErr
-		},
-	}
-
-	_, err := exercise.NewExerciseService(repo).GetGlobalExercises(ctx)
-	if !errors.Is(err, wantErr) {
-		t.Fatalf("Expected error to wrap %v, got %v", wantErr, err)
-	}
-}
-
 func TestExerciseService_CreateExercise(t *testing.T) {
 	ctx := t.Context()
 	input := exercise.Exercise{ExerciseId: testutil.Id(1), ExerciseName: "Lunge", UserId: 42}
@@ -266,6 +219,42 @@ func TestExerciseService_CreateExercise_NameRequired(t *testing.T) {
 	_, _, err := service.CreateExercise(ctx, exercise.Exercise{ExerciseName: "   ", UserId: 42})
 	if !errors.Is(err, exercise.ErrExerciseNameRequired) {
 		t.Fatalf("Expected ErrExerciseNameRequired, got %v", err)
+	}
+}
+
+func TestExerciseService_NameLength(t *testing.T) {
+	// Each "ö" is two bytes but one character.
+	longest := strings.Repeat("ö", exercise.MaxExerciseNameLength)
+	for name, tt := range map[string]struct {
+		exerciseName string
+		wantErr      error
+	}{
+		"at the limit":   {longest, nil},
+		"over the limit": {longest + "a", exercise.ErrExerciseNameTooLong},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stored := 0
+			service := exercise.NewExerciseService(&mockExerciseRepository{
+				createExerciseFunc: func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, bool, error) {
+					stored++
+					return ex, true, nil
+				},
+				modifyExerciseFunc: func(ctx context.Context, ex exercise.Exercise) (exercise.Exercise, error) {
+					stored++
+					return ex, nil
+				},
+			})
+
+			if _, _, err := service.CreateExercise(t.Context(), exercise.Exercise{ExerciseName: tt.exerciseName, UserId: 42}); !errors.Is(err, tt.wantErr) {
+				t.Errorf("CreateExercise: expected error %v, got %v", tt.wantErr, err)
+			}
+			if _, err := service.ModifyExercise(t.Context(), exercise.Exercise{ExerciseId: testutil.Id(1), ExerciseName: tt.exerciseName, UserId: 42}); !errors.Is(err, tt.wantErr) {
+				t.Errorf("ModifyExercise: expected error %v, got %v", tt.wantErr, err)
+			}
+			if tt.wantErr != nil && stored != 0 {
+				t.Errorf("expected nothing to be stored, got %d calls", stored)
+			}
+		})
 	}
 }
 

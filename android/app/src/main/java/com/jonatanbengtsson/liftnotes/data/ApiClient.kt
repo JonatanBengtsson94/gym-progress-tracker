@@ -40,15 +40,27 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
      * user out unless they've logged in again since. Waits for the saved session to be read from disk,
      * and sends nothing if there is none.
      */
-    suspend fun <T> send(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): ApiResult<T> {
+    suspend fun <T> send(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): ApiResult<T> =
+        sendWithSession(method, { path }, body, parse)
+
+    /** Gets [path], which is given the logged-in user's id, as [send] does. */
+    suspend fun <T> getOwn(path: (userId: Int) -> String, parse: (JSONObject) -> T): ApiResult<T> =
+        sendWithSession("GET", path, body = null, parse)
+
+    private suspend fun <T> sendWithSession(
+        method: String,
+        path: (userId: Int) -> String,
+        body: JSONObject?,
+        parse: (JSONObject) -> T
+    ): ApiResult<T> {
         val session = sessionRepository.session.first { it != SessionState.Loading } as? SessionState.LoggedIn
             ?: return ApiResult.Unauthorized
-        val result = exchange(method, path, body, session.sessionId, parse)
+        val result = exchange(method, path(session.userId), body, session.sessionId, parse)
         if (result == ApiResult.Unauthorized) sessionRepository.endSession(session.sessionId)
         return result
     }
 
-    /** Sends a request without a session, for logging in and for what anyone may see. */
+    /** Sends a request without a session, for logging in. */
     suspend fun <T> sendWithoutSession(method: String, path: String, body: JSONObject? = null, parse: (JSONObject) -> T): ApiResult<T> =
         exchange(method, path, body, sessionId = null, parse)
 

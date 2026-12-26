@@ -18,8 +18,7 @@ import (
 
 type WorkoutService interface {
 	GetWorkout(context.Context, uint32, uuid.UUID) (Workout, error)
-	GetWorkouts(ctx context.Context, userId uint32, filter listing.Filter) ([]Workout, error)
-	GetWorkoutsByTemplate(context.Context, uint32, uuid.UUID) ([]Workout, error)
+	GetWorkouts(ctx context.Context, userId uint32, filter Filter) ([]Workout, error)
 	PutWorkout(context.Context, uint32, Workout) (stored Workout, created bool, err error)
 	DeleteWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) error
 }
@@ -60,6 +59,8 @@ func toWorkoutResponse(workout Workout) WorkoutResponse {
 	}
 }
 
+// GetWorkout responds with the workout with the workout_id in the path, which is the user's own or a
+// friend's. Anyone else's is 404 Not Found, as if it didn't exist.
 func (h *WorkoutHandler) GetWorkout(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -97,36 +98,35 @@ func toWorkoutsResponse(workouts []Workout) WorkoutsResponse {
 	return WorkoutsResponse{Workouts: workoutsResponse}
 }
 
-// GetWorkouts lists the user's workouts with their sets, newest first. The query parameters of
-// listing.ParseFilter list friends' instead, or only some; until compares with completed_at. Asking for
-// the workouts of someone who isn't a friend is 403 Forbidden, whether or not they exist.
+// GetWorkouts lists workouts with their sets, newest first. The query parameters are those of
+// listing.ParseFilter: user_id says whose, which can be the user's own and their friends', and until
+// compares with completed_at. Asking for the workouts of someone who isn't a friend is 403 Forbidden,
+// whether or not they exist.
 //
-// Alternatively, a template_id query parameter narrows the list to one of the user's
-// templates; an unknown or foreign template is a 404 rather than an empty
-// list, so clients can tell it apart from a template with no workouts yet.
+// An optional template_id query parameter lists only workouts logged under that template. If it isn't a
+// template of one of the listed users it is 404 Not Found rather than an empty list, so clients can tell
+// it apart from a template with no workouts yet.
 func (h *WorkoutHandler) GetWorkouts(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
 		return
 	}
 
-	var workouts []Workout
-	var err error
+	listFilter, ok := listing.ParseFilter(w, r)
+	if !ok {
+		return
+	}
+	filter := Filter{Filter: listFilter}
 	if query := r.URL.Query(); query.Has("template_id") {
-		templateId, parseErr := uuid.Parse(query.Get("template_id"))
-		if parseErr != nil {
+		templateId, err := uuid.Parse(query.Get("template_id"))
+		if err != nil {
 			http.Error(w, "Invalid template_id", http.StatusBadRequest)
 			return
 		}
-		workouts, err = h.service.GetWorkoutsByTemplate(r.Context(), userId, templateId)
-	} else {
-		filter, ok := listing.ParseFilter(w, r, userId)
-		if !ok {
-			return
-		}
-		workouts, err = h.service.GetWorkouts(r.Context(), userId, filter)
+		filter.TemplateId = &templateId
 	}
 
+	workouts, err := h.service.GetWorkouts(r.Context(), userId, filter)
 	switch {
 	case errors.Is(err, ErrTemplateNotFound):
 		http.Error(w, "Template not found", http.StatusNotFound)
@@ -186,9 +186,9 @@ func writeWorkoutError(w http.ResponseWriter, err error) {
 	case errors.Is(err, template.ErrTemplateNameTooLong):
 		http.Error(w, fmt.Sprintf("template_name must be at most %d characters", template.MaxTemplateNameLength), http.StatusBadRequest)
 	case errors.Is(err, ErrExerciseNotFound):
-		http.Error(w, "Unknown exercise_id in sets", http.StatusBadRequest)
+		http.Error(w, "Unknown exercise_id", http.StatusBadRequest)
 	case errors.Is(err, ErrTemplateNotFound):
-		http.Error(w, "Template not found", http.StatusNotFound)
+		http.Error(w, "Unknown template_id", http.StatusBadRequest)
 	case errors.Is(err, template.ErrTemplateAlreadyExists):
 		http.Error(w, "Template already exists", http.StatusConflict)
 	default:
@@ -196,10 +196,8 @@ func writeWorkoutError(w http.ResponseWriter, err error) {
 	}
 }
 
-// putWorkoutRequest's template fields only matter when the PUT creates the
-// workout: an existing workout keeps the template it was logged under, so
-// template fields a client sends back (for example from a GET response) are
-// ignored.
+// putWorkoutRequest's TemplateName only matters when the PUT creates the
+// workout and there is no TemplateId.
 type putWorkoutRequest struct {
 	TemplateId   uuid.UUID                `json:"template_id"`
 	TemplateName string                   `json:"template_name"`
@@ -210,11 +208,15 @@ type putWorkoutRequest struct {
 
 // PutWorkout makes the user's workout with the workout_id in the path match
 // the body, so sending the same body again changes nothing. A workout that
-// doesn't exist yet is created, under template_id or a new template named
-// template_name, and gets 201 Created; an existing one has its times and sets
-// replaced and gets 200 OK. A client that logged workouts offline can PUT each
-// under the id it chose, as often as it needs to. A workout_id belonging to
-// another user's workout is 409 Conflict.
+// doesn't exist yet is created and gets 201 Created; an existing one has its
+// times, sets and template replaced and gets 200 OK. A client that logged
+// workouts offline can PUT each under the id it chose, as often as it needs to.
+//
+// Without a template_id, a new workout is logged under a new template named
+// template_name, and an existing one keeps its template. A template_id or
+// exercise_id the user can't use is 400 Bad Request. A workout_id belonging to
+// another user's workout is 409 Conflict, and so is a template_name one of the
+// user's templates already has.
 func (h *WorkoutHandler) PutWorkout(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {

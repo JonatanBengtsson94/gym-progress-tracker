@@ -7,7 +7,7 @@ import kotlin.uuid.Uuid
 /**
  * Keeps the exercises in memory, adding the created ones with the ids testId(100), testId(101) and so on.
  * Each refresh suspends until the test completes [refreshResult], and each sending of the changes until
- * it completes [sendChangesResult]. Counts the fetches of the global exercises.
+ * it completes [sendChangesResult].
  */
 class FakeExercisesRepository(exercises: List<Exercise> = emptyList()) : ExercisesRepository {
 
@@ -18,7 +18,6 @@ class FakeExercisesRepository(exercises: List<Exercise> = emptyList()) : Exercis
     var refreshes = 0
     var sendChangesResult = CompletableDeferred<SyncResult>()
     var changeSends = 0
-    var globalFetches = 0
 
     /** The deleted exercises that were in a workout that wasn't saved yet. */
     val deletedInUnsavedWorkout = mutableListOf<Uuid>()
@@ -46,10 +45,6 @@ class FakeExercisesRepository(exercises: List<Exercise> = emptyList()) : Exercis
     override suspend fun sendChanges(): SyncResult {
         changeSends++
         return sendChangesResult.await()
-    }
-
-    override suspend fun fetchGlobalIfNoneStored() {
-        globalFetches++
     }
 
     override suspend fun refresh(): RefreshResult {

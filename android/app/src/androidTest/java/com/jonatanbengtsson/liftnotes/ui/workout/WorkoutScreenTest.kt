@@ -107,7 +107,6 @@ class WorkoutScreenTest {
             override suspend fun rename(exerciseId: Uuid, name: String) {}
             override suspend fun delete(exerciseId: Uuid, isInUnsavedWorkout: Boolean) {}
             override suspend fun sendChanges() = SyncResult.Success
-            override suspend fun fetchGlobalIfNoneStored() {}
             override suspend fun refresh() = RefreshResult.Success
         }
         // On the main thread, like viewModel() would, since both update their state as they start.
